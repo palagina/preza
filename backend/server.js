@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
+import { getSystemPrompt, getUserPrompt } from './prompts.js';
 
 dotenv.config();
 
@@ -66,45 +67,7 @@ async function moderateContent(text) {
   }
 }
 
-// Gemini prompt system
-function getSystemPrompt(config) {
-  const { hasImages, imageCount } = config;
-
-  return `You are a professional presentation designer. Create a visually stunning, engaging presentation${hasImages ? ' incorporating the provided images' : ''}.
-
-Output a JSON object with this EXACT structure:
-{
-  "theme": {
-    "primaryColor": "#HEXCOLOR",
-    "secondaryColor": "#HEXCOLOR",
-    "accentColor": "#HEXCOLOR",
-    "textColor": "#HEXCOLOR"
-  },
-  "slides": [
-    {
-      "title": "Slide Title",
-      "layout": "title_slide" | "bullet_points" | "two_column" | "quote" | "big_number" | "image_text" | "image_full" | "conclusion" | "questions",
-      "content": ["Point 1", "Point 2"],
-      "useImage": true,
-      "imageIndex": 0,
-      "emphasis": "title" | "content" | "balanced",
-      "speakerNotes": "Detailed notes"
-    }
-  ]
-}
-
-CRITICAL REQUIREMENTS:
-- Return ONLY valid JSON. No markdown blocks. No explanations. No additional text.
-- ENSURE EXCELLENT CONTRAST: If primaryColor/secondaryColor are dark, textColor must be light (white/light gray). If backgrounds are light, textColor must be dark (black/dark gray).
-- Text must be easily readable on all slide backgrounds.
-- Follow WCAG AAA contrast guidelines (contrast ratio of at least 7:1 for normal text).`;
-}
-
-function getUserPrompt(text, config) {
-  const { hasImages, imageCount } = config;
-  return `Create a visually engaging presentation from this content:\n\n${text}${hasImages ? `\n\nYou have ${imageCount} images to incorporate.` : ''}`;
-}
-
+// Rate limiting utilities
 function cleanOldEntries(map) {
   const now = Date.now();
   for (const [key, value] of map.entries()) {
