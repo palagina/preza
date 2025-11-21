@@ -41,51 +41,117 @@ No configuration needed - just install and use!
 
 ```bash
 git clone <repository-url>
-cd Preza
+cd preza
 ```
 
-### 2. Backend Deployment
+### 2. Install Node.js 22
+
+Make sure you have Node.js version 22 installed:
+
+```bash
+# Using nvm (recommended)
+nvm install 22
+nvm use 22
+
+# Verify version
+node --version  # Should show v22.x.x
+```
+
+### 3. Run Locally (Browser Testing)
+
+#### Start the Backend
+
+```bash
+# Navigate to backend directory
+cd backend
+
+# Install dependencies
+npm install
+
+# Create .env file with your Gemini API key
+echo "GEMINI_API_KEY=your_gemini_api_key_here" > .env
+
+# Start the backend server (runs on http://localhost:3000)
+npm start
+```
+
+Get your free Gemini API key from: https://aistudio.google.com/app/apikey
+
+#### Start the Frontend
+
+In a new terminal:
+
+```bash
+# Navigate to frontend directory
+cd frontend
+
+# Install dependencies
+npm install
+
+# Make sure .env points to local backend
+# .env should contain: VITE_BACKEND_URL=http://localhost:3000
+
+# Start the development server
+nvm exec 22 npx vite --mode dev --host
+```
+
+#### Test in Browser
+
+Open your browser and go to:
+- **http://localhost:5173/standalone.html** - Full app in browser (recommended for testing)
+- **http://localhost:5173/src/sidepanel/index.html** - Side panel only
+
+The standalone version includes Chrome API mocks so you can test all features without loading the extension.
+
+### 4. Backend Deployment (For Production)
 
 The backend is required to protect the Gemini API key and implement rate limiting.
 
+#### Deploy to Render
+
 ```bash
 cd backend
-npm install
-cp .env.example .env
-# Edit .env and add your GEMINI_API_KEY
-npm run dev  # Test locally
-vercel login
-vercel  # Deploy to Vercel
-vercel env add GEMINI_API_KEY  # Add to all environments
-npm run deploy  # Deploy to production
+
+# Push to GitHub
+git add .
+git commit -m "Add backend for Render deployment"
+git push origin main
+
+# Go to https://dashboard.render.com
+# 1. Click "New +" → "Web Service"
+# 2. Connect your GitHub repository
+# 3. Configure:
+#    - Name: preza-backend
+#    - Root Directory: backend
+#    - Build Command: npm install
+#    - Start Command: npm start
+# 4. Add environment variable: GEMINI_API_KEY
+# 5. Deploy!
+
+# Your backend URL will be: https://preza-backend.onrender.com
 ```
 
 See `backend/README.md` for detailed deployment instructions.
 
-### 3. Frontend Configuration
+### 5. Load Extension in Chrome
 
+After building, load the extension for testing:
+
+**For development (hot reload):**
 ```bash
-cd ..  # Return to root
-cp .env.example .env
-# Edit .env and set VITE_BACKEND_URL to your Vercel URL
-npm install
-```
-
-### 4. Development
-
-**For development:**
-```bash
-npm run dev
+cd frontend
+npm run build
 ```
 
 Then:
 1. Open Chrome and go to `chrome://extensions/`
 2. Enable **Developer mode**
 3. Click **Load unpacked**
-4. Select the `dist` folder
+4. Select the `frontend/dist` folder
 
 **For production build:**
 ```bash
+cd frontend
 npm run build
 cd dist
 zip -r ../preza-extension.zip .

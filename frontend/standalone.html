@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Preza - Standalone Test</title>
+  <script type="module">
+    // Mock Chrome API for browser testing
+    window.chrome = {
+      storage: {
+        local: {
+          get: (keys, callback) => {
+            const stored = {};
+            if (typeof keys === 'string') {
+              stored[keys] = localStorage.getItem(keys);
+            } else if (Array.isArray(keys)) {
+              keys.forEach(key => {
+                stored[key] = localStorage.getItem(key);
+              });
+            } else if (typeof keys === 'object' && keys !== null) {
+              // Handle object with default values
+              Object.keys(keys).forEach(key => {
+                const value = localStorage.getItem(key);
+                stored[key] = value !== null ? value : keys[key];
+              });
+            }
+            
+            // Support both callback and Promise-based API
+            if (typeof callback === 'function') {
+              callback(stored);
+            }
+            return Promise.resolve(stored);
+          },
+          set: (items, callback) => {
+            Object.keys(items).forEach(key => {
+              localStorage.setItem(key, items[key]);
+            });
+            
+            // Support both callback and Promise-based API
+            if (typeof callback === 'function') {
+              callback();
+            }
+            return Promise.resolve();
+          }
+        }
+      },
+      runtime: {
+        id: 'test-extension-id'
+      }
+    };
+  </script>
+  <script type="module" src="/src/main.tsx"></script>
+</head>
+<body>
+  <div id="root"></div>
+</body>
+</html>

@@ -51,7 +51,11 @@ Output a JSON object with this EXACT structure:
   ]
 }
 
-CRITICAL: Return ONLY valid JSON. No markdown blocks. No explanations. No additional text.`;
+CRITICAL REQUIREMENTS:
+- Return ONLY valid JSON. No markdown blocks. No explanations. No additional text.
+- ENSURE EXCELLENT CONTRAST: If primaryColor/secondaryColor are dark, textColor must be light (white/light gray). If backgrounds are light, textColor must be dark (black/dark gray).
+- Text must be easily readable on all slide backgrounds.
+- Follow WCAG AAA contrast guidelines (contrast ratio of at least 7:1 for normal text).`;
 }
 
 function getUserPrompt(text, config) {
@@ -198,7 +202,7 @@ app.post('/api/generate', async (req, res) => {
     // Initialize Gemini
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     const model = genAI.getGenerativeModel({ 
-      model: "gemini-1.5-flash",
+      model: "gemini-2.5-pro",
       generationConfig: {
         temperature: 0.9,
         topK: 40,
