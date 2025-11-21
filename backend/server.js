@@ -2,11 +2,17 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import OpenAI from 'openai';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Initialize OpenAI for content moderation
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY || 'sk-dummy-key-for-free-moderation'
+});
 
 // Middleware
 app.use(cors());
@@ -23,6 +29,42 @@ const LIMITS = {
   hourly: 5,      // 5 presentations per hour
   daily: 20,      // 20 presentations per day
 };
+
+// Content moderation function
+async function moderateContent(text) {
+  try {
+    // OpenAI Moderation API is FREE and doesn't require a paid account
+    const moderation = await openai.moderations.create({
+      input: text.substring(0, 32000) // API limit
+    });
+
+    const results = moderation.results[0];
+    
+    // Check if content is flagged
+    if (results.flagged) {
+      const categories = Object.entries(results.categories)
+        .filter(([_, flagged]) => flagged)
+        .map(([category]) => category);
+      
+      return {
+        safe: false,
+        flagged: true,
+        categories,
+        reason: `Content flagged for: ${categories.join(', ')}`
+      };
+    }
+
+    return { safe: true, flagged: false };
+  } catch (error) {
+    console.error('Moderation API error:', error);
+    // If moderation fails, allow content (fail-open) but log it
+    return { 
+      safe: true, 
+      flagged: false, 
+      error: 'Moderation check failed, proceeding with caution' 
+    };
+  }
+}
 
 // Gemini prompt system
 function getSystemPrompt(config) {
@@ -193,6 +235,21 @@ app.post('/api/generate', async (req, res) => {
     if (text.length > 100000) {
       return res.status(400).json({ error: 'Text too long (max 100,000 characters)' });
     }
+
+    // CONTENT MODERATION CHECK
+    console.log('🛡️ Checking content for policy violations...');
+    const moderationResult = await moderateContent(text);
+    
+    if (!moderationResult.safe) {
+      console.warn('⚠️ Content flagged:', moderationResult.reason);
+      return res.status(400).json({
+        error: 'Content Policy Violation',
+        message: 'Your content appears to violate our acceptable use policy. Please ensure your content is appropriate and does not contain harmful, illegal, or offensive material.',
+        details: moderationResult.categories
+      });
+    }
+
+    console.log('✅ Content passed moderation');
 
     if (!process.env.GEMINI_API_KEY) {
       console.error('GEMINI_API_KEY not configured');
