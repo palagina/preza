@@ -1,0 +1,52 @@
+{
+  "app": {
+    "title": "Preza",
+    "subtitle": "Transformez des documents, images et texte en présentations"
+  },
+  "instructions": {
+    "title": "Comment créer votre présentation",
+    "description": "Pour générer une présentation, collez simplement votre contenu texte et/ou téléchargez vos fichiers et images ci-dessous. Vous pouvez utiliser l'une ou l'autre option ou les combiner. Une fois prêt, cliquez sur le bouton Générer et votre présentation sera créée et téléchargée automatiquement.",
+    "supportedFormats": "Formats supportés : DOCX, JPG, PNG, GIF, WebP"
+  },
+  "inputs": {
+    "textPlaceholder": "Entrez ou collez votre contenu ici...",
+    "chooseFiles": "Choisir des fichiers",
+    "uploadButton": "Choisir des fichiers",
+    "selectedFiles": "Fichiers sélectionnés",
+    "removeFile": "Supprimer"
+  },
+  "buttons": {
+    "generate": "Générer la présentation",
+    "processing": "Traitement..."
+  },
+  "status": {
+    "idle": "Prêt à transformer vos documents",
+    "parsing": "Traitement de vos données...",
+    "analyzing": "Création de la présentation avec Gemini AI...",
+    "generating": "Création du fichier PowerPoint...",
+    "downloaded": "Présentation téléchargée avec succès !",
+    "error": "Une erreur s'est produite",
+    "dismiss": "Fermer"
+  },
+  "apiKey": {
+    "title": "Configuration de l'API Gemini",
+    "description": "Entrez votre clé API Google Gemini pour utiliser cette extension",
+    "placeholder": "Entrez votre clé API Gemini",
+    "getKey": "Obtenir la clé API",
+    "save": "Enregistrer"
+  },
+  "footer": {
+    "poweredBy": "Propulsé par Google Gemini AI"
+  },
+  "alerts": {
+    "noApiKey": "Veuillez d'abord configurer votre clé API Gemini",
+    "noContent": "Veuillez ajouter des fichiers ou du texte pour générer une présentation"
+  },
+  "errors": {
+    "noContent": "Aucun contenu n'a pu être extrait des données fournies",
+    "serviceWorker": "Une erreur inconnue s'est produite dans le service worker."
+  },
+  "language": {
+    "select": "Langue"
+  }
+}

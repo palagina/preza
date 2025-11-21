@@ -1,0 +1,52 @@
+{
+  "app": {
+    "title": "Preza",
+    "subtitle": "ドキュメント、画像、テキストをプロフェッショナルなプレゼンテーションに変換"
+  },
+  "instructions": {
+    "title": "プレゼンテーションの作成方法",
+    "description": "プロフェッショナルなプレゼンテーションを生成するには、以下にテキストコンテンツを貼り付けるか、ファイルや画像をアップロードしてください。どちらか一方を使用するか、組み合わせることができます。準備ができたら、生成ボタンをクリックすると、プレゼンテーションが自動的に作成されダウンロードされます。",
+    "supportedFormats": "対応形式：PDF、DOCX、JPG、PNG、GIF、WebP"
+  },
+  "inputs": {
+    "textPlaceholder": "ここにコンテンツを入力または貼り付けてください...",
+    "chooseFiles": "ファイルを選択",
+    "uploadButton": "ファイルを選択",
+    "selectedFiles": "選択されたファイル",
+    "removeFile": "削除"
+  },
+  "buttons": {
+    "generate": "プレゼンテーションを生成",
+    "processing": "処理中..."
+  },
+  "status": {
+    "idle": "ドキュメントの変換準備完了",
+    "parsing": "入力を処理中...",
+    "analyzing": "Gemini AIでプレゼンテーションを作成中...",
+    "generating": "PowerPointファイルを作成中...",
+    "downloaded": "プレゼンテーションのダウンロードが完了しました！",
+    "error": "エラーが発生しました",
+    "dismiss": "閉じる"
+  },
+  "apiKey": {
+    "title": "Gemini API設定",
+    "description": "この拡張機能を使用するには、Google Gemini APIキーを入力してください",
+    "placeholder": "Gemini APIキーを入力",
+    "getKey": "APIキーを取得",
+    "save": "保存"
+  },
+  "footer": {
+    "poweredBy": "Google Gemini AIを使用"
+  },
+  "alerts": {
+    "noApiKey": "まずGemini APIキーを設定してください",
+    "noContent": "プレゼンテーションを生成するには、ファイルまたはテキストを追加してください"
+  },
+  "errors": {
+    "noContent": "提供された入力からコンテンツを抽出できませんでした",
+    "serviceWorker": "サービスワーカーで不明なエラーが発生しました。"
+  },
+  "language": {
+    "select": "言語"
+  }
+}

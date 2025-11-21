@@ -1,0 +1,52 @@
+{
+  "app": {
+    "title": "Preza",
+    "subtitle": "Transforme documentos, imágenes y texto en presentaciones"
+  },
+  "instructions": {
+    "title": "Cómo crear su presentación",
+    "description": "Para generar una presentación, simplemente pegue su contenido de texto y/o cargue sus archivos e imágenes a continuación. Puede usar cualquier opción o combinarlas. Una vez listo, haga clic en el botón Generar y su presentación se creará y descargará automáticamente.",
+    "supportedFormats": "Formatos compatibles: DOCX, JPG, PNG, GIF, WebP"
+  },
+  "inputs": {
+    "textPlaceholder": "Ingrese o pegue su contenido aquí...",
+    "chooseFiles": "Elegir archivos",
+    "uploadButton": "Elegir archivos",
+    "selectedFiles": "Archivos seleccionados",
+    "removeFile": "Eliminar"
+  },
+  "buttons": {
+    "generate": "Generar presentación",
+    "processing": "Procesando..."
+  },
+  "status": {
+    "idle": "Listo para transformar sus documentos",
+    "parsing": "Procesando sus entradas...",
+    "analyzing": "Creando presentación con Gemini AI...",
+    "generating": "Creando archivo PowerPoint...",
+    "downloaded": "¡Presentación descargada exitosamente!",
+    "error": "Ocurrió un error",
+    "dismiss": "Cerrar"
+  },
+  "apiKey": {
+    "title": "Configuración de API Gemini",
+    "description": "Ingrese su clave API de Google Gemini para usar esta extensión",
+    "placeholder": "Ingrese su clave API de Gemini",
+    "getKey": "Obtener clave API",
+    "save": "Guardar"
+  },
+  "footer": {
+    "poweredBy": "Impulsado por Google Gemini AI"
+  },
+  "alerts": {
+    "noApiKey": "Por favor, configure primero su clave API de Gemini",
+    "noContent": "Por favor, agregue archivos o texto para generar una presentación"
+  },
+  "errors": {
+    "noContent": "No se pudo extraer contenido de las entradas proporcionadas",
+    "serviceWorker": "Ocurrió un error desconocido en el service worker."
+  },
+  "language": {
+    "select": "Idioma"
+  }
+}

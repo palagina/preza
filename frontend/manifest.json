@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Preza - Document to Presentation Converter",
+  "version": "1.0.0",
+  "description": "Transform documents, images, and text into PowerPoint presentations using Google Gemini AI",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "sidePanel"
+  ],
+  "side_panel": {
+    "default_path": "src/sidepanel/index.html"
+  },
+  "background": {
+    "service_worker": "src/background/service-worker.ts",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open Preza Side Panel"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "app": {
+    "title": "Preza",
+    "subtitle": "Verwandeln Sie Dokumente, Bilder und Text in Präsentationen"
+  },
+  "instructions": {
+    "title": "So erstellen Sie Ihre Präsentation",
+    "description": "Um eine Präsentation zu erstellen, fügen Sie einfach Ihren Textinhalt ein und/oder laden Sie Ihre Dateien und Bilder unten hoch. Sie können beide Optionen verwenden oder kombinieren. Sobald Sie fertig sind, klicken Sie auf die Schaltfläche Generieren und Ihre Präsentation wird automatisch erstellt und heruntergeladen.",
+    "supportedFormats": "Unterstützte Formate: DOCX, JPG, PNG, GIF, WebP"
+  },
+  "inputs": {
+    "textPlaceholder": "Geben Sie Ihren Inhalt hier ein oder fügen Sie ihn ein...",
+    "chooseFiles": "Dateien auswählen",
+    "uploadButton": "Dateien auswählen",
+    "selectedFiles": "Ausgewählte Dateien",
+    "removeFile": "Entfernen"
+  },
+  "buttons": {
+    "generate": "Präsentation erstellen",
+    "processing": "Verarbeitung..."
+  },
+  "status": {
+    "idle": "Bereit zum Transformieren Ihrer Dokumente",
+    "parsing": "Verarbeitung Ihrer Eingaben...",
+    "analyzing": "Präsentation wird mit Gemini AI erstellt...",
+    "generating": "PowerPoint-Datei wird erstellt...",
+    "downloaded": "Präsentation erfolgreich heruntergeladen!",
+    "error": "Ein Fehler ist aufgetreten",
+    "dismiss": "Schließen"
+  },
+  "apiKey": {
+    "title": "Gemini API-Konfiguration",
+    "description": "Geben Sie Ihren Google Gemini API-Schlüssel ein, um diese Erweiterung zu verwenden",
+    "placeholder": "Geben Sie Ihren Gemini API-Schlüssel ein",
+    "getKey": "API-Schlüssel erhalten",
+    "save": "Speichern"
+  },
+  "footer": {
+    "poweredBy": "Betrieben von Google Gemini AI"
+  },
+  "alerts": {
+    "noApiKey": "Bitte konfigurieren Sie zuerst Ihren Gemini API-Schlüssel",
+    "noContent": "Bitte fügen Sie Dateien oder Text hinzu, um eine Präsentation zu erstellen"
+  },
+  "errors": {
+    "noContent": "Aus den bereitgestellten Eingaben konnte kein Inhalt extrahiert werden",
+    "serviceWorker": "Ein unbekannter Fehler ist im Service Worker aufgetreten."
+  },
+  "language": {
+    "select": "Sprache"
+  }
+}

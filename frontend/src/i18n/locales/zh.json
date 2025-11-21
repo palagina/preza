@@ -1,0 +1,52 @@
+{
+  "app": {
+    "title": "Preza",
+    "subtitle": "将文档、图像和文本转换为专业演示文稿"
+  },
+  "instructions": {
+    "title": "如何创建演示文稿",
+    "description": "要生成专业演示文稿，只需在下方粘贴文本内容和/或上传文件和图像。您可以使用任一选项或将它们组合使用。准备就绪后，点击生成按钮，您的演示文稿将自动创建并下载。",
+    "supportedFormats": "支持的格式：PDF、DOCX、JPG、PNG、GIF、WebP"
+  },
+  "inputs": {
+    "textPlaceholder": "在此输入或粘贴您的内容...",
+    "chooseFiles": "选择文件",
+    "uploadButton": "选择文件",
+    "selectedFiles": "已选文件",
+    "removeFile": "移除"
+  },
+  "buttons": {
+    "generate": "生成演示文稿",
+    "processing": "处理中..."
+  },
+  "status": {
+    "idle": "准备转换您的文档",
+    "parsing": "正在处理您的输入...",
+    "analyzing": "使用 Gemini AI 创建演示文稿...",
+    "generating": "正在创建 PowerPoint 文件...",
+    "downloaded": "演示文稿下载成功！",
+    "error": "发生错误",
+    "dismiss": "关闭"
+  },
+  "apiKey": {
+    "title": "Gemini API 配置",
+    "description": "输入您的 Google Gemini API 密钥以使用此扩展",
+    "placeholder": "输入您的 Gemini API 密钥",
+    "getKey": "获取 API 密钥",
+    "save": "保存"
+  },
+  "footer": {
+    "poweredBy": "由 Google Gemini AI 驱动"
+  },
+  "alerts": {
+    "noApiKey": "请先配置您的 Gemini API 密钥",
+    "noContent": "请添加文件或文本以生成演示文稿"
+  },
+  "errors": {
+    "noContent": "无法从提供的输入中提取内容",
+    "serviceWorker": "服务工作进程中发生未知错误。"
+  },
+  "language": {
+    "select": "语言"
+  }
+}
