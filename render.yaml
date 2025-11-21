@@ -1,8 +1,9 @@
 services:
+  # Backend API
   - type: web
     name: preza-backend
     runtime: node
-    region: oregon
+    region: frankfurt
     plan: free
     rootDir: backend
     buildCommand: npm install
@@ -13,4 +14,18 @@ services:
       - key: NODE_ENV
         value: production
     healthCheckPath: /health
+    autoDeploy: true
+
+  # Frontend Static Site
+  - type: web
+    name: preza-frontend
+    runtime: static
+    region: frankfurt
+    plan: free
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_BACKEND_URL
+        value: https://preza.onrender.com
     autoDeploy: true
