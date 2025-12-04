@@ -21,7 +21,7 @@ Transform documents, images, and text into professional PowerPoint presentations
 - That's it! No API key needed - everything is preconfigured
 
 ### For Developers
-- **Node.js** version 18 or higher
+- **Node.js** version 22
 - **npm** or **yarn** package manager
 - A **Google Gemini API key** ([Get one free here](https://aistudio.google.com/app/apikey))
 - **Vercel account** (free tier sufficient for backend deployment)
@@ -46,7 +46,7 @@ cd preza
 
 ### 2. Install Node.js 22
 
-Make sure you have Node.js version 22 installed:
+This project requires Node.js version 22:
 
 ```bash
 # Using nvm (recommended)

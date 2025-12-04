@@ -24,6 +24,8 @@ export interface PresentationData {
     author?: string;
     date?: string;
     theme?: string;
+    company?: string;
+    subject?: string;
   };
 }
 

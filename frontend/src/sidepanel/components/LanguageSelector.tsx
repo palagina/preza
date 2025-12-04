@@ -18,11 +18,11 @@ export default function LanguageSelector() {
   };
 
   return (
-    <div className="fixed top-4 right-4 z-50">
+    <div className="flex-shrink-0">
       <select
         value={i18n.language}
         onChange={handleLanguageChange}
-        className="px-3 py-2 bg-white border-2 border-emerald-600 rounded-lg shadow-lg text-sm font-bold text-gray-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer hover:bg-emerald-50 transition-colors"
+        className="px-3 py-2 bg-white border-2 border-emerald-600 rounded-lg shadow-md text-sm font-bold text-gray-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer hover:bg-emerald-50 transition-colors"
       >
         {languages.map((lang) => (
           <option key={lang.code} value={lang.code}>

@@ -31,10 +31,24 @@ function App() {
   }, [inputText]);
 
   const handleFilesAdded = (newFiles: File[]) => {
+    if (status.stage === 'downloaded') {
+      setStatus({
+        stage: 'idle',
+        message: t('status.idle'),
+        progress: 0,
+      });
+    }
     setFiles(prev => [...prev, ...newFiles]);
   };
 
   const handleFileRemove = (index: number) => {
+    if (status.stage === 'downloaded') {
+      setStatus({
+        stage: 'idle',
+        message: t('status.idle'),
+        progress: 0,
+      });
+    }
     setFiles(prev => prev.filter((_, i) => i !== index));
   };
 
@@ -51,6 +65,14 @@ function App() {
       if (files.length === 0 && !inputText.trim()) {
         alert(t('alerts.noContent'));
         return;
+      }
+
+      if (status.stage === 'downloaded' || status.stage === 'error') {
+        setStatus({
+          stage: 'idle',
+          message: t('status.idle'),
+          progress: 0,
+        });
       }
 
       setStatus({
@@ -137,26 +159,19 @@ function App() {
         allImages
       );
 
+      // Clear files and text after successful generation
+      setFiles([]);
+      setInputText('');
+
       setStatus({
         stage: 'downloaded',
         message: t('status.downloaded'),
         progress: 100,
       });
-
-      // Reset form after 3 seconds
-      setTimeout(() => {
-        setFiles([]);
-        setInputText('');
-        setStatus({
-          stage: 'idle',
-          message: t('status.idle'),
-          progress: 0,
-        });
-      }, 3000);
     } catch (error) {
       console.error('Error generating presentation:', error);
       setStatus({
-        stage: 'error',
+        stage: 'idle',
         message: error instanceof Error ? error.message : t('status.error'),
         progress: 0,
       });
@@ -164,32 +179,40 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-white p-6">
-      <LanguageSelector />
-      <div className="max-w-3xl mx-auto">
-        {/* Header */}
-        <div className="mb-10 text-center">
-          <h1 className="text-5xl font-bold text-emerald-900 mb-3 tracking-tight">
-            {t('app.title')}
-          </h1>
-          <p className="text-lg text-gray-700 font-medium">
-            {t('app.subtitle')}
-          </p>
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
+      <div className="max-w-2xl w-full">
+        {/* Header with Language Selector */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex-1">
+              <h1 className="text-4xl font-bold text-emerald-900 mb-2 tracking-tight">
+                {t('app.title')}
+              </h1>
+              <p className="text-base text-gray-700 font-medium">
+                {t('app.subtitle')}
+              </p>
+            </div>
+            <LanguageSelector />
+          </div>
         </div>
 
         {/* Status Display */}
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
 
         {/* Unified Input Section */}
-        <div className="bg-emerald-500 rounded-2xl shadow-2xl border-2 border-emerald-600 overflow-hidden mb-8">
-          <div className="p-10 space-y-8">
+        <div className="bg-emerald-500 rounded-2xl shadow-xl border-2 border-emerald-600 overflow-hidden">
+          <div className="p-8 space-y-6">
             {/* Instructions */}
-            <div className="bg-white/20 backdrop-blur-sm rounded-xl p-6 border-2 border-white/30">
-              <h2 className="text-xl font-bold text-white mb-3">{t('instructions.title')}</h2>
-              <p className="text-base text-white leading-relaxed mb-2">
-                {t('instructions.description')}
-              </p>
-              <p className="text-sm text-white/90 font-medium">
+            <div className="bg-white/20 backdrop-blur-sm rounded-xl p-5 border-2 border-white/30">
+              <h2 className="text-lg font-bold text-white mb-2">{t('instructions.title')}</h2>
+              <ul className="list-disc list-inside text-sm text-white leading-relaxed mb-2 space-y-1">
+                {t('instructions.description')
+                  .split('\n')
+                  .map((line, index) => (
+                    <li key={index}>{line.replace(/^•\s*/, '')}</li>
+                  ))}
+              </ul>
+              <p className="text-xs text-white/90 font-medium">
                 {t('instructions.supportedFormats')}
               </p>
             </div>
@@ -199,11 +222,20 @@ function App() {
               <textarea
                 ref={textareaRef}
                 value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
+                onChange={(e) => {
+                  if (status.stage === 'downloaded') {
+                    setStatus({
+                      stage: 'idle',
+                      message: t('status.idle'),
+                      progress: 0,
+                    });
+                  }
+                  setInputText(e.target.value);
+                }}
                 placeholder={t('inputs.textPlaceholder')}
-                className="w-full min-h-[144px] px-5 py-4 bg-white border-2 border-emerald-300 rounded-xl focus:ring-4 focus:ring-emerald-300 focus:border-emerald-400 resize-y text-base transition-all duration-300 placeholder:text-gray-500 text-gray-900 font-medium shadow-lg overflow-y-auto"
-                style={{ maxHeight: '50vh' }}
-                disabled={status.stage !== 'idle'}
+                className="w-full min-h-[120px] px-4 py-3 bg-white border-2 border-emerald-300 rounded-xl focus:ring-4 focus:ring-emerald-300 focus:border-emerald-400 resize-y text-sm transition-all duration-300 placeholder:text-gray-500 text-gray-900 font-medium shadow-md overflow-y-auto"
+                style={{ maxHeight: '40vh' }}
+                disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
               />
             </div>
 
@@ -220,11 +252,11 @@ function App() {
                   }
                 }}
                 className="hidden"
-                disabled={status.stage !== 'idle'}
+                disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
               />
               <label
                 htmlFor="file-upload"
-                className={`inline-block px-6 py-3 bg-gray-200 text-gray-700 rounded-xl text-base font-semibold hover:bg-gray-300 transition-colors shadow-sm ${
+                className={`inline-block px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-300 transition-colors shadow-sm ${
                   status.stage !== 'idle' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                 }`}
               >
@@ -234,23 +266,23 @@ function App() {
 
             {/* File List */}
             {files.length > 0 && (
-              <div className="space-y-4">
-                <label className="block text-lg font-bold text-white">
+              <div className="space-y-3">
+                <label className="block text-base font-bold text-white">
                   {t('inputs.selectedFiles')} ({files.length})
                 </label>
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {files.map((file, index) => (
                     <div
                       key={index}
-                      className="flex items-center justify-between bg-white px-5 py-4 rounded-xl border-2 border-emerald-300 shadow-lg"
+                      className="flex items-center justify-between bg-white px-4 py-3 rounded-xl border-2 border-emerald-300 shadow-md"
                     >
-                      <span className="text-base text-gray-900 truncate flex-1 font-semibold">
+                      <span className="text-sm text-gray-900 truncate flex-1 font-semibold">
                         {file.name}
                       </span>
                       <button
                         onClick={() => handleFileRemove(index)}
-                        className="ml-4 text-red-600 hover:text-red-800 text-base font-bold transition-colors"
-                        disabled={status.stage !== 'idle'}
+                        className="ml-3 text-red-600 hover:text-red-800 text-sm font-bold transition-colors"
+                        disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
                       >
                         {t('inputs.removeFile')}
                       </button>
@@ -263,10 +295,10 @@ function App() {
             {/* Generate Button */}
             <button
               onClick={handleGenerate}
-              disabled={(status.stage !== 'idle' && status.stage !== 'downloaded') || (files.length === 0 && !inputText.trim())}
-              className="w-full bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-5 px-6 rounded-xl transition-all duration-300 shadow-2xl hover:shadow-violet-600/50 transform hover:-translate-y-1"
+              disabled={['parsing', 'analyzing', 'generating'].includes(status.stage) || (files.length === 0 && !inputText.trim())}
+              className="w-full bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-4 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1"
             >
-              <span className="text-lg">{(status.stage === 'idle' || status.stage === 'downloaded') ? t('buttons.generate') : t('buttons.processing')}</span>
+              <span className="text-base">{(status.stage === 'idle' || status.stage === 'downloaded') ? t('buttons.generate') : t('buttons.processing')}</span>
             </button>
           </div>
         </div>

@@ -1,11 +1,9 @@
 // Background service worker for Chrome Extension
 console.log('Preza background service worker loaded');
 
-// Open side panel when extension icon is clicked
-chrome.action.onClicked.addListener((tab) => {
-  if (tab.id) {
-    chrome.sidePanel.open({ tabId: tab.id });
-  }
+// Open new tab when extension icon is clicked
+chrome.action.onClicked.addListener(() => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('index.html') });
 });
 
 // Listen for messages from the side panel

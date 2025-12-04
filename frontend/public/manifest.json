@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "AI Presentation Maker",
+  "version": "1.0.0",
+  "description": "Transform documents, images, and text into PowerPoint presentations AI",
+  "default_locale": "en",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_icon": {
+      "16": "16x16.png",
+      "48": "48x48.png",
+      "64": "64x64.png",
+      "96": "96x96.png",
+      "128": "128x128.png"
+    }
+  }
+}

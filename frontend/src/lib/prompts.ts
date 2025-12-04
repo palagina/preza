@@ -70,7 +70,7 @@ DESIGN GUIDELINES:
    - bullet_points: Lists (max 5 points), secondaryColor background, textColor content
    - two_column: Comparisons/parallel content, white background, divided layout
    - quote: Impactful statements - content[0] MUST be the actual quote text, content[1] is the author/source. Use primaryColor background, large white text, italic. Only use if you have an actual quotation from someone.
-   - big_number: Key metrics/statistics - content[0] MUST be ONLY the number/statistic (e.g. "305,000" or "72%" or "1917"), content[1] is the description/context (e.g. "people participated"). Uses huge accentColor numbers on white background. DO NOT put full sentences in content[0], only the numeric value.
+   - big_number: Key metrics/statistics - The NUMBER is displayed HUGE (120pt), the description is smaller below. content[0] = ONLY the numeric value (e.g. "305,000" or "72%" or "1917"), content[1] = short description/context (e.g. "people participated"). Example: content: ["85%", "customer satisfaction"] displays "85%" in giant text with "customer satisfaction" smaller underneath. DO NOT put words or sentences in content[0], only digits/percentages.
    - image_text: Image on left, explanatory text on right${hasImages ? ` (${imageCount} images available)` : ''}
    - image_full: Full-screen image with overlay title${hasImages ? ` (${imageCount} images available)` : ''}
    - conclusion: Final slide, primaryColor background, summary points

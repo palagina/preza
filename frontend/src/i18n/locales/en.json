@@ -1,11 +1,11 @@
 {
   "app": {
-    "title": "Preza",
+    "title": "AI Presentation Maker",
     "subtitle": "Transform documents, images, and text into presentations"
   },
   "instructions": {
     "title": "How to Create Your Presentation",
-    "description": "To generate a presentation, simply paste your text content and/or upload your files and images below. You can use either option or combine them. Once ready, click the Generate button and your presentation will be created and downloaded automatically.",
+    "description": "• Paste your text, upload Word documents and images.\n• Click \"Generate Presentation\".\n• Your presentation will be downloaded automatically.",
     "supportedFormats": "Supported formats: DOCX, JPG, PNG, GIF, WebP"
   },
   "inputs": {
@@ -22,26 +22,13 @@
   "status": {
     "idle": "Ready to transform your documents",
     "parsing": "Processing your inputs...",
-    "analyzing": "Creating presentation with Gemini AI...",
+    "analyzing": "Creating presentation...",
     "generating": "Creating PowerPoint file...",
     "downloaded": "Presentation downloaded successfully!",
     "error": "An error occurred",
     "dismiss": "Dismiss"
   },
-  "apiKey": {
-    "title": "Gemini API Configuration",
-    "description": "Enter your Google Gemini API key to use this extension",
-    "placeholder": "Enter your Gemini API key",
-    "getKey": "Get API Key",
-    "save": "Save"
-  },
-  "footer": {
-    "poweredBy": "Powered by Google Gemini AI"
-  },
-  "alerts": {
-    "noApiKey": "Please configure your Gemini API key first",
-    "noContent": "Please add some files or text to generate a presentation"
-  },
+  
   "errors": {
     "noContent": "No content could be extracted from the provided inputs",
     "serviceWorker": "An unknown error occurred in the service worker."
