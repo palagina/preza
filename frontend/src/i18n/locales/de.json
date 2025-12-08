@@ -45,5 +45,8 @@
   "perHour": "/ Stunde",
   "resetIn": "Limit wird erneuert am",
   "showInDownloads": "Downloads-Seite öffnen",
-  "rateUs": "Bewerten Sie uns"
+  "rateUs": "Bewerten Sie uns",
+  "alerts": {
+    "hourlyLimit": "Sie haben das stündliche Präsentationslimit erreicht (5). Bitte versuchen Sie es später erneut."
+  }
 }

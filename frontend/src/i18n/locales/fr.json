@@ -45,5 +45,8 @@
   "perHour": "/ heure",
   "resetIn": "Limite sera renouvelée le",
   "showInDownloads": "Ouvrir la page Téléchargements",
-  "rateUs": "Évaluez-nous"
+  "rateUs": "Évaluez-nous",
+  "alerts": {
+    "hourlyLimit": "Vous avez atteint la limite de présentations horaires (5). Veuillez réessayer plus tard."
+  }
 }

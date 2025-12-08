@@ -45,5 +45,8 @@
   "perHour": "/ 小时",
   "resetIn": "限额将更新于",
   "showInDownloads": "打开下载页面",
-  "rateUs": "为我们评分"
+  "rateUs": "为我们评分",
+  "alerts": {
+    "hourlyLimit": "您已達到每小時示範次數上限（5次）。請稍後再試。"
+  }
 }

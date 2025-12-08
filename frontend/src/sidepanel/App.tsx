@@ -8,6 +8,7 @@ import { parseImage } from '../lib/imageParser';
 import { GeminiClient } from '../lib/geminiClient';
 import { PowerPointGenerator } from '../lib/pptxGenerator';
 import Rating from './components/Rating';
+import AccordionInstructions from './components/AccordionInstructions';
 import type { ParsedDocument, FileType, ProcessingStatus as ProcessingStatusType } from '../types';
 
 function App() {
@@ -21,7 +22,7 @@ function App() {
   const [files, setFiles] = useState<File[]>([]);
   const [inputText, setInputText] = useState<string>('');
   const [remaining, setRemaining] = useState<{ hourly: number; monthly: number | null } | null>({
-    hourly: 5,
+    hourly: 0,
     monthly: 15
   });
   const [nextReset, setNextReset] = useState<{ hourly: number; monthly: number | null } | null>({
@@ -266,25 +267,27 @@ function App() {
 
         {/* Status Display */}
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
+        {/* Presentation Limit Notification */}
+        {status.stage === 'idle' && remaining && (
+          (remaining.hourly === 0 || (remaining.monthly !== null && remaining.monthly === 0)) && (
+            <div className="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm font-semibold flex items-center gap-2">
+              <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" /></svg>
+              {remaining.hourly === 0 && (
+                <span>{t('alerts.hourlyLimit')}</span>
+              )}
+              {remaining.monthly !== null && remaining.monthly === 0 && (
+                <span>{t('alerts.monthlyLimit')}</span>
+              )}
+            </div>
+          )
+        )}
 
 
         {/* Unified Input Section */}
         <div className="bg-emerald-500 rounded-2xl shadow-xl border-2 border-emerald-600 overflow-hidden">
           <div className="p-8 space-y-6">
-            {/* Instructions */}
-            <div className="bg-white/20 backdrop-blur-sm rounded-xl p-5 border-2 border-white/30">
-              <h2 className="text-lg font-bold text-white mb-2">{t('instructions.title')}</h2>
-              <ul className="list-disc list-inside text-sm text-white leading-relaxed mb-2 space-y-1">
-                {t('instructions.description')
-                  .split('\n')
-                  .map((line, index) => (
-                    <li key={index}>{line.replace(/^•\s*/, '')}</li>
-                  ))}
-              </ul>
-              <p className="text-xs text-white/90 font-medium">
-                {t('instructions.supportedFormats')}
-              </p>
-            </div>
+            {/* Instructions Accordion */}
+            <AccordionInstructions t={t} />
 
             {/* Text Input */}
             <div>
@@ -365,7 +368,7 @@ function App() {
             <button
               onClick={handleGenerate}
               disabled={['parsing', 'analyzing', 'generating'].includes(status.stage) || (files.length === 0 && !inputText.trim())}
-              className="w-full bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-4 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1"
+              className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap"
             >
               <span className="text-base">{(status.stage === 'idle' || status.stage === 'downloaded') ? t('buttons.generate') : t('buttons.processing')}</span>
             </button>

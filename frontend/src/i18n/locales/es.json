@@ -45,5 +45,8 @@
   "perHour": "/ hora",
   "resetIn": "Límite se renovará el",
   "showInDownloads": "Abrir página de Descargas",
-  "rateUs": "Califícanos"
+  "rateUs": "Califícanos",
+  "alerts": {
+    "hourlyLimit": "Has alcanzado el límite de presentaciones por hora (5). Inténtalo de nuevo más tarde."
+  }
 }

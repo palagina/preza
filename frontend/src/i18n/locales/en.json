@@ -47,5 +47,8 @@
   "resetIn": "Limit will be topped up on",
   "showInDownloads": "Open Downloads Page",
   "pleaseWait": "Please wait while we process your request",
-  "rateUs": "Rate us"
+  "rateUs": "Rate us",
+  "alerts": {
+    "hourlyLimit": "You have reached the hourly presentation limit (5). Please try again later."
+  }
 }
