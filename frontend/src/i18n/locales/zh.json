@@ -34,5 +34,9 @@
   },
   "language": {
     "select": "语言"
-  }
+  },
+  "rateLimit": "剩余演示文稿：",
+  "perMonth": "/ 月",
+  "perHour": "/ 小时",
+  "resetIn": "限额将更新于"
 }

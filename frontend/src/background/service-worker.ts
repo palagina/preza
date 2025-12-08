@@ -1,6 +1,13 @@
 // Background service worker for Chrome Extension
 console.log('Preza background service worker loaded');
 
+// Open welcome page on installation
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === 'install') {
+    chrome.tabs.create({ url: 'https://limbotools.tilda.ws/preza' });
+  }
+});
+
 // Open new tab when extension icon is clicked
 chrome.action.onClicked.addListener(() => {
   chrome.tabs.create({ url: chrome.runtime.getURL('index.html') });
@@ -16,22 +23,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       .then(result => sendResponse({ success: true, data: result }))
       .catch(error => sendResponse({ success: false, error: error.message }));
     return true; // Keep channel open for async response
-  }
-  
-  if (message.type === 'GET_API_KEY') {
-    // Retrieve API key from storage
-    chrome.storage.local.get(['geminiApiKey'], (result) => {
-      sendResponse({ success: true, apiKey: result.geminiApiKey });
-    });
-    return true;
-  }
-  
-  if (message.type === 'SAVE_API_KEY') {
-    // Save API key to storage
-    chrome.storage.local.set({ geminiApiKey: message.apiKey }, () => {
-      sendResponse({ success: true });
-    });
-    return true;
   }
 });
 

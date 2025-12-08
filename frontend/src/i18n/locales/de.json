@@ -34,5 +34,9 @@
   },
   "language": {
     "select": "Sprache"
-  }
+  },
+  "rateLimit": "Verbleibende Präsentationen:",
+  "perMonth": "/ Monat",
+  "perHour": "/ Stunde",
+  "resetIn": "Limit wird erneuert am"
 }

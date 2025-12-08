@@ -1,14 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "AI Presentation Maker",
-  "version": "1.0.0",
-  "description": "Transform documents, images, and text into PowerPoint presentations AI",
+  "name": "__MSG_appName__",
+  "version": "1.0.1",
+  "description": "__MSG_shortDesc__",
   "default_locale": "en",
-  "permissions": [
-    "activeTab",
-    "scripting",
-    "storage"
-  ],
+  "permissions": [],
   "background": {
     "service_worker": "service-worker.js",
     "type": "module"

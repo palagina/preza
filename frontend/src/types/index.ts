@@ -32,6 +32,14 @@ export interface PresentationData {
 export interface GeminiResponse {
   theme: PresentationTheme;
   slides: Slide[];
+  remaining?: {
+    hourly: number;
+    monthly: number | null;
+  };
+  nextReset?: {
+    hourly: number;
+    monthly: number | null;
+  };
 }
 
 export interface ParsedDocument {

@@ -35,5 +35,9 @@
   },
   "language": {
     "select": "Language"
-  }
+  },
+  "rateLimit": "Presentations remaining:",
+  "perMonth": "/ month",
+  "perHour": "/ hour",
+  "resetIn": "Limit will be topped up on"
 }

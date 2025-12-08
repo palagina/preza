@@ -35,5 +35,9 @@
   },
   "language": {
     "select": "言語"
-  }
+  },
+  "rateLimit": "残りのプレゼンテーション:",
+  "perMonth": "/ 月",
+  "perHour": "/ 時間",
+  "resetIn": "制限は更新されます"
 }
