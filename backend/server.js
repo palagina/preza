@@ -409,22 +409,28 @@ app.post('/api/generate', async (req, res) => {
 
     // Log only the user input (text or file name)
     let inputSummary = '';
-    if (typeof text === 'string' && text.length < 200) {
+    if (typeof text === 'string' && text.length < 1000) {
       inputSummary = text;
     } else if (req.body.fileName) {
       inputSummary = `[file upload] ${req.body.fileName}`;
     } else if (typeof text === 'string') {
-      inputSummary = text.slice(0, 200) + (text.length > 200 ? '...' : '');
+      inputSummary = text.slice(0, 1000) + (text.length > 1000 ? '...' : '');
     } else {
       inputSummary = '[unknown input]';
     }
     // Green log for successful presentation download
     console.log('\x1b[32m[PRESENTATION DOWNLOADED SUCCESSFULLY]\x1b[0m', {
-      requestId: req.id,
       user: installationId || ip,
       input: inputSummary,
+      slideCount: parsedResponse.slides?.length,
       timestamp: new Date().toISOString(),
     });
+    // Log the full content of slides
+    if (parsedResponse && Array.isArray(parsedResponse.slides)) {
+      console.log('\x1b[36m[SLIDES CONTENT]\x1b[0m', parsedResponse.slides.map(slide => slide.content));
+    }
+    console.log('================');
+    
     return res.status(200).json({
       success: true,
       slides: parsedResponse.slides,
