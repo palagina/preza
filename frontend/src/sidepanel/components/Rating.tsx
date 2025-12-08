@@ -25,12 +25,12 @@ export default function Rating() {
               className=""
             >
               <StarIcon
-                className={
-                  `h-8 w-8 mx-0.5 transition-colors duration-200 ` +
-                    (hovered !== null && star <= hovered
-                      ? 'text-yellow-400'
-                      : 'text-emerald-400')
-                }
+                className="h-8 w-8 mx-0.5 transition-colors duration-200"
+                style={{
+                  fill: hovered !== null && star <= hovered ? '#22c55e' : 'white',
+                  stroke: '#22c55e',
+                  strokeWidth: 2
+                }}
               />
             </a>
           ))}

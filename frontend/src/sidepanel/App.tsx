@@ -9,7 +9,7 @@ import { GeminiClient } from '../lib/geminiClient';
 import { PowerPointGenerator } from '../lib/pptxGenerator';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
-import type { ParsedDocument, FileType, ProcessingStatus as ProcessingStatusType } from '../types';
+import type { ProcessingStatus as ProcessingStatusType } from '../types';
 
 function App() {
   const { t } = useTranslation();
@@ -106,11 +106,12 @@ function App() {
         progress: 0,
       });
 
+
       // Small delay to show 0%
       await new Promise(resolve => setTimeout(resolve, 300));
 
       let combinedText = '';
-      const allImages: string[] = [];
+      const allImages = [];
 
       // Add user's text input first
       if (inputText.trim()) {
@@ -120,7 +121,7 @@ function App() {
       // Parse all uploaded files
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const fileExtension = file.name.split('.').pop()?.toLowerCase() as FileType;
+        const fileExtension = file.name.split('.').pop()?.toLowerCase();
 
         setStatus({
           stage: 'parsing',
@@ -132,13 +133,13 @@ function App() {
         });
         await new Promise(resolve => setTimeout(resolve, 350));
 
-        let parsedDocument: ParsedDocument;
+        let parsedDocument;
 
         if (fileExtension === 'pdf') {
           parsedDocument = await parsePDF(file);
         } else if (fileExtension === 'docx') {
           parsedDocument = await parseDOCX(file);
-        } else if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(fileExtension)) {
+        } else if (fileExtension && ["jpg", "jpeg", "png", "gif", "webp"].includes(fileExtension)) {
           parsedDocument = await parseImage(file);
         } else {
           console.warn(`Skipping unsupported file type: ${file.name}`);
@@ -177,6 +178,7 @@ function App() {
 
       // Generate presentation using backend
       const geminiClient = new GeminiClient();
+      // Pass the selectedDesignStyle to the backend if supported
       const geminiPromise = geminiClient.generateSlidesFromText(
         combinedText,
         allImages.length > 0 ? allImages : undefined
@@ -202,7 +204,7 @@ function App() {
       await new Promise(resolve => setTimeout(resolve, 500));
 
       const pptxGenerator = new PowerPointGenerator();
-      const fileName = await pptxGenerator.generatePresentation(
+      await pptxGenerator.generatePresentation(
         {
           title: inputText.trim() ? 
             inputText.split('\n')[0].substring(0, 50) : 
@@ -212,8 +214,6 @@ function App() {
         geminiResponse.theme,
         allImages
       );
-
-      // Store the downloaded file name
 
       // Update remaining presentations count
       if (geminiResponse.remaining) {
@@ -253,9 +253,6 @@ function App() {
               <h1 className="text-4xl font-bold text-emerald-900 mb-2 tracking-tight">
                 {t('app.title')}
               </h1>
-              <p className="text-base text-gray-700 font-medium">
-                {t('app.subtitle')}
-              </p>
             </div>
             <LanguageSelector />
           </div>
@@ -278,14 +275,10 @@ function App() {
           )
         )}
 
-
-        {/* Unified Input Section */}
         <div className="bg-emerald-500 rounded-2xl shadow-xl border-2 border-emerald-600 overflow-hidden">
           <div className="p-8 space-y-6">
-            {/* Instructions Accordion */}
             <AccordionInstructions t={t} />
 
-            {/* Text Input */}
             <div>
               <textarea
                 ref={textareaRef}
@@ -324,8 +317,10 @@ function App() {
               />
               <label
                 htmlFor="file-upload"
-                className={`inline-block px-5 py-2.5 bg-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-300 transition-colors shadow-sm ${
-                  status.stage !== 'idle' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                className={`inline-block px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm ${
+                  ['parsing', 'analyzing', 'generating'].includes(status.stage)
+                    ? 'bg-gray-200 text-gray-700 opacity-50 cursor-not-allowed'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300 cursor-pointer'
                 }`}
               >
                 {t('inputs.chooseFiles')}
@@ -368,30 +363,27 @@ function App() {
                 (files.length === 0 && !inputText.trim()) ||
                 !!(remaining && (remaining.hourly === 0 || (remaining.monthly !== null && remaining.monthly === 0)))
               }
-              className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap"
+              className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap w-64 text-center"
             >
               <span className="text-base">{(status.stage === 'idle' || status.stage === 'downloaded') ? t('buttons.generate') : t('buttons.processing')}</span>
             </button>
 
             {/* Remaining Presentations Counter */}
             {remaining && (
-              <div className="bg-white/20 backdrop-blur-sm rounded-xl p-4 border-2 border-white/30">
-                <div className="text-white space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <span className="font-semibold text-sm">{t('rateLimit')}</span>
-                    </div>
-                    <div className="text-lg font-bold">{remaining.monthly !== null ? remaining.monthly : '∞'} {t('perMonth')}</div>
+              <div className="text-white space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span className="font-semibold text-sm">{t('rateLimit')} {remaining.monthly !== null ? remaining.monthly : '∞'} {t('perMonth')}</span>
                   </div>
-                  {nextReset?.monthly && (
-                    <div className="text-xs opacity-80">
-                      {t('resetIn')}: {formatResetDate(nextReset.monthly)}
-                    </div>
-                  )}
                 </div>
+                {nextReset?.monthly && (
+                  <div className="text-xs opacity-80">
+                    {t('resetIn')}: {formatResetDate(nextReset.monthly)}
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -3,7 +3,9 @@ import React from 'react';
 const StarIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
     viewBox="0 0 24 24"
-    fill="currentColor"
+    fill="white"
+    stroke="#22c55e"
+    strokeWidth={2}
     height="1em"
     width="1em"
     {...props}

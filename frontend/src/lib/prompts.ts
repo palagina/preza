@@ -64,6 +64,19 @@ DESIGN GUIDELINES:
    - Tangerine: {"primaryColor": "#C2410C", "secondaryColor": "#FFF7ED", "accentColor": "#FB923C", "textColor": "#9A3412"}
    - Indigo: {"primaryColor": "#3730A3", "secondaryColor": "#EEF2FF", "accentColor": "#818CF8", "textColor": "#312E81"}
    
+   You may also use one of the following design styles for more variety:
+   - Minimalist: Clean, lots of whitespace, subtle colors, simple fonts.
+   - Retro: Bold colors, geometric shapes, vintage fonts.
+   - Futuristic: Neon accents, dark backgrounds, modern fonts.
+   - Playful: Bright colors, rounded shapes, fun fonts.
+   - Elegant: Muted tones, serif fonts, gold accents.
+   - Magazine: Large images, bold headlines, grid layouts.
+   - Hand-drawn: Sketchy lines, marker colors, playful fonts.
+   - Gradient: Use gradients for backgrounds and accents.
+   - Photo-centric: Large background images, minimal text overlays.
+   - Geometric: Use geometric shapes and patterns for backgrounds and accents.
+   - Artistic: Watercolor backgrounds, brush fonts, creative layouts.
+
 2. LAYOUT USAGE:
    - Use all the below layout examples based on the best applicability to the data you receive. Make the other slide types, if needed.
    - title_slide: Opening slide, bold title with primaryColor background, white text
@@ -76,6 +89,10 @@ DESIGN GUIDELINES:
    - conclusion: Final slide, primaryColor background, summary points
    - questions: MUST be the final slide, title "Questions?" only, NO content array (leave content empty)
    - Add sources of information as the last slide or few, if applicable
+   - Try magazine-style layouts (large images, bold headlines, grid)
+   - Try photo-centric layouts (full-bleed images, minimal text)
+   - Try hand-drawn or artistic layouts (sketchy lines, brush fonts)
+   - Try geometric backgrounds and accents
 
 3. ${hasImages ? `IMAGE USAGE - CRITICAL (${imageCount} images provided):
    - EVERY image MUST be used at least once
