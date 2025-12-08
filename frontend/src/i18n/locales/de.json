@@ -22,8 +22,13 @@
   "status": {
     "idle": "Bereit, Ihre Dokumente zu transformieren",
     "parsing": "Ihre Eingaben werden verarbeitet...",
+    "extractingContent": "Extrahiere Inhalt aus Dateien...",
+    "analyzingStructure": "Analysiere Dokumentstruktur...",
     "analyzing": "Präsentation wird erstellt...",
+    "designingSlides": "Entwerfe Folienlayouts...",
+    "applyingTheme": "Wende visuelles Thema an...",
     "generating": "PowerPoint-Datei wird erstellt...",
+    "finalizingPresentation": "Finalisiere Präsentation...",
     "downloaded": "Präsentation erfolgreich heruntergeladen!",
     "error": "Ein Fehler ist aufgetreten",
     "dismiss": "Schließen"
@@ -38,5 +43,7 @@
   "rateLimit": "Verbleibende Präsentationen:",
   "perMonth": "/ Monat",
   "perHour": "/ Stunde",
-  "resetIn": "Limit wird erneuert am"
+  "resetIn": "Limit wird erneuert am",
+  "showInDownloads": "Downloads-Seite öffnen",
+  "rateUs": "Bewerten Sie uns"
 }

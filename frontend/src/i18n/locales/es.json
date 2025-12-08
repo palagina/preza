@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "AI Presentation Maker",
+    "title": "Preza - AI Presentation Maker",
     "subtitle": "Transforma documentos, imágenes y texto en presentaciones"
   },
   "instructions": {
@@ -22,11 +22,16 @@
   "status": {
     "idle": "Listo para transformar tus documentos",
     "parsing": "Procesando tus entradas...",
+    "extractingContent": "Extrayendo contenido de archivos...",
+    "analyzingStructure": "Analizando estructura del documento...",
     "analyzing": "Creando presentación...",
+    "designingSlides": "Diseñando disposición de diapositivas...",
+    "applyingTheme": "Aplicando tema visual...",
     "generating": "Creando archivo de PowerPoint...",
-    "downloaded": "¡Presentación descargada correctamente!",
+    "finalizingPresentation": "Finalizando presentación...",
+    "downloaded": "¡Presentación descargada con éxito!",
     "error": "Ocurrió un error",
-    "dismiss": "Cerrar"
+    "dismiss": "Descartar"
   },
   "errors": {
     "noContent": "No se pudo extraer contenido de las entradas proporcionadas",
@@ -38,5 +43,7 @@
   "rateLimit": "Presentaciones restantes:",
   "perMonth": "/ mes",
   "perHour": "/ hora",
-  "resetIn": "Límite se renovará el"
+  "resetIn": "Límite se renovará el",
+  "showInDownloads": "Abrir página de Descargas",
+  "rateUs": "Califícanos"
 }

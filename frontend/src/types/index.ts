@@ -60,6 +60,10 @@ export type FileType = 'pdf' | 'docx' | 'image' | 'text';
 
 export interface ProcessingStatus {
   stage: 'idle' | 'parsing' | 'analyzing' | 'generating' | 'complete' | 'downloaded' | 'error';
-  message: string;
+  statusKey: string;
   progress?: number;
+  fileName?: string;
+  fileIndex?: number;
+  fileCount?: number;
+  errorMessage?: string;
 }

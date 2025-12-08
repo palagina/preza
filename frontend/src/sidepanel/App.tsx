@@ -7,6 +7,7 @@ import { parseDOCX } from '../lib/docxParser';
 import { parseImage } from '../lib/imageParser';
 import { GeminiClient } from '../lib/geminiClient';
 import { PowerPointGenerator } from '../lib/pptxGenerator';
+import Rating from './components/Rating';
 import type { ParsedDocument, FileType, ProcessingStatus as ProcessingStatusType } from '../types';
 
 function App() {
@@ -14,7 +15,7 @@ function App() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [status, setStatus] = useState<ProcessingStatusType>({
     stage: 'idle',
-    message: t('status.idle'),
+    statusKey: 'idle',
     progress: 0,
   });
   const [files, setFiles] = useState<File[]>([]);
@@ -27,6 +28,7 @@ function App() {
     hourly: Date.now() + 3600000,
     monthly: Date.now() + 2592000000
   });
+  const [downloadedFileName, setDownloadedFileName] = useState<string | null>(null);
 
   // Format time remaining until reset
   const formatResetDate = (timestamp: number | null) => {
@@ -54,7 +56,7 @@ function App() {
     if (status.stage === 'downloaded') {
       setStatus({
         stage: 'idle',
-        message: t('status.idle'),
+        statusKey: 'idle',
         progress: 0,
       });
     }
@@ -65,7 +67,7 @@ function App() {
     if (status.stage === 'downloaded') {
       setStatus({
         stage: 'idle',
-        message: t('status.idle'),
+        statusKey: 'idle',
         progress: 0,
       });
     }
@@ -75,13 +77,17 @@ function App() {
   const handleDismissStatus = () => {
     setStatus({
       stage: 'idle',
-      message: t('status.idle'),
+      statusKey: 'idle',
       progress: 0,
     });
+    setDownloadedFileName(null);
   };
 
   const handleGenerate = async () => {
     try {
+      // Clear previous download info
+      setDownloadedFileName(null);
+      
       if (files.length === 0 && !inputText.trim()) {
         alert(t('alerts.noContent'));
         return;
@@ -90,16 +96,20 @@ function App() {
       if (status.stage === 'downloaded' || status.stage === 'error') {
         setStatus({
           stage: 'idle',
-          message: t('status.idle'),
+          statusKey: 'idle',
           progress: 0,
         });
       }
 
+      // Start progress at 0
       setStatus({
         stage: 'parsing',
-        message: t('status.parsing'),
-        progress: 10,
+        statusKey: 'parsing',
+        progress: 0,
       });
+
+      // Small delay to show 0%
+      await new Promise(resolve => setTimeout(resolve, 300));
 
       let combinedText = '';
       const allImages: string[] = [];
@@ -116,9 +126,13 @@ function App() {
 
         setStatus({
           stage: 'parsing',
-          message: `${t('status.parsing')} ${file.name} (${i + 1}/${files.length})...`,
-          progress: 10 + (i / files.length) * 30,
+          statusKey: 'extractingContent',
+          fileName: file.name,
+          fileIndex: i + 1,
+          fileCount: files.length,
+          progress: Math.round((i / files.length) * 15),
         });
+        await new Promise(resolve => setTimeout(resolve, 350));
 
         let parsedDocument: ParsedDocument;
 
@@ -148,27 +162,49 @@ function App() {
         throw new Error(t('errors.noContent'));
       }
 
+      // Slow progress for analysis
       setStatus({
         stage: 'analyzing',
-        message: t('status.analyzing'),
-        progress: 50,
+        statusKey: 'analyzingStructure',
+        progress: 18,
       });
+      await new Promise(resolve => setTimeout(resolve, 1200));
+
+      setStatus({
+        stage: 'analyzing',
+        statusKey: 'analyzing',
+        progress: 32,
+      });
+      await new Promise(resolve => setTimeout(resolve, 1800));
 
       // Generate presentation using backend
       const geminiClient = new GeminiClient();
-      const geminiResponse = await geminiClient.generateSlidesFromText(
+      const geminiPromise = geminiClient.generateSlidesFromText(
         combinedText,
         allImages.length > 0 ? allImages : undefined
       );
 
+      // Simulate slow progress during AI generation
+      for (let p = 38; p <= 78; p += 5) {
+        setStatus({
+          stage: 'generating',
+          statusKey: 'generating',
+          progress: p,
+        });
+        await new Promise(resolve => setTimeout(resolve, 600));
+      }
+
+      const geminiResponse = await geminiPromise;
+
       setStatus({
         stage: 'generating',
-        message: t('status.generating'),
+        statusKey: 'finalizingPresentation',
         progress: 90,
       });
+      await new Promise(resolve => setTimeout(resolve, 500));
 
       const pptxGenerator = new PowerPointGenerator();
-      await pptxGenerator.generatePresentation(
+      const fileName = await pptxGenerator.generatePresentation(
         {
           title: inputText.trim() ? 
             inputText.split('\n')[0].substring(0, 50) : 
@@ -178,6 +214,9 @@ function App() {
         geminiResponse.theme,
         allImages
       );
+
+      // Store the downloaded file name
+      setDownloadedFileName(fileName);
 
       // Update remaining presentations count
       if (geminiResponse.remaining) {
@@ -193,14 +232,15 @@ function App() {
 
       setStatus({
         stage: 'downloaded',
-        message: t('status.downloaded'),
+        statusKey: 'downloaded',
         progress: 100,
       });
     } catch (error) {
       console.error('Error generating presentation:', error);
       setStatus({
         stage: 'idle',
-        message: error instanceof Error ? error.message : t('status.error'),
+        statusKey: 'error',
+        errorMessage: error instanceof Error ? error.message : undefined,
         progress: 0,
       });
     }
@@ -226,6 +266,7 @@ function App() {
 
         {/* Status Display */}
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
+
 
         {/* Unified Input Section */}
         <div className="bg-emerald-500 rounded-2xl shadow-xl border-2 border-emerald-600 overflow-hidden">
@@ -254,7 +295,7 @@ function App() {
                   if (status.stage === 'downloaded') {
                     setStatus({
                       stage: 'idle',
-                      message: t('status.idle'),
+                      statusKey: 'idle',
                       progress: 0,
                     });
                   }
@@ -352,7 +393,15 @@ function App() {
             )}
           </div>
         </div>
+        
+
+      {/* Rating Component */}
+      <div className="mt-8">
+        {/* Rating stars and feedback/review links */}
+        <Rating />
       </div>
+      {/* Close outermost container */}
+    </div>
     </div>
   );
 }

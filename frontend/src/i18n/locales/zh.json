@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "AI Presentation Maker",
+    "title": "Preza - AI Presentation Maker",
     "subtitle": "将文档、图片和文本转换为演示文稿"
   },
   "instructions": {
@@ -20,10 +20,15 @@
     "processing": "处理中..."
   },
   "status": {
-    "idle": "准备转换您的文档",
+    "idle": "准备好转换您的文档",
     "parsing": "正在处理您的输入...",
+    "extractingContent": "正在从文件中提取内容...",
+    "analyzingStructure": "正在分析文档结构...",
     "analyzing": "正在创建演示文稿...",
-    "generating": "正在创建 PowerPoint 文件...",
+    "designingSlides": "正在设计幻灯片布局...",
+    "applyingTheme": "正在应用视觉主题...",
+    "generating": "正在创建PowerPoint文件...",
+    "finalizingPresentation": "正在完成演示文稿...",
     "downloaded": "演示文稿下载成功！",
     "error": "发生错误",
     "dismiss": "关闭"
@@ -35,8 +40,10 @@
   "language": {
     "select": "语言"
   },
-  "rateLimit": "剩余演示文稿：",
+  "rateLimit": "剩余演示文稿:",
   "perMonth": "/ 月",
   "perHour": "/ 小时",
-  "resetIn": "限额将更新于"
+  "resetIn": "限额将更新于",
+  "showInDownloads": "打开下载页面",
+  "rateUs": "为我们评分"
 }

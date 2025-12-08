@@ -148,6 +148,7 @@ export class PowerPointGenerator {
     }
   }
 
+
   // Adaptive font sizing: shrink font when content is long so it fits slide
   private adaptFontSizeByCharCount(totalChars: number, baseSize: number, minSize = 10): number {
     if (!totalChars || totalChars <= 200) return baseSize;
@@ -162,7 +163,7 @@ export class PowerPointGenerator {
     data: PresentationData,
     theme: PresentationTheme,
     images: string[] = []
-  ): Promise<void> {
+  ): Promise<string> {
     this.setupDefaults();
     this.theme = theme;
     this.images = images;
@@ -185,7 +186,11 @@ export class PowerPointGenerator {
       this.createSlide(slideData);
     }
 
-    await this.pptx.writeFile({ fileName: `${data.title}.pptx` });
+    const fileName = `${data.title}.pptx`;
+    await this.pptx.writeFile({ fileName });
+    
+    // Return the filename so we can show it in downloads
+    return fileName;
   }
 
   private createSlide(slideData: Slide): void {
@@ -616,8 +621,6 @@ export class PowerPointGenerator {
         y: 0,
         w: '100%',
         h: '100%',
-        // Use 'contain' for full-image as well to preserve aspect ratio.
-        // This will letterbox if the aspect ratio differs, but prevents stretching.
         sizing: { type: 'contain' }
       });
 
@@ -630,7 +633,7 @@ export class PowerPointGenerator {
         fill: { color: '000000', transparency: 40 }
       });
 
-      // Title (only if provided)
+      // Title overlay
       if (data.title) {
         slide.addText(data.title, {
           x: 0.5,
@@ -644,9 +647,6 @@ export class PowerPointGenerator {
           valign: 'middle',
           shadow: { type: 'outer', blur: 5, offset: 2, color: '000000' }
         });
-      } else {
-        // If no title and no image, do not insert fallback text
-        // createTitleSlide would have been a no-op in that case
       }
     } else {
       // No image: only create title if provided

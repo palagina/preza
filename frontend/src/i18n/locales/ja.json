@@ -1,6 +1,7 @@
 {
+  "rateUs": "評価する",
   "app": {
-    "title": "AI Presentation Maker",
+    "title": "Preza - AI Presentation Maker",
     "subtitle": "ドキュメント、画像、テキストをプロフェッショナルなプレゼンテーションに変換"
   },
   "instructions": {
@@ -22,8 +23,13 @@
   "status": {
     "idle": "ドキュメントの変換準備完了",
     "parsing": "入力を処理中...",
+    "extractingContent": "ファイルからコンテンツを抽出中...",
+    "analyzingStructure": "ドキュメント構造を分析中...",
     "analyzing": "Gemini AIでプレゼンテーションを作成中...",
+    "designingSlides": "スライドレイアウトを設計中...",
+    "applyingTheme": "ビジュアルテーマを適用中...",
     "generating": "PowerPointファイルを作成中...",
+    "finalizingPresentation": "プレゼンテーションを完成中...",
     "downloaded": "プレゼンテーションのダウンロードが完了しました！",
     "error": "エラーが発生しました",
     "dismiss": "閉じる"
@@ -39,5 +45,6 @@
   "rateLimit": "残りのプレゼンテーション:",
   "perMonth": "/ 月",
   "perHour": "/ 時間",
-  "resetIn": "制限は更新されます"
+  "resetIn": "制限は更新されます",
+  "showInDownloads": "ダウンロードページを開く"
 }

@@ -112,9 +112,32 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
           {getStatusIcon()}
         </div>
         <div className="flex-1 min-w-0">
-          <p className={`font-semibold ${getStatusTextColor()} text-sm`}>{status.message}</p>
+          <p className={`font-semibold ${getStatusTextColor()} text-sm`}>
+            {status.statusKey === 'extractingContent' && status.fileName && status.fileIndex && status.fileCount
+              ? `${t('status.extractingContent')} ${status.fileName} (${status.fileIndex}/${status.fileCount})...`
+              : status.statusKey === 'error' && status.errorMessage
+                ? status.errorMessage
+                : t(`status.${status.statusKey}`)
+            }
+          </p>
           {status.stage !== 'complete' && status.stage !== 'downloaded' && status.stage !== 'error' && (
-            <p className="text-xs text-gray-600 mt-1">Please wait while we process your request</p>
+            <p className="text-xs text-gray-600 mt-1">{t('pleaseWait')}</p>
+          )}
+          {status.stage === 'downloaded' && (
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
+                  chrome.tabs.create({ url: 'chrome://downloads/' });
+                } else if (typeof window !== 'undefined') {
+                  window.open('about:downloads', '_blank');
+                }
+              }}
+              className="text-emerald-600 underline hover:text-emerald-700 font-semibold text-xs mt-2 inline-block"
+              style={{ marginTop: 8 }}
+            >
+              {t('showInDownloads')}
+            </button>
           )}
           {status.stage === 'error' && (
             <p className="text-xs text-red-700 mt-1.5 font-medium">You can modify your input and try again</p>
@@ -134,9 +157,9 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
       </div>
 
       {status.progress !== undefined && status.progress > 0 && (
-        <div className="w-full bg-white/50 rounded-full h-2 mt-4">
+        <div className="w-full bg-white/50 rounded-full h-2 mt-4 overflow-hidden">
           <div
-            className={`h-2 rounded-full transition-all duration-500 ${getStatusColor()}`}
+            className={`h-2 rounded-full transition-all duration-700 ease-out ${getStatusColor()}`}
             style={{ width: `${status.progress}%` }}
           />
         </div>

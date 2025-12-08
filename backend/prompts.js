@@ -74,14 +74,14 @@ DESIGN GUIDELINES:
    - Add sources of information as the last slide or few, if applicable
 
 3. ${hasImages ? `IMAGE USAGE - CRITICAL (${imageCount} images provided):
-   - EVERY image MUST be used at least once
-   - Keep aspect ratio of images intact, don't stretch or distort
-   - Set "useImage": true and "imageIndex": 0 to ${imageCount - 1}
-   - Use "image_text" for images that need explanation or context
-   - Use "image_full" for dramatic, impactful standalone images
-   - Distribute images evenly throughout presentation (don't cluster all images together)
-   - Place images strategically between text-heavy slides to maintain visual interest
-   - Match image placement with related content when possible` : 'TEXT FOCUS: Use strong typography, varied layouts, and visual hierarchy through color and emphasis'}
+  - EVERY image MUST be used at least once
+  - Keep aspect ratio of images intact, don't stretch or distort
+  - Set "useImage": true and "imageIndex": 0 to ${imageCount - 1}
+  - Use "image_text" for images that need explanation or context
+  - Use "image_full" for dramatic, impactful standalone images
+  - Distribute images evenly throughout presentation (don't cluster all images together)
+  - Place images strategically between text-heavy slides to maintain visual interest
+  - Match image placement with related content when possible` : 'TEXT FOCUS: Use strong typography, varied layouts, and visual hierarchy through color and emphasis'}
 
 4. STRUCTURE:
    - First slide: MUST be title_slide
@@ -132,7 +132,11 @@ CRITICAL: Return ONLY valid JSON. No markdown blocks. No explanations. No additi
 function getUserPrompt(text, config) {
   const { hasImages, imageCount } = config;
   
-  return `Create a visually engaging presentation from this content:\n\n${text}${hasImages ? `\n\nYou have ${imageCount} images to incorporate into the presentation. Make sure to use EVERY image.` : ''}`;
+  if (hasImages) {
+    return `Create a visually engaging presentation from this content:\n\n${text}\n\nYou have ${imageCount} images to incorporate into the presentation. Make sure to use EVERY image.`;
+  } else {
+    return `Create a visually engaging presentation from this content:\n\n${text}\n\nNo images were provided. You can suggest image placeholders where visuals would enhance understanding by setting "useImage": false and adding "imagePlaceholder": "description". Use 2-4 image placeholders maximum, and focus primarily on text-based layouts (bullet_points, two_column, big_number).`;
+  }
 }
 
 export {

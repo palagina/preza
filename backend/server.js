@@ -407,6 +407,23 @@ app.post('/api/generate', async (req, res) => {
       });
     }
 
+    // Log only the user input (text or file name)
+    let inputSummary = '';
+    if (typeof text === 'string' && text.length < 200) {
+      inputSummary = text;
+    } else if (req.body.fileName) {
+      inputSummary = `[file upload] ${req.body.fileName}`;
+    } else if (typeof text === 'string') {
+      inputSummary = text.slice(0, 200) + (text.length > 200 ? '...' : '');
+    } else {
+      inputSummary = '[unknown input]';
+    }
+    console.log('[PRESENTATION GENERATED]', {
+      requestId: req.id,
+      user: installationId || ip,
+      input: inputSummary,
+      timestamp: new Date().toISOString(),
+    });
     return res.status(200).json({
       success: true,
       slides: parsedResponse.slides,

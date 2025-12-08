@@ -111,9 +111,22 @@ export const createChromeMock = () => {
     }
   };
 
+  // Mock chrome.downloads API
+  const mockDownloads = {
+    search: (query: any, callback: (results: any[]) => void) => {
+      console.warn('[Browser Mode] chrome.downloads.search called with:', query);
+      // Return empty results in browser mode
+      callback([]);
+    },
+    show: (downloadId: number) => {
+      console.warn('[Browser Mode] chrome.downloads.show called with id:', downloadId);
+    }
+  };
+
   return {
     storage: mockStorage,
-    runtime: mockRuntime
+    runtime: mockRuntime,
+    downloads: mockDownloads
   };
 };
 
