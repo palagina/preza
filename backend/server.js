@@ -61,6 +61,7 @@ app.use((req, res, next) => {
 const rateLimits = {
   byInstallation: new Map(),
   byIP: new Map(),
+  adminAttempts: new Map(), // Track failed admin auth attempts
 };
 
 // Rate limit configuration
@@ -220,6 +221,80 @@ app.get('/', (req, res) => {
 
 app.get('/health', (req, res) => {
   res.json({ status: 'healthy' });
+});
+
+// Admin authentication middleware
+function authenticateAdmin(req, res, next) {
+  const adminKey = req.body?.adminKey || req.headers['x-admin-key'];
+  const ip = req.ip || req.socket.remoteAddress;
+  
+  // Check for brute force attempts
+  const now = Date.now();
+  const attempts = rateLimits.adminAttempts.get(ip) || [];
+  const recentAttempts = attempts.filter(time => now - time < 3600000); // Last hour
+  
+  if (recentAttempts.length >= 5) {
+    console.warn(`🚨 Too many failed admin attempts from IP: ${ip}`);
+    return res.status(429).json({ 
+      error: 'Too many failed attempts. Try again in 1 hour.' 
+    });
+  }
+  
+  if (!process.env.ADMIN_KEY) {
+    console.error('⚠️ ADMIN_KEY not configured in environment');
+    return res.status(500).json({ error: 'Admin functionality not configured' });
+  }
+  
+  if (!adminKey || adminKey !== process.env.ADMIN_KEY) {
+    // Record failed attempt
+    recentAttempts.push(now);
+    rateLimits.adminAttempts.set(ip, recentAttempts);
+    console.warn(`❌ Unauthorized admin access attempt from IP: ${ip}`);
+    return res.status(403).json({ error: 'Unauthorized' });
+  }
+  
+  // Clear failed attempts on successful auth
+  rateLimits.adminAttempts.delete(ip);
+  console.log(`✅ Admin authenticated from IP: ${ip}`);
+  next();
+}
+
+// Admin endpoint to reset limits for a user
+app.post('/api/admin/reset-limit', authenticateAdmin, (req, res) => {
+  const { installationId } = req.body;
+  
+  if (!installationId) {
+    return res.status(400).json({ error: 'installationId required' });
+  }
+  
+  // Remove the user's rate limit data
+  rateLimits.byInstallation.delete(installationId);
+  
+  console.log(`📝 Admin reset limit for user: ${installationId}`);
+  
+  res.json({ 
+    success: true, 
+    message: `Limit reset for user ${installationId}`,
+    newLimits: {
+      hourly: LIMITS.hourly,
+      monthly: LIMITS.monthly
+    }
+  });
+});
+
+// Admin endpoint to view all rate limits
+app.get('/api/admin/limits', authenticateAdmin, (req, res) => {
+  const users = Array.from(rateLimits.byInstallation.entries()).map(([id, limits]) => ({
+    installationId: id,
+    hourly: limits.hourly.length,
+    monthly: limits.monthly.length,
+    oldestRequest: limits.monthly.length > 0 ? new Date(Math.min(...limits.monthly)).toISOString() : null
+  }));
+  
+  res.json({ 
+    totalUsers: users.length,
+    users 
+  });
 });
 
 app.post('/api/generate', async (req, res) => {

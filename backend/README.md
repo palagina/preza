@@ -147,3 +147,143 @@ Render's free tier sleeps after 15 minutes of inactivity. First request will be 
 - Installation ID tracks individual extension installations
 - IP tracking provides additional abuse protection
 - In-memory rate limiting (consider Redis for production scaling)
+
+## Admin Operations
+
+### Quick Start: See Real Users
+
+**To see real Chrome extension users, you MUST deploy to production:**
+
+1. **Deploy backend to Render** (see "Render Deployment" section above)
+2. **Update extension** to use production URL:
+   - Edit `frontend/src/lib/geminiClient.ts`
+   - Change `BACKEND_URL` to your Render URL
+   - Rebuild extension: `npm run build`
+3. **Upload to Chrome Web Store** or load unpacked extension
+4. **Users install** your extension
+5. **Monitor users** via admin endpoint using your Render URL
+
+**Localhost is only for development/testing** - it won't show real users.
+
+### Setup Admin Access
+
+Add an admin key to your `.env` file:
+```bash
+ADMIN_KEY=your-strong-random-secret-key-here
+```
+
+**Generate a secure admin key:**
+```bash
+openssl rand -base64 32
+```
+
+Or use any strong random string. **Never share this key publicly!**
+
+### Admin Endpoints
+
+**Note:** For testing locally, use `http://localhost:3000`. For production (real Chrome extension users), use your Render URL: `https://preza-backend.onrender.com`.
+
+#### 1. View All Users and Their Usage
+
+**Local Development:**
+```bash
+curl http://localhost:3000/api/admin/limits \
+  -H "x-admin-key: your-strong-random-secret-key-here"
+```
+
+**Production (Real Users):**
+```bash
+curl https://preza-backend.onrender.com/api/admin/limits \
+  -H "x-admin-key: your-production-admin-key"
+```
+
+**Response:**
+```json
+{
+  "totalUsers": 5,
+  "users": [
+    {
+      "installationId": "abc123...",
+      "hourly": 2,
+      "monthly": 8,
+      "oldestRequest": "2025-12-08T10:30:00.000Z"
+    }
+  ]
+}
+```
+
+#### 2. Reset a User's Limit
+
+Use this to manually top up a user's presentation limit:
+
+**Local Development:**
+```bash
+curl -X POST http://localhost:3000/api/admin/reset-limit \
+  -H "Content-Type: application/json" \
+  -d '{
+    "installationId": "abc123...",
+    "adminKey": "your-strong-random-secret-key-here"
+  }'
+```
+
+**Production (Real Users):**
+```bash
+curl -X POST https://preza-backend.onrender.com/api/admin/reset-limit \
+  -H "Content-Type: application/json" \
+  -d '{
+    "installationId": "abc123...",
+    "adminKey": "your-production-admin-key"
+  }'
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Limit reset for user abc123...",
+  "newLimits": {
+    "hourly": 5,
+    "monthly": 15
+  }
+}
+```
+
+### Finding User Installation IDs
+
+**Option 1: Check backend logs**
+When a user makes a request, the logs show:
+```
+Request from installation: abc123...
+```
+
+**Option 2: Use the admin limits endpoint**
+```bash
+curl http://localhost:3000/api/admin/limits \
+  -H "x-admin-key: your-admin-key"
+```
+
+This shows all active users and their IDs.
+
+### Production Deployment
+
+When deploying to Render, add the admin key as an environment variable:
+
+1. Go to Render Dashboard → Your Service → Environment
+2. Add:
+   - **Key**: `ADMIN_KEY`
+   - **Value**: Your secure random admin key
+3. Save
+
+**Example production usage:**
+```bash
+curl https://preza-backend.onrender.com/api/admin/limits \
+  -H "x-admin-key: your-production-admin-key"
+```
+
+### Security Best Practices
+
+1. **Use different admin keys** for development and production
+2. **Never commit** the admin key to Git (it's in `.env` which is gitignored)
+3. **Rotate the key** if it's ever exposed
+4. **Limit access** - only trusted admins should have this key
+5. **Monitor usage** - Check logs for admin endpoint access
