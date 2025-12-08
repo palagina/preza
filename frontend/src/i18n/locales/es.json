@@ -47,6 +47,7 @@
   "showInDownloads": "Abrir página de Descargas",
   "rateUs": "Califícanos",
   "alerts": {
-    "hourlyLimit": "Has alcanzado el límite de presentaciones por hora (5). Inténtalo de nuevo más tarde."
+    "hourlyLimit": "Has alcanzado el límite de presentaciones por hora (5). Inténtalo de nuevo más tarde.",
+    "monthlyLimit": "Has alcanzado el límite mensual de presentaciones (15). El límite se renovará el {{resetDate}}."
   }
 }

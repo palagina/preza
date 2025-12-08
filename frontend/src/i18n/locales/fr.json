@@ -47,6 +47,7 @@
   "showInDownloads": "Ouvrir la page Téléchargements",
   "rateUs": "Évaluez-nous",
   "alerts": {
-    "hourlyLimit": "Vous avez atteint la limite de présentations horaires (5). Veuillez réessayer plus tard."
+    "hourlyLimit": "Vous avez atteint la limite de présentations horaires (5). Veuillez réessayer plus tard.",
+    "monthlyLimit": "Vous avez atteint la limite mensuelle de présentations (15). La limite sera renouvelée le {{resetDate}}."
   }
 }

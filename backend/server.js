@@ -418,7 +418,8 @@ app.post('/api/generate', async (req, res) => {
     } else {
       inputSummary = '[unknown input]';
     }
-    console.log('[PRESENTATION GENERATED]', {
+    // Green log for successful presentation download
+    console.log('\x1b[32m[PRESENTATION DOWNLOADED SUCCESSFULLY]\x1b[0m', {
       requestId: req.id,
       user: installationId || ip,
       input: inputSummary,

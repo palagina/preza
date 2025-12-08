@@ -22,14 +22,13 @@ function App() {
   const [files, setFiles] = useState<File[]>([]);
   const [inputText, setInputText] = useState<string>('');
   const [remaining, setRemaining] = useState<{ hourly: number; monthly: number | null } | null>({
-    hourly: 0,
+    hourly: 5,
     monthly: 15
   });
   const [nextReset, setNextReset] = useState<{ hourly: number; monthly: number | null } | null>({
     hourly: Date.now() + 3600000,
     monthly: Date.now() + 2592000000
   });
-  const [downloadedFileName, setDownloadedFileName] = useState<string | null>(null);
 
   // Format time remaining until reset
   const formatResetDate = (timestamp: number | null) => {
@@ -81,13 +80,11 @@ function App() {
       statusKey: 'idle',
       progress: 0,
     });
-    setDownloadedFileName(null);
   };
 
   const handleGenerate = async () => {
     try {
       // Clear previous download info
-      setDownloadedFileName(null);
       
       if (files.length === 0 && !inputText.trim()) {
         alert(t('alerts.noContent'));
@@ -217,7 +214,6 @@ function App() {
       );
 
       // Store the downloaded file name
-      setDownloadedFileName(fileName);
 
       // Update remaining presentations count
       if (geminiResponse.remaining) {
@@ -248,7 +244,7 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
+    <div className="min-h-screen bg-gray-50 flex justify-center p-6">
       <div className="max-w-2xl w-full">
         {/* Header with Language Selector */}
         <div className="mb-8">
@@ -276,7 +272,7 @@ function App() {
                 <span>{t('alerts.hourlyLimit')}</span>
               )}
               {remaining.monthly !== null && remaining.monthly === 0 && (
-                <span>{t('alerts.monthlyLimit')}</span>
+                <span>{t('alerts.monthlyLimit', { resetDate: formatResetDate(nextReset?.monthly ?? null) })}</span>
               )}
             </div>
           )
@@ -367,7 +363,11 @@ function App() {
             {/* Generate Button */}
             <button
               onClick={handleGenerate}
-              disabled={['parsing', 'analyzing', 'generating'].includes(status.stage) || (files.length === 0 && !inputText.trim())}
+              disabled={
+                ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
+                (files.length === 0 && !inputText.trim()) ||
+                !!(remaining && (remaining.hourly === 0 || (remaining.monthly !== null && remaining.monthly === 0)))
+              }
               className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap"
             >
               <span className="text-base">{(status.stage === 'idle' || status.stage === 'downloaded') ? t('buttons.generate') : t('buttons.processing')}</span>
