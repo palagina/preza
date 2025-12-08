@@ -60,12 +60,13 @@ DESIGN GUIDELINES:
    - Indigo: {"primaryColor": "#3730A3", "secondaryColor": "#EEF2FF", "accentColor": "#818CF8", "textColor": "#312E81"}
    
 2. LAYOUT USAGE:
-   - Use all the below layout examples based on the best applicability to the data you receive. Make the other slide types, if needed.
+  - Use all the below layout examples based on the best applicability to the data you receive. Make the other slide types, if needed.
+  - If the source Word document contains images, actively use them throughout the presentation: attach relevant images to ANY slide type where they support the content (not only image-specific layouts). Whenever a slide references a concept, event, person, or place that has a corresponding image in the Word file, set "useImage": true and choose the appropriate "imageIndex" so that images are distributed meaningfully across the deck.
    - title_slide: Opening slide, bold title with primaryColor background, white text
    - bullet_points: Lists (max 5 points), secondaryColor background, textColor content
    - two_column: Comparisons/parallel content, white background, divided layout
    - quote: Impactful statements - content[0] MUST be the actual quote text, content[1] is the author/source. Use primaryColor background, large white text, italic. Only use if you have an actual quotation from someone.
-   - big_number: Key metrics/statistics - content[0] MUST be ONLY the number/statistic (e.g. "305,000" or "72%" or "1917"), content[1] is the description/context (e.g. "people participated"). Uses huge accentColor numbers on white background. DO NOT put full sentences in content[0], only the numeric value.
+   - big_number: Key metrics/statistics. STRICT RULES: content[0] = ONLY the bare number (e.g. "42", "95%", "1.5M"), NOTHING ELSE. content[1] = SHORT label (2-3 words max, e.g. "active users", "growth rate"). The number will be displayed at a MODERATE size (not gigantic), and the label will be smaller below it. NEVER put full sentences, multiple lines, or long phrases in either field. Keep it minimal. Example: content[0]="15", content[1]="minutes" (NOT "15 minutes a beaver can hold its breath").
    - image_text: Image on left, explanatory text on right${hasImages ? ` (${imageCount} images available)` : ''}
    - image_full: Full-screen image with overlay title${hasImages ? ` (${imageCount} images available)` : ''}
    - conclusion: Final slide, primaryColor background, summary points
