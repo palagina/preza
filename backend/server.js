@@ -31,17 +31,19 @@ if (process.env.NODE_ENV === 'production') {
 console.log('✅ Environment variables validated');
 
 // Secure MongoDB connection options
-// For mongodb+srv:// - TLS is automatic, but we need to be explicit about certificates
+// Explicit TLS configuration for mongodb+srv://
 const mongoOptions = {
   maxPoolSize: 10,
   minPoolSize: 2,
   maxIdleTimeMS: 30000,
-  serverSelectionTimeoutMS: 5000,
+  serverSelectionTimeoutMS: 10000, // Increased timeout
   socketTimeoutMS: 45000,
   retryWrites: true,
   retryReads: true,
-  // Don't set family: 4 - let DNS SRV handle it
-  // Don't override TLS for mongodb+srv - it's automatic
+  // Explicit TLS/SSL settings for production
+  tls: true,
+  tlsAllowInvalidCertificates: false,
+  tlsAllowInvalidHostnames: false,
 };
 
 const mongoClient = new MongoClient(process.env.MONGODB_URI, mongoOptions);
