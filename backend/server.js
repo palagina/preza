@@ -38,8 +38,6 @@ const mongoOptions = {
   serverSelectionTimeoutMS: 5000,
   socketTimeoutMS: 45000,
   family: 4, // Use IPv4
-  tls: process.env.NODE_ENV === 'production',
-  tlsAllowInvalidCertificates: false,
   retryWrites: true,
   retryReads: true
 };
@@ -130,12 +128,9 @@ const ALLOWED_EXTENSION_IDS = [
 
 app.use(cors({
   origin: function (origin, callback) {
-    // No origin (e.g., Postman, curl) - only allow in development
+    // No origin (e.g., health checks, curl, Postman) - allow for GET requests
     if (!origin) {
-      if (process.env.NODE_ENV === 'production') {
-        console.warn('CORS blocked: No origin header in production');
-        return callback(new Error('Not allowed by CORS'));
-      }
+      // Allow health checks and GET requests without origin
       return callback(null, true);
     }
     
