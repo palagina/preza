@@ -807,16 +807,23 @@ app.post('/api/generate', async (req, res) => {
     return res.status(400).json({ error: imagesValidation.error });
   }
   
-  // Validate hasImages is boolean
-  const hasImages = req.body.hasImages;
+  // Validate hasImages is boolean (coerce for backwards compatibility)
+  let hasImages = req.body.hasImages;
   if (hasImages !== undefined && typeof hasImages !== 'boolean') {
-    return res.status(400).json({ error: 'hasImages must be a boolean' });
+    // Backwards compatibility: coerce to boolean
+    hasImages = Boolean(hasImages);
   }
   
-  // Validate image count matches
-  const imageCount = req.body.imageCount;
+  // Validate image count matches (coerce for backwards compatibility)
+  let imageCount = req.body.imageCount;
   if (imageCount !== undefined && typeof imageCount !== 'number') {
-    return res.status(400).json({ error: 'imageCount must be a number' });
+    // Backwards compatibility: try to parse as number
+    const parsed = Number(imageCount);
+    if (!isNaN(parsed)) {
+      imageCount = parsed;
+    } else {
+      return res.status(400).json({ error: 'imageCount must be a number' });
+    }
   }
   if (images && images.length > 0) {
     if (typeof imageCount !== 'number' || imageCount !== images.length) {

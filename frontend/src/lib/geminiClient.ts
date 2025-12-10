@@ -2,14 +2,14 @@
 import type { GeminiResponse } from '../types';
 import { getOrCreateInstallationId } from './limitsUtil';
 
-// Validate backend URL
+// Validate backend URL - enforce HTTPS everywhere
 const getBackendUrl = () => {
-  const url = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+  const url = import.meta.env.VITE_BACKEND_URL || 'https://preza.onrender.com';
   
-  // In production, enforce HTTPS
-  if (import.meta.env.PROD && !url.startsWith('https://')) {
-    console.error('Security Error: Backend URL must use HTTPS in production');
-    throw new Error('Invalid backend configuration');
+  // Always enforce HTTPS
+  if (!url.startsWith('https://')) {
+    console.error('Security Error: Backend URL must use HTTPS');
+    throw new Error('Invalid backend configuration - HTTPS required');
   }
   
   return url;
@@ -92,13 +92,20 @@ export class GeminiClient {
       };
     } catch (error) {
       if (error instanceof Error) {
-        // Network error (fetch failed)
-        if (error.message.includes('fetch')) {
-          throw new Error(`Cannot connect to server. Please check that the backend is running at ${BACKEND_URL}`);
+        // Network/SSL errors
+        if (error.message.includes('fetch') || error.message.includes('Failed to fetch')) {
+          throw new Error('Cannot connect to server. Please check your internet connection.');
         }
+        if (error.message.includes('SSL') || error.message.includes('ERR_SSL')) {
+          throw new Error('Secure connection failed. Please try again or contact support.');
+        }
+        if (error.message.includes('CORS')) {
+          throw new Error('Server access denied. Please contact support.');
+        }
+        // Pass through other error messages
         throw error;
       }
-      throw new Error('Failed to generate presentation: Unknown error');
+      throw new Error('Failed to generate presentation. Please try again.');
     }
   }
 }
