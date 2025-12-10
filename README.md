@@ -37,6 +37,7 @@ No configuration needed!
 - Node.js 22.x
 - Google Gemini API key ([Get one free](https://aistudio.google.com/app/apikey))
 - Render account (free tier works)
+- **Optional**: [GitHub Copilot](COPILOT_GUIDE.md) for AI-assisted development
 
 ### Local Development
 
@@ -183,6 +184,7 @@ preza/
 - [Backend README](backend/README.md) - Deployment guide
 - [Deployment Guide](frontend/requirements/DEPLOYMENT.md)
 - [Security Guide](frontend/requirements/SECURITY.md)
+- **[GitHub Copilot Guide](COPILOT_GUIDE.md)** - How to use Copilot with this project
 
 ---
 
