@@ -7,10 +7,6 @@ export async function parseDOCX(file: File): Promise<ParsedDocument> {
     const arrayBuffer = await file.arrayBuffer();
     const result = await mammoth.extractRawText({ arrayBuffer });
     
-    if (result.messages.length > 0) {
-      console.warn('DOCX parsing warnings:', result.messages);
-    }
-    
     return {
       text: result.value.trim(),
       metadata: {
@@ -18,7 +14,6 @@ export async function parseDOCX(file: File): Promise<ParsedDocument> {
       },
     };
   } catch (error) {
-    console.error('Error parsing DOCX:', error);
     throw new Error(`Failed to parse DOCX: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }
@@ -48,7 +43,6 @@ export async function parseDOCXWithImages(file: File): Promise<ParsedDocument> {
       },
     };
   } catch (error) {
-    console.error('Error parsing DOCX with images:', error);
     throw new Error(`Failed to parse DOCX: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }

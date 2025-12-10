@@ -13,7 +13,6 @@ export async function parseImage(file: File): Promise<ParsedDocument> {
       },
     };
   } catch (error) {
-    console.error('Error parsing image:', error);
     throw new Error(`Failed to parse image: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }

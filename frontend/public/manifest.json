@@ -1,10 +1,13 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "__MSG_shortDesc__",
   "default_locale": "en",
-  "permissions": [],
+  "permissions": ["identity", "identity.email"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; worker-src 'self'"
+  },
   "background": {
     "service_worker": "service-worker.js",
     "type": "module"

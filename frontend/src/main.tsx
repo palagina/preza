@@ -8,7 +8,6 @@ import { createChromeMock } from './lib/chromeMock'
 // Initialize Chrome API mock for browser development mode
 if (!window.chrome) {
   (window as any).chrome = createChromeMock();
-  console.log('[Browser Mode] Chrome API mock initialized');
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

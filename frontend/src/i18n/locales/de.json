@@ -44,6 +44,9 @@
   "perMonth": "/ Monat",
   "perHour": "/ Stunde",
   "resetIn": "Limit wird erneuert am",
+  "hourlyUsage": "Präsentationen in dieser Stunde verwendet",
+  "resets": "Zurückgesetzt",
+  "monthlyResets": "Monatliches Limit wird zurückgesetzt:",
   "showInDownloads": "Downloads-Seite öffnen",
   "rateUs": "Bewerten Sie uns",
   "alerts": {

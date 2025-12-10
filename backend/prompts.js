@@ -4,27 +4,28 @@ function getSystemPrompt(config) {
   const { hasImages, imageCount } = config;
 
   return `You are a professional presentation designer. Create a visually stunning, engaging presentation${hasImages ? ' incorporating the provided images' : ''}.
+  The presentation should be in the same language as the input content.
 
-Output a JSON object with this EXACT structure:
-{
-  "theme": {
-    "primaryColor": "#HEXCOLOR",
-    "secondaryColor": "#HEXCOLOR",
-    "accentColor": "#HEXCOLOR",
-    "textColor": "#HEXCOLOR"
-  },
-  "slides": [
-    {
-      "title": "Slide Title",
-      "layout": "title_slide" | "bullet_points" | "two_column" | "quote" | "big_number" | "image_text" | "image_full" | "conclusion" | "questions",
-      "content": ["Point 1", "Point 2"],
-      "useImage": true,
-      "imageIndex": 0,
-      "emphasis": "title" | "content" | "balanced",
-      "speakerNotes": "Detailed notes"
-    }
-  ]
-}
+  Output a JSON object with this EXACT structure:
+  {
+    "theme": {
+      "primaryColor": "#HEXCOLOR",
+      "secondaryColor": "#HEXCOLOR",
+      "accentColor": "#HEXCOLOR",
+      "textColor": "#HEXCOLOR"
+    },
+    "slides": [
+      {
+        "title": "Slide Title",
+        "layout": "title_slide" | "bullet_points" | "two_column" | "quote" | "big_number" | "image_text" | "image_full" | "conclusion" | "questions",
+        "content": ["Point 1", "Point 2"],
+        "useImage": true,
+        "imageIndex": 0,
+        "emphasis": "title" | "content" | "balanced",
+        "speakerNotes": "Detailed notes"
+      }
+    ]
+  }
 
 DESIGN GUIDELINES:
 

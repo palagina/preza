@@ -193,7 +193,7 @@ curl http://localhost:3000/api/admin/limits \
 
 **Production (Real Users):**
 ```bash
-curl https://preza-backend.onrender.com/api/admin/limits \
+curl https://preza.onrender.com/api/admin/limits \
   -H "x-admin-key: your-production-admin-key"
 ```
 

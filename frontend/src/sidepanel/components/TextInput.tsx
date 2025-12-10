@@ -20,7 +20,6 @@ function TextInput({ onSubmit, disabled = false }: TextInputProps) {
       const clipboardText = await navigator.clipboard.readText();
       setText(clipboardText);
     } catch (error) {
-      console.error('Failed to read clipboard:', error);
       alert('Failed to read clipboard. Please paste manually.');
     }
   };

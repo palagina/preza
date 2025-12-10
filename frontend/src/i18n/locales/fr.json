@@ -43,8 +43,9 @@
   "rateLimit": "Présentations restantes:",
   "perMonth": "/ mois",
   "perHour": "/ heure",
-  "resetIn": "Limite sera renouvelée le",
-  "showInDownloads": "Ouvrir la page Téléchargements",
+  "resetIn": "Limite sera renouvelée le",  "hourlyUsage": "présentations utilisées cette heure",
+  "resets": "Se renouvelle",
+  "monthlyResets": "Limite mensuelle se renouvelle :",  "showInDownloads": "Ouvrir la page Téléchargements",
   "rateUs": "Évaluez-nous",
   "alerts": {
     "hourlyLimit": "Vous avez atteint la limite de présentations horaires (5). Veuillez réessayer plus tard.",

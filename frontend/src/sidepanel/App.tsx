@@ -10,6 +10,7 @@ import { PowerPointGenerator } from '../lib/pptxGenerator';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
+import { fetchLimitsFromBackend } from '../lib/limitsUtil';
 
 function App() {
   const { t } = useTranslation();
@@ -21,14 +22,87 @@ function App() {
   });
   const [files, setFiles] = useState<File[]>([]);
   const [inputText, setInputText] = useState<string>('');
-  const [remaining, setRemaining] = useState<{ hourly: number; monthly: number | null } | null>({
-    hourly: 5,
-    monthly: 15
-  });
-  const [nextReset, setNextReset] = useState<{ hourly: number; monthly: number | null } | null>({
-    hourly: Date.now() + 3600000,
-    monthly: Date.now() + 2592000000
-  });
+  const [remaining, setRemaining] = useState<{ hourly: number; monthly: number } | null>(null);
+  const [used, setUsed] = useState<{ hourly: number; monthly: number } | null>(null);
+  const [nextReset, setNextReset] = useState<{ hourly: number | null; monthly: number | null } | null>(null);
+  const [rated, setRated] = useState<boolean>(false);
+  const [showReviewButton, setShowReviewButton] = useState<boolean>(false);
+  const [bonusMessage, setBonusMessage] = useState<string>('');
+
+  // Fetch limits using limitsUtil
+  const fetchLimits = async () => {
+    try {
+      const { remaining, used, nextReset, rated } = await fetchLimitsFromBackend();
+      setRemaining(remaining);
+      setUsed(used);
+      setNextReset(nextReset);
+      setRated(rated || false);
+    } catch (error) {
+      // Silent fail - limits will show default values
+    }
+  };
+
+  // Handle star click - open review and show button after delay
+  const handleStarClick = () => {
+    // Hide the bonus banner
+    setBonusMessage('');
+    
+    // Show "I left a review" button after 30 seconds (increased from 15s)
+    // This gives users more time to actually leave a review
+    setTimeout(() => {
+      setShowReviewButton(true);
+    }, 30000);
+  };
+
+  // Claim review bonus
+  const claimReviewBonus = async () => {
+    try {
+      const installationId = await (await import('../lib/limitsUtil')).getOrCreateInstallationId();
+      const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+      
+      const response = await fetch(`${BACKEND_URL}/api/grant-review-bonus`, {
+        method: 'POST',
+        headers: {
+          'x-installation-id': installationId
+        }
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        setRated(true);
+        setShowReviewButton(false);
+        setBonusMessage('✨ ' + data.message);
+        
+        // Update remaining count and used count (hourly is reset on bonus)
+        if (remaining) {
+          setRemaining({
+            hourly: data.hourlyLeft,
+            monthly: data.monthlyLeft
+          });
+          setUsed({
+            hourly: 0,
+            monthly: Math.max(0, (used?.monthly ?? 0) - 5)
+          });
+        }
+        
+        // Clear success message after 5 seconds
+        setTimeout(() => setBonusMessage(''), 5000);
+      } else {
+        // Show specific error messages from backend
+        const errorMsg = data.message || data.error || 'Failed to claim bonus';
+        setBonusMessage('❌ ' + errorMsg);
+        setTimeout(() => setBonusMessage(''), 5000);
+      }
+    } catch (error) {
+      alert('Failed to claim bonus. Please try again.');
+    }
+  };
+
+  // Run fetchLimits every time the extension is opened (on mount)
+  useEffect(() => {
+    fetchLimits();
+  }, []);
 
   // Format time remaining until reset
   const formatResetDate = (timestamp: number | null) => {
@@ -112,6 +186,8 @@ function App() {
 
       let combinedText = '';
       const allImages = [];
+      const documentFiles: string[] = [];
+      const imageFiles: string[] = [];
 
       // Add user's text input first
       if (inputText.trim()) {
@@ -137,12 +213,15 @@ function App() {
 
         if (fileExtension === 'pdf') {
           parsedDocument = await parsePDF(file);
+          documentFiles.push(file.name);
         } else if (fileExtension === 'docx') {
           parsedDocument = await parseDOCX(file);
+          documentFiles.push(file.name);
         } else if (fileExtension && ["jpg", "jpeg", "png", "gif", "webp"].includes(fileExtension)) {
           parsedDocument = await parseImage(file);
+          imageFiles.push(file.name);
         } else {
-          console.warn(`Skipping unsupported file type: ${file.name}`);
+          // Skip unsupported file types silently
           continue;
         }
 
@@ -178,10 +257,15 @@ function App() {
 
       // Generate presentation using backend
       const geminiClient = new GeminiClient();
-      // Pass the selectedDesignStyle to the backend if supported
+      // Pass fileName and imageNames for backend tracking
+      const fileName = documentFiles.length > 0 ? documentFiles.join(', ') : undefined;
+      const imageNames = imageFiles.length > 0 ? imageFiles : undefined;
+      
       const geminiPromise = geminiClient.generateSlidesFromText(
         combinedText,
-        allImages.length > 0 ? allImages : undefined
+        allImages.length > 0 ? allImages : undefined,
+        fileName,
+        imageNames
       );
 
       // Simulate slow progress during AI generation
@@ -219,6 +303,9 @@ function App() {
       if (geminiResponse.remaining) {
         setRemaining(geminiResponse.remaining);
       }
+      if (geminiResponse.used) {
+        setUsed(geminiResponse.used);
+      }
       if (geminiResponse.nextReset) {
         setNextReset(geminiResponse.nextReset);
       }
@@ -233,7 +320,6 @@ function App() {
         progress: 100,
       });
     } catch (error) {
-      console.error('Error generating presentation:', error);
       setStatus({
         stage: 'idle',
         statusKey: 'error',
@@ -262,13 +348,13 @@ function App() {
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
         {/* Presentation Limit Notification */}
         {status.stage === 'idle' && remaining && (
-          (remaining.hourly === 0 || (remaining.monthly !== null && remaining.monthly === 0)) && (
+          (remaining.hourly === 0 || remaining.monthly === 0) && (
             <div className="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm font-semibold flex items-center gap-2">
               <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" /></svg>
               {remaining.hourly === 0 && (
                 <span>{t('alerts.hourlyLimit')}</span>
               )}
-              {remaining.monthly !== null && remaining.monthly === 0 && (
+              {remaining.monthly === 0 && (
                 <span>{t('alerts.monthlyLimit', { resetDate: formatResetDate(nextReset?.monthly ?? null) })}</span>
               )}
             </div>
@@ -361,7 +447,7 @@ function App() {
               disabled={
                 ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
                 (files.length === 0 && !inputText.trim()) ||
-                !!(remaining && (remaining.hourly === 0 || (remaining.monthly !== null && remaining.monthly === 0)))
+                !!(remaining && (remaining.hourly === 0 || remaining.monthly === 0))
               }
               className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap w-64 text-center"
             >
@@ -369,21 +455,59 @@ function App() {
             </button>
 
             {/* Remaining Presentations Counter */}
-            {remaining && (
+            {remaining && used && (
               <div className="text-white space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span className="font-semibold text-sm">{t('rateLimit')} {remaining.monthly !== null ? remaining.monthly : '∞'} {t('perMonth')}</span>
+                    <span className="font-semibold text-sm">{t('rateLimit')} {remaining.monthly} {t('perMonth')}</span>
                   </div>
                 </div>
-                {nextReset?.monthly && (
-                  <div className="text-xs opacity-80">
-                    {t('resetIn')}: {formatResetDate(nextReset.monthly)}
+                
+                {/* Hourly Usage (only show if monthly limit not exhausted) */}
+                {remaining.monthly > 0 && (
+                  <div className="text-xs opacity-90">
+                    <span className="font-medium">{used.hourly}/5 {t('hourlyUsage')}</span>
+                    {nextReset?.hourly && remaining.hourly < 5 && (
+                      <span className="opacity-75"> • {t('resets')} {formatResetDate(nextReset.hourly)}</span>
+                    )}
                   </div>
                 )}
+                
+                {nextReset?.monthly && (
+                  <div className="text-xs opacity-80">
+                    {t('monthlyResets')} {formatResetDate(nextReset.monthly)}
+                  </div>
+                )}
+                
+                {/* Review Bonus Inline */}
+                {remaining.monthly <= 5 && !rated && !bonusMessage && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5">
+                      <svg className="w-4 h-4 text-yellow-300" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                      <span className="font-semibold text-sm text-yellow-300">Want +5 free presentations? Rate us!</span>
+                    </div>
+                    {showReviewButton && (
+                      <button
+                        onClick={claimReviewBonus}
+                        className="bg-yellow-300 text-gray-900 font-semibold text-xs py-1 px-3 rounded-lg hover:bg-yellow-200 transition-colors duration-200"
+                      >
+                        ✓ I left a review
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Success Message */}
+            {bonusMessage && (
+              <div className="bg-green-500 text-white rounded-lg px-4 py-3 mt-4 shadow-lg font-semibold text-center">
+                {bonusMessage}
               </div>
             )}
           </div>
@@ -393,7 +517,7 @@ function App() {
       {/* Rating Component */}
       <div className="mt-8">
         {/* Rating stars and feedback/review links */}
-        <Rating />
+        <Rating onStarClick={handleStarClick} />
       </div>
       {/* Close outermost container */}
     </div>
@@ -402,3 +526,4 @@ function App() {
 }
 
 export default App;
+

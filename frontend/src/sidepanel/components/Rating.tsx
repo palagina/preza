@@ -2,10 +2,30 @@ import { useState } from 'react';
 import StarIcon from './StarIcon';
 import { useTranslation } from 'react-i18next';
 
+// Validated external URLs (HTTPS only)
 const feedbackFormUrl = 'https://forms.gle/cDXFui3V3Ephz4bx5';
 const reviewUrl = 'https://chromewebstore.google.com/detail/ai-presentation-maker/jknpnodnikhjihaejobkgmnfnghejeik/reviews';
 
-export default function Rating() {
+// Validate URL is HTTPS and from trusted domain
+const isValidExternalUrl = (url: string): boolean => {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && 
+           (parsed.hostname.endsWith('google.com') || parsed.hostname.endsWith('gle'));
+  } catch {
+    return false;
+  }
+};
+
+if (!isValidExternalUrl(feedbackFormUrl) || !isValidExternalUrl(reviewUrl)) {
+  console.error('Invalid external URL configuration');
+}
+
+interface RatingProps {
+  onStarClick?: () => void;
+}
+
+export default function Rating({ onStarClick }: RatingProps) {
   const { t } = useTranslation();
   const [hovered, setHovered] = useState<number | null>(null);
   return (
@@ -22,6 +42,7 @@ export default function Rating() {
               aria-label={star < 4 ? `Rate ${star} star${star > 1 ? 's' : ''} - Send feedback` : `Rate ${star} stars - Write a review`}
               onMouseEnter={() => setHovered(star)}
               onMouseLeave={() => setHovered(null)}
+              onClick={() => onStarClick?.()}
               className=""
             >
               <StarIcon

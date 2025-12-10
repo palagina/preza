@@ -46,6 +46,9 @@
   "perMonth": "/ 月",
   "perHour": "/ 時間",
   "resetIn": "制限は更新されます",
+  "hourlyUsage": "この時間に使用されたプレゼンテーション",
+  "resets": "リセット",
+  "monthlyResets": "月間制限リセット：",
   "showInDownloads": "ダウンロードページを開く",
   "alerts": {
     "hourlyLimit": "1時間あたりのプレゼンテーション数の制限に達しました。しばらくしてからもう一度お試しください。",

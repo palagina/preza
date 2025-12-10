@@ -44,6 +44,9 @@
   "perMonth": "/ mes",
   "perHour": "/ hora",
   "resetIn": "Límite se renovará el",
+  "hourlyUsage": "presentaciones utilizadas esta hora",
+  "resets": "Se renueva",
+  "monthlyResets": "Límite mensual se renueva:",
   "showInDownloads": "Abrir página de Descargas",
   "rateUs": "Califícanos",
   "alerts": {

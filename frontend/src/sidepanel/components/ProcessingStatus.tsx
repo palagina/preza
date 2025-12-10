@@ -130,7 +130,9 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
                 if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
                   chrome.tabs.create({ url: 'chrome://downloads/' });
                 } else if (typeof window !== 'undefined') {
-                  window.open('about:downloads', '_blank');
+                  // Use noopener for security
+                  const newWindow = window.open('about:downloads', '_blank', 'noopener,noreferrer');
+                  if (newWindow) newWindow.opener = null;
                 }
               }}
               className="text-emerald-600 underline hover:text-emerald-700 font-semibold text-xs mt-2 inline-block"

@@ -44,6 +44,9 @@
   "perMonth": "/ 月",
   "perHour": "/ 小时",
   "resetIn": "限额将更新于",
+  "hourlyUsage": "本小时已使用的演示文稿",
+  "resets": "重置于",
+  "monthlyResets": "每月限制重置：",
   "showInDownloads": "打开下载页面",
   "rateUs": "为我们评分",
   "alerts": {

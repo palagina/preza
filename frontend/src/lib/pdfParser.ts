@@ -31,7 +31,6 @@ export async function parsePDF(file: File): Promise<ParsedDocument> {
       },
     };
   } catch (error) {
-    console.error('Error parsing PDF:', error);
     throw new Error(`Failed to parse PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }

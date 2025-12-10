@@ -15,6 +15,9 @@ export interface Slide {
   imageIndex?: number;
   emphasis?: 'title' | 'content' | 'balanced';
   speakerNotes?: string;
+  backgroundColor?: string;
+  accentColor?: string;
+  imageData?: string; // base64 image data for slides with images
 }
 
 export interface PresentationData {
@@ -34,10 +37,14 @@ export interface GeminiResponse {
   slides: Slide[];
   remaining?: {
     hourly: number;
-    monthly: number | null;
+    monthly: number;
+  };
+  used?: {
+    hourly: number;
+    monthly: number;
   };
   nextReset?: {
-    hourly: number;
+    hourly: number | null;
     monthly: number | null;
   };
 }
