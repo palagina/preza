@@ -62,7 +62,7 @@ async function parseDocx(file: File): Promise<string> {
 Use the chat interface for more complex tasks:
 
 1. **Open Chat**: 
-   - Press `Ctrl+Alt+I` (Windows/Linux) or `Cmd+Shift+I` (Mac)
+   - Press `Ctrl+Shift+I` (Windows/Linux) or `Cmd+Shift+I` (Mac)
    - Or click the Copilot chat icon in the sidebar
 
 2. **Ask Questions**:
@@ -392,7 +392,7 @@ GitHub Copilot is now configured for this project. Start coding and let Copilot 
 
 **Quick Tips**:
 - Use `Tab` to accept suggestions
-- Use `Ctrl+Alt+I` to open Chat
+- Use `Ctrl+Shift+I` (Windows/Linux) or `Cmd+Shift+I` (Mac) to open Chat
 - Write good comments for better suggestions
 - Review all code before committing
 
