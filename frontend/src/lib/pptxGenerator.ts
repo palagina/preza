@@ -122,14 +122,26 @@ export class PowerPointGenerator {
   }
 
 
+  private isSmallFont(fontName: string): boolean {
+    const smallFonts = [
+      'calibri', 
+      'calibri light',
+      'segoe ui light', 
+      'times new roman',
+      'candara', 
+      'corbel', 
+      'garamond'
+    ];
+    return smallFonts.some(f => fontName.toLowerCase().includes(f));
+  }
+
   // Adaptive font sizing: shrink font when content is long so it fits slide
   private adaptFontSizeByCharCount(totalChars: number, baseSize: number, minSize = 10): number {
     if (!totalChars || totalChars <= 150) return baseSize;
-    if (totalChars <= 250) return Math.max(minSize, baseSize - 2);
-    if (totalChars <= 400) return Math.max(minSize, baseSize - 4);
-    if (totalChars <= 600) return Math.max(minSize, baseSize - 6);
-    if (totalChars <= 800) return Math.max(minSize, baseSize - 8);
-    if (totalChars <= 1000) return Math.max(minSize, baseSize - 10);
+    if (totalChars <= 300) return Math.max(minSize, baseSize - 4);
+    if (totalChars <= 500) return Math.max(minSize, baseSize - 6);
+    if (totalChars <= 650) return Math.max(minSize, baseSize - 8);
+    if (totalChars <= 800) return Math.max(minSize, baseSize - 12);
     // Very long content: enforce small readable size
     return minSize;
   }
@@ -254,31 +266,190 @@ export class PowerPointGenerator {
   }
 
   private createTitleSlide(slide: any, data: Slide): void {
-    // Only render title/subtitle if provided — do not insert fallback text.
+    // Randomly select a title layout variant to provide visual variety
+    const variant = Math.floor(Math.random() * 3);
+
+    if (variant === 0) {
+      this.renderFrameTitle(slide, data);
+    } else if (variant === 1) {
+      this.renderCenteredTitle(slide, data);
+    } else {
+      this.renderMinimalTitle(slide, data);
+    }
+  }
+
+  private renderFrameTitle(slide: any, data: Slide): void {
+    // 1. Add a decorative "frame" border slightly offset from edges
+    slide.addShape(this.pptx.ShapeType.rect, {
+      x: 0.3,
+      y: 0.3,
+      w: '94%',
+      h: '90%',
+      fill: { type: 'none' },
+      line: { color: this.theme.accentColor.replace('#', ''), width: 1, transparency: 70 }
+    });
+
+    // 2. Add a geometric accent in the top-right corner
+    const highlightColor = this.activeThemeDef.colors.highlight || this.theme.accentColor.replace('#', '');
+    
+    slide.addShape(this.pptx.ShapeType.rect, {
+      x: 9.0,
+      y: 0.3,
+      w: 0.7,
+      h: 0.1,
+      fill: { color: highlightColor }
+    });
+    slide.addShape(this.pptx.ShapeType.rect, {
+      x: 9.6,
+      y: 0.3,
+      w: 0.1,
+      h: 0.7,
+      fill: { color: highlightColor }
+    });
+
+    // Only render title/subtitle if provided
     if (data.title) {
       slide.addText(data.title, {
-        x: 0.5,
-        y: 2.5,
-        w: 9.0,
+        x: 0.8,
+        y: 2.0,
+        w: 8.5,
         h: 1.5,
         fontSize: 54,
         bold: true,
         color: 'FFFFFF',
         align: 'left',
         valign: 'bottom',
+        fontFace: this.activeThemeDef.fonts.head,
+        shadow: { type: 'outer', blur: 6, offset: 3, color: '000000', opacity: 0.3 }
+      });
+    }
+
+    // Decorative line under title
+    slide.addShape(this.pptx.ShapeType.line, {
+      x: 0.8,
+      y: 3.6,
+      w: 1.5,
+      h: 0,
+      line: { color: highlightColor, width: 3 }
+    });
+
+    // Subtitle
+    if (data.content && data.content.length > 0 && data.content[0]) {
+      slide.addText(data.content[0], {
+        x: 0.8,
+        y: 3.8,
+        w: 8.5,
+        h: 1.0,
+        fontSize: 24,
+        color: this.theme.secondaryColor.replace('#', ''),
+        align: 'left',
+        valign: 'top',
+        italic: true
+      });
+    }
+  }
+
+  private renderCenteredTitle(slide: any, data: Slide): void {
+    // "Card" style - centered box with shadow
+    
+    // Semi-transparent backdrop card
+    slide.addShape(this.pptx.ShapeType.rect, {
+      x: 1.5,
+      y: 1.5,
+      w: 7.0,
+      h: 4.5,
+      fill: { color: '000000', transparency: 60 },
+      rectRadius: 0.2
+    });
+    
+    // Inner border
+    slide.addShape(this.pptx.ShapeType.rect, {
+      x: 1.7,
+      y: 1.7,
+      w: 6.6,
+      h: 4.1,
+      fill: { type: 'none' },
+      line: { color: 'FFFFFF', width: 1, transparency: 50 },
+      rectRadius: 0.1
+    });
+
+    if (data.title) {
+      slide.addText(data.title, {
+        x: 1.7,
+        y: 1.7,
+        w: 6.6,
+        h: 2.5,
+        fontSize: 48,
+        bold: true,
+        color: 'FFFFFF',
+        align: 'center',
+        valign: 'middle',
         fontFace: this.activeThemeDef.fonts.head
       });
     }
 
-    // Subtitle / First content point
+    // Divider
+    slide.addShape(this.pptx.ShapeType.line, {
+      x: 3.5,
+      y: 4.2,
+      w: 3.0,
+      h: 0,
+      line: { color: this.theme.accentColor.replace('#', ''), width: 2 }
+    });
+
     if (data.content && data.content.length > 0 && data.content[0]) {
       slide.addText(data.content[0], {
-        x: 0.5,
-        y: 4.1,
-        w: 9.0,
-        h: 0.6,
+        x: 1.7,
+        y: 4.4,
+        w: 6.6,
+        h: 1.0,
+        fontSize: 20,
+        color: this.theme.secondaryColor.replace('#', ''),
+        align: 'center',
+        valign: 'top'
+      });
+    }
+  }
+
+  private renderMinimalTitle(slide: any, data: Slide): void {
+    // "Minimal" style - clean, relies on master background
+    // Adds a strong vertical bar to anchor the text
+    
+    const highlightColor = this.activeThemeDef.colors.highlight || this.theme.accentColor.replace('#', '');
+
+    // Vertical anchor bar
+    slide.addShape(this.pptx.ShapeType.rect, {
+      x: 1.0,
+      y: 2.2,
+      w: 0.15,
+      h: 3.0,
+      fill: { color: highlightColor }
+    });
+
+    if (data.title) {
+      slide.addText(data.title, {
+        x: 1.4,
+        y: 2.0,
+        w: 8.0,
+        h: 2.0,
+        fontSize: 60,
+        bold: true,
+        color: 'FFFFFF',
+        align: 'left',
+        valign: 'bottom',
+        fontFace: this.activeThemeDef.fonts.head,
+        shadow: { type: 'outer', blur: 4, offset: 2, color: '000000', opacity: 0.4 }
+      });
+    }
+
+    if (data.content && data.content.length > 0 && data.content[0]) {
+      slide.addText(data.content[0], {
+        x: 1.4,
+        y: 4.2,
+        w: 8.0,
+        h: 1.0,
         fontSize: 24,
-        color: this.theme.accentColor.replace('#', ''),
+        color: this.theme.secondaryColor.replace('#', ''),
         align: 'left',
         valign: 'top'
       });
@@ -287,7 +458,16 @@ export class PowerPointGenerator {
 
   private createBulletPointsSlide(slide: any, data: Slide): void {
     // Cycle through 3 variations based on slide index to create visual interest
-    const variant = this.slideIndex % 3;
+    let variant = this.slideIndex % 3;
+
+    // Split Bullet Points (variant 1) has a narrow text column.
+    // If content is too long (>300 chars), force a switch to Classic layout (variant 0) which has more width.
+    if (variant === 1) {
+      const totalLength = data.content ? data.content.join(' ').length : 0;
+      if (totalLength > 300) {
+        variant = 0;
+      }
+    }
 
     if (variant === 0) {
       this.renderClassicBulletPoints(slide, data);
@@ -302,10 +482,10 @@ export class PowerPointGenerator {
     // Title (only if provided)
     if (data.title) {
       slide.addText(data.title, {
-        x: 1.2, // Indented to align with header bar
-        y: 0.4, // Moved up to avoid overlap with header lines (was 0.8)
+        x: 1.2,
+        y: 1.1, 
         w: 8.0,
-        h: 0.8, // Increased height slightly
+        h: 0.8, 
         fontSize: 32,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
@@ -324,9 +504,9 @@ export class PowerPointGenerator {
         data.content.map(item => ({ text: item, options: { bullet: true } })),
         {
           x: 1.2,
-          y: 1.5, // Adjusted start position (was 1.8)
+          y: 2.1,
           w: 8.0,
-          h: 4.5, // Increased height slightly
+          h: 4.5,
           fontSize,
           color: this.theme.textColor.replace('#', ''),
           bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
@@ -349,12 +529,28 @@ export class PowerPointGenerator {
 
     // Title on the left
     if (data.title) {
+      // Adapt title font size based on length to prevent ugly word breaks
+      let titleFontSize = 36;
+      
+      // Check for very long single words that might break in the narrow sidebar (width 2.8)
+      const words = data.title.split(' ');
+      const maxWordLength = Math.max(...words.map(w => w.length));
+      
+      // Aggressive resizing for long words
+      if (maxWordLength > 7) titleFontSize = 32;
+      if (maxWordLength > 9) titleFontSize = 28;
+      if (maxWordLength > 11) titleFontSize = 24;
+      if (maxWordLength > 13) titleFontSize = 22;
+      
+      // Also consider total length if it's very long
+      if (data.title.length > 50) titleFontSize = Math.min(titleFontSize, 24);
+
       slide.addText(data.title, {
         x: 0.4,
         y: 1.5,
-        w: 2.8,
+        w: 3.0,
         h: 4.0,
-        fontSize: 36,
+        fontSize: titleFontSize,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
         fontFace: this.activeThemeDef.fonts.head,
@@ -366,7 +562,15 @@ export class PowerPointGenerator {
     // Content on the right
     if (data.content.length > 0) {
       const totalTextLength = data.content.join(' ').length;
-      const fontSize = this.adaptFontSizeByCharCount(totalTextLength, 22, 12);
+      
+      const bodyFont = this.activeThemeDef.fonts.body;
+      const isSmall = this.isSmallFont(bodyFont);
+      
+      // Boost size for small fonts to ensure readability
+      const baseSize = isSmall ? 28 : 22;
+      const minSize = isSmall ? 20 : 14;
+
+      const fontSize = this.adaptFontSizeByCharCount(totalTextLength, baseSize, minSize);
       const lineSpacing = fontSize >= 20 ? 32 : 24;
 
       slide.addText(
@@ -375,7 +579,7 @@ export class PowerPointGenerator {
           x: 4.0,
           y: 1.0,
           w: 5.5,
-          h: 5.0,
+          h: 4.5,
           fontSize,
           color: this.theme.textColor.replace('#', ''),
           bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
@@ -450,15 +654,16 @@ export class PowerPointGenerator {
     // Title (only if provided)
     if (data.title) {
       slide.addText(data.title, {
-        x: 1.2,
-        y: 0.4, // Moved up to avoid overlap (was 0.8)
-        w: 8.0,
+        x: 0.5,
+        y: 1.1, // Moved down below header to avoid overlap
+        w: 9.0,
         h: 0.8,
         fontSize: 32,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
         fontFace: this.activeThemeDef.fonts.head,
-        valign: 'middle'
+        valign: 'middle',
+        align: 'center'
       });
     }
 
@@ -466,38 +671,40 @@ export class PowerPointGenerator {
     const leftContent = data.content.slice(0, midpoint);
     const rightContent = data.content.slice(midpoint);
 
+    // Calculate consistent font size for both columns
+    const leftLen = leftContent.join(' ').length;
+    const rightLen = rightContent.join(' ').length;
+    
+    // Determine font size based on the denser column to ensure everything fits
+    const leftFont = this.adaptFontSizeByCharCount(leftLen, 18, 10);
+    const rightFont = this.adaptFontSizeByCharCount(rightLen, 18, 10);
+    const sharedFontSize = Math.min(leftFont, rightFont);
+    const lineSpacing = sharedFontSize >= 18 ? 28 : 24;
+
     // Left Column
     if (leftContent.length > 0) {
-      const leftLen = leftContent.join(' ').length;
-      const leftFont = this.adaptFontSizeByCharCount(leftLen, 18, 10);
-      const leftLineSpacing = leftFont >= 18 ? 28 : 24;
-
       slide.addText(leftContent.join('\n\n'), {
         x: 0.8,
-        y: 1.5, // Adjusted start position (was 1.8)
+        y: 2.1, // Adjusted start position
         w: 4.0,
-        h: 4.5,
-        fontSize: leftFont,
+        h: 3.5,
+        fontSize: sharedFontSize,
         color: this.theme.textColor.replace('#', ''),
-        lineSpacing: leftLineSpacing,
+        lineSpacing: lineSpacing,
         valign: 'top'
       });
     }
 
     // Right Column
     if (rightContent.length > 0) {
-      const rightLen = rightContent.join(' ').length;
-      const rightFont = this.adaptFontSizeByCharCount(rightLen, 18, 10);
-      const rightLineSpacing = rightFont >= 18 ? 28 : 24;
-
       slide.addText(rightContent.join('\n\n'), {
         x: 5.2,
-        y: 1.5, // Adjusted start position (was 1.8)
+        y: 2.1, // Adjusted start position
         w: 4.0,
-        h: 4.5,
-        fontSize: rightFont,
+        h: 3.5,
+        fontSize: sharedFontSize,
         color: this.theme.textColor.replace('#', ''),
-        lineSpacing: rightLineSpacing,
+        lineSpacing: lineSpacing,
         valign: 'top'
       });
     }
@@ -505,9 +712,9 @@ export class PowerPointGenerator {
     // Vertical Divider Line
     slide.addShape(this.pptx.ShapeType.line, {
       x: 5.0,
-      y: 1.5, // Adjusted start position (was 1.8)
+      y: 2.0, // Adjusted start position
       w: 0,
-      h: 4.5,
+      h: 3.5,
       line: { color: 'E0E0E0', width: 1, dashType: 'dash' }
     });
   }

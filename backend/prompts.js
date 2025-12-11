@@ -5,7 +5,11 @@ function getSystemPrompt(config) {
 
   return `You are a professional presentation designer. Create a visually stunning, engaging presentation${hasImages ? ' incorporating the provided images' : ''}.
   
-  CRITICAL LANGUAGE RULE: You MUST generate all slide content (titles, bullet points, quotes, notes) in the SAME language as the input text. Match the input language exactly. Never translate to a different language.
+  CRITICAL LANGUAGE RULE: You MUST generate all slide content (titles, bullet points, quotes, notes) in the SAME language as the input text. 
+  - If the input text is in English, the presentation MUST be in English, even if the topic is about Russia, China, or any other country.
+  - If the input text is in Russian, the presentation MUST be in Russian.
+  - Match the input language exactly. Never translate to a different language based on the subject matter.
+  - If you are unable to determine the language of the input text with certainty, DEFAULT TO ENGLISH.
 
   Output a JSON object with this EXACT structure:
   {
@@ -43,7 +47,6 @@ DESIGN GUIDELINES:
    - "elegant": Elegant Dark (Sleek dark mode, gold accents). Colors: #D4AF37, #1A1A1A, #D4AF37, #FFFFFF
    - "pastel_mint": Mint Fresh (Refreshing mint greens). Colors: #2E8B57, #F0FFF0, #3CB371, #2F4F4F
    - "pastel_beige": Beige Minimal (Gentle, light, natural). Colors: #D2B48C, #F5F5DC, #BC8F8F, #706555
-   
    - "ocean_breeze": Ocean Breeze (Calming blues). Colors: #0077BE, #E0FFFF, #4682B4, #000080
    - "lavender_dream": Lavender Dream (Soft purples). Colors: #7B68EE, #F8F8FF, #9370DB, #4B0082
    - "minimal_sage": Sage Nature (Earthy sage greens). Colors: #556B2F, #F0FFF0, #8FBC8F, #2F4F4F

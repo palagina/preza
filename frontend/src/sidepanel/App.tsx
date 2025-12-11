@@ -280,8 +280,6 @@ function App() {
 
       const geminiResponse = await geminiPromise;
 
-      console.log('AI Selected Theme:', geminiResponse.themeId);
-
       setStatus({
         stage: 'generating',
         statusKey: 'finalizingPresentation',
@@ -297,12 +295,13 @@ function App() {
             (files.length > 0 ? files[0].name.replace(/\.[^/.]+$/, '') : 'Presentation'),
           slides: geminiResponse.slides,
           metadata: {
-            theme: "ocean_breeze" //geminiResponse.themeId
+            theme: geminiResponse.themeId
           }
         },
         geminiResponse.theme,
         allImages
       );
+      console.log(geminiResponse.themeId)
 
       // Update remaining presentations count
       if (geminiResponse.remaining) {
