@@ -629,13 +629,17 @@ app.get('/health', async (req, res) => {
 });
 
 app.post('/api/generate', async (req, res) => {
-  const installationId = req.headers['x-installation-id'];
+  let installationId = req.headers['x-installation-id'];
   const ip = req.ip || req.socket.remoteAddress;
   
-  // Require and validate installationId
+  // TEMPORARY BACKWARD COMPATIBILITY: Generate fallback ID if missing
   if (!installationId) {
-    return res.status(400).json({ error: 'Missing installation ID' });
+    // Use IP address as fallback for old frontend versions
+    installationId = `fallback_${ip.replace(/[^a-zA-Z0-9]/g, '_')}`;
+    console.log(`[Backward Compat] Generated fallback ID for IP: ${ip}`);
   }
+  
+  // Validate installationId
   if (!validateInstallationId(installationId)) {
     return res.status(400).json({ error: 'Invalid installation ID format' });
   }
