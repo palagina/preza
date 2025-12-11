@@ -124,10 +124,12 @@ export class PowerPointGenerator {
 
   // Adaptive font sizing: shrink font when content is long so it fits slide
   private adaptFontSizeByCharCount(totalChars: number, baseSize: number, minSize = 10): number {
-    if (!totalChars || totalChars <= 200) return baseSize;
-    if (totalChars <= 350) return Math.max(minSize, baseSize - 2);
-    if (totalChars <= 500) return Math.max(minSize, baseSize - 4);
-    if (totalChars <= 800) return Math.max(minSize, baseSize - 6);
+    if (!totalChars || totalChars <= 150) return baseSize;
+    if (totalChars <= 250) return Math.max(minSize, baseSize - 2);
+    if (totalChars <= 400) return Math.max(minSize, baseSize - 4);
+    if (totalChars <= 600) return Math.max(minSize, baseSize - 6);
+    if (totalChars <= 800) return Math.max(minSize, baseSize - 8);
+    if (totalChars <= 1000) return Math.max(minSize, baseSize - 10);
     // Very long content: enforce small readable size
     return minSize;
   }
@@ -139,7 +141,14 @@ export class PowerPointGenerator {
   ): Promise<string> {
     // Select theme definition
     const requestedThemeId = data.metadata?.theme?.toLowerCase();
-    this.activeThemeDef = THEMES[requestedThemeId] || THEMES.corporate;
+    if (requestedThemeId && THEMES[requestedThemeId]) {
+      this.activeThemeDef = THEMES[requestedThemeId];
+    } else {
+      // Select random theme if not specified or invalid
+      const themeKeys = Object.keys(THEMES);
+      const randomKey = themeKeys[Math.floor(Math.random() * themeKeys.length)];
+      this.activeThemeDef = THEMES[randomKey];
+    }
 
     this.setupDefaults();
     this.theme = theme;
@@ -174,6 +183,17 @@ export class PowerPointGenerator {
 
   private createSlide(slideData: Slide): void {
     let slide;
+
+    // Fallback for empty or sparse two_column slides
+    if (slideData.layout === 'two_column') {
+      if (!slideData.content || slideData.content.length === 0) {
+        // No content: convert to section header (title slide)
+        slideData.layout = 'title_slide';
+      } else if (slideData.content.length === 1) {
+        // Only 1 point: convert to bullet points (looks better than half-empty columns)
+        slideData.layout = 'bullet_points';
+      }
+    }
 
     // Select Master based on layout
     switch (slideData.layout) {
@@ -504,9 +524,9 @@ export class PowerPointGenerator {
       w: 1.0,
       h: 1.0,
       fontSize: 120,
-      color: this.theme.accentColor.replace('#', ''),
+      color: 'FFFFFF', // Ensure contrast
       fontFace: this.activeThemeDef.fonts.head,
-      transparency: 50
+      transparency: 70 // Increased transparency for subtle effect
     });
 
     // Quote
@@ -532,7 +552,7 @@ export class PowerPointGenerator {
         w: 7.0,
         h: 0.6,
         fontSize: 20,
-        color: this.theme.secondaryColor.replace('#', ''),
+        color: 'FFFFFF', // Ensure contrast
         align: 'right'
       });
     }
@@ -547,7 +567,7 @@ export class PowerPointGenerator {
         w: 9.0,
         h: 0.6,
         fontSize: 24,
-        color: this.theme.secondaryColor.replace('#', ''),
+        color: 'FFFFFF', // Ensure contrast on dark master
         align: 'center'
       });
     }
@@ -567,7 +587,7 @@ export class PowerPointGenerator {
           h: 2.0,
           fontSize: 120,
           bold: true,
-          color: this.theme.accentColor.replace('#', ''),
+          color: 'FFFFFF', // Ensure contrast on dark master
           align: 'center',
           valign: 'middle'
         });
@@ -593,7 +613,7 @@ export class PowerPointGenerator {
             w: 6.0,
             h: 1.0,
             fontSize: 24,
-            color: this.theme.accentColor.replace('#', ''),
+            color: 'FFFFFF', // Ensure contrast on dark master
             align: 'center'
           });
         }
@@ -620,7 +640,7 @@ export class PowerPointGenerator {
             w: 6.0,
             h: 1.0,
             fontSize: 24,
-            color: this.theme.accentColor.replace('#', ''),
+            color: 'FFFFFF', // Ensure contrast on dark master
             align: 'center'
           });
         }
@@ -658,7 +678,7 @@ export class PowerPointGenerator {
           h: 3.5,
           fontSize,
           color: 'FFFFFF',
-          bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
+          bullet: { indent: 20, color: 'FFFFFF' },
           lineSpacing,
           valign: 'top'
         }

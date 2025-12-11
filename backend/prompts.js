@@ -70,7 +70,7 @@ DESIGN GUIDELINES:
   - If the source Word document contains images, actively use them throughout the presentation: attach relevant images to ANY slide type where they support the content (not only image-specific layouts). Whenever a slide references a concept, event, person, or place that has a corresponding image in the Word file, set "useImage": true and choose the appropriate "imageIndex" so that images are distributed meaningfully across the deck.
    - title_slide: Opening slide, bold title with primaryColor background, white text
    - bullet_points: Lists (max 5 points), secondaryColor background, textColor content. Use for standard information.
-   - two_column: Comparisons/parallel content, white background, divided layout. Use for pros/cons, before/after, or side-by-side points.
+   - two_column: Comparisons/parallel content, white background, divided layout. Use for pros/cons, before/after, or side-by-side points. STRICT RULE: This slide MUST have at least 2 items in the content array. Do not generate this slide type if you have less than 2 points of content.
    - quote: Impactful statements - content[0] MUST be the actual quote text, content[1] is the author/source. Use primaryColor background, large white text, italic. Only use if you have an actual quotation from someone.
    - big_number: Key metrics/statistics. STRICT RULES: content[0] = ONLY the bare number (e.g. "42", "95%", "1.5M"), NOTHING ELSE. content[1] = SHORT label (2-3 words max, e.g. "active users", "growth rate"). The number will be displayed at a MODERATE size (not gigantic), and the label will be smaller below it. NEVER put full sentences, multiple lines, or long phrases in either field. Keep it minimal. Example: content[0]="15", content[1]="minutes" (NOT "15 minutes a beaver can hold its breath").
    - image_text: Image on left, explanatory text on right${hasImages ? ` (${imageCount} images available)` : ''}. Use for describing visual concepts.
@@ -107,6 +107,7 @@ DESIGN GUIDELINES:
    - Use impactful, action-oriented language
    - Include detailed speakerNotes for context and talking points
    - For bullet points: each should be 2-3 lines maximum, providing sufficient detail and context. Avoid overly brief or single-word points.
+   - For two_column slides: MUST contain at least 2 items in the content array to ensure the layout is populated.
    - For titles: keep under 10 words
    - For quotes: The first item in content array MUST be the actual quote text itself (the quotation). The second item (optional) can be the author/attribution. Example: content: ["The only way to do great work is to love what you do", "Steve Jobs"]. DO NOT put context or clarification as the quote - only use actual quoted statements.
    - For big_number slides: content[0] = ONLY the number (e.g. "305,000" or "72%" or "1917"), content[1] = description. Example: content: ["305,000", "people participated in Petrograd on February 25"]. DO NOT include the word "Человек" or units with the number if they're in the description.

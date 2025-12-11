@@ -1,5 +1,3 @@
-import PptxGenJS from 'pptxgenjs';
-
 export interface ThemeColor {
   primary: string;
   secondary: string;

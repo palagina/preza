@@ -182,15 +182,20 @@ app.use((req, res, next) => {
   next();
 });
 
-// Request timeout middleware (30 seconds)
+// Request timeout middleware (120 seconds for AI generation)
 app.use((req, res, next) => {
-  req.setTimeout(30000, () => {
+  const timeout = 120000; // 2 minutes
+  req.setTimeout(timeout, () => {
     console.error(`[${req.id}] Request timeout`);
-    res.status(408).json({ error: 'Request timeout' });
+    if (!res.headersSent) {
+      res.status(408).json({ error: 'Request timeout' });
+    }
   });
-  res.setTimeout(30000, () => {
+  res.setTimeout(timeout, () => {
     console.error(`[${req.id}] Response timeout`);
-    res.status(408).json({ error: 'Response timeout' });
+    if (!res.headersSent) {
+      res.status(408).json({ error: 'Response timeout' });
+    }
   });
   next();
 });
@@ -373,14 +378,22 @@ app.get('/api/limits', async (req, res) => {
   }
   
   const installationId = req.headers['x-installation-id'];
-  if (!installationId) {
-    return res.status(400).json({ error: 'Missing installation ID' });
+  const now = new Date();
+  
+  // If no installation ID or invalid, return maximum limits (untracked user)
+  if (!installationId || !validateInstallationId(installationId)) {
+    return res.json({
+      hourlyUsed: 0,
+      monthlyUsed: 0,
+      hourlyLeft: LIMITS.hourly,
+      monthlyLeft: LIMITS.monthly,
+      lastHourlyReset: now,
+      lastMonthlyReset: now,
+      tracked: false
+    });
   }
-  if (!validateInstallationId(installationId)) {
-    return res.status(400).json({ error: 'Invalid installation ID format' });
-  }
+  
   try {
-    const now = new Date();
     const oneHour = 3600000;
     const oneMonth = 30 * 24 * 60 * 60 * 1000;
     
@@ -407,7 +420,8 @@ app.get('/api/limits', async (req, res) => {
         hourlyLeft: LIMITS.hourly,
         monthlyLeft: LIMITS.monthly,
         lastHourlyReset: now,
-        lastMonthlyReset: now
+        lastMonthlyReset: now,
+        tracked: true
       });
     }
     
@@ -445,11 +459,22 @@ app.get('/api/limits', async (req, res) => {
       lastMonthlyReset,
       nextHourlyReset: new Date(lastHourlyReset.getTime() + oneHour),
       nextMonthlyReset: new Date(lastMonthlyReset.getTime() + oneMonth),
-      rated: user.rated || false
+      rated: user.rated || false,
+      tracked: true
     });
   } catch (err) {
     console.error('Error fetching limits:', err.message);
-    res.status(500).json({ error: 'Failed to fetch limits', message: sanitizeErrorMessage(err) });
+    // On error, return maximum limits instead of failing
+    res.json({
+      hourlyUsed: 0,
+      monthlyUsed: 0,
+      hourlyLeft: LIMITS.hourly,
+      monthlyLeft: LIMITS.monthly,
+      lastHourlyReset: now,
+      lastMonthlyReset: now,
+      tracked: false,
+      error: 'Could not fetch user data'
+    });
   }
 });
 
@@ -629,19 +654,14 @@ app.get('/health', async (req, res) => {
 });
 
 app.post('/api/generate', async (req, res) => {
-  let installationId = req.headers['x-installation-id'];
+  const installationId = req.headers['x-installation-id'];
   const ip = req.ip || req.socket.remoteAddress;
   
-  // TEMPORARY BACKWARD COMPATIBILITY: Generate fallback ID if missing
-  if (!installationId) {
-    // Use IP address as fallback for old frontend versions
-    installationId = `fallback_${ip.replace(/[^a-zA-Z0-9]/g, '_')}`;
-    console.log(`[Backward Compat] Generated fallback ID for IP: ${ip}`);
-  }
+  // Check if we should track this user
+  const shouldTrack = installationId && validateInstallationId(installationId);
   
-  // Validate installationId
-  if (!validateInstallationId(installationId)) {
-    return res.status(400).json({ error: 'Invalid installation ID format' });
+  if (!shouldTrack) {
+    console.log(`[No Tracking] Request from IP ${ip} without valid installation ID`);
   }
 
   // MongoDB-based user tracking
@@ -836,19 +856,31 @@ app.post('/api/generate', async (req, res) => {
     imageCount: imageCount || 0
   };
 
-  // Track user usage (installationId already validated above)
-  const installationCheck = await trackAndIncrementUser(installationId, presentationData);
+  // Track user usage only if we have a valid installation ID
+  let installationCheck;
+  if (shouldTrack) {
+    installationCheck = await trackAndIncrementUser(installationId, presentationData);
 
-  if (!installationCheck.allowed) {
-    return res.status(429).json({
-      error: 'Rate limit exceeded',
-      message: installationCheck.hourlyLeft === 0 
-        ? `You've reached your hourly limit (${LIMITS.hourly} presentations per hour).`
-        : `You've reached your monthly limit (${LIMITS.monthly} presentations per month).`,
-      remaining: { hourlyLeft: installationCheck.hourlyLeft, monthlyLeft: installationCheck.monthlyLeft },
-      nextHourlyReset: installationCheck.nextHourlyReset,
-      nextMonthlyReset: installationCheck.nextMonthlyReset
-    });
+    if (!installationCheck.allowed) {
+      return res.status(429).json({
+        error: 'Rate limit exceeded',
+        message: installationCheck.hourlyLeft === 0 
+          ? `You've reached your hourly limit (${LIMITS.hourly} presentations per hour).`
+          : `You've reached your monthly limit (${LIMITS.monthly} presentations per month).`,
+        remaining: { hourlyLeft: installationCheck.hourlyLeft, monthlyLeft: installationCheck.monthlyLeft },
+        nextHourlyReset: installationCheck.nextHourlyReset,
+        nextMonthlyReset: installationCheck.nextMonthlyReset
+      });
+    }
+  } else {
+    // No tracking - allow request but with no usage data
+    installationCheck = {
+      allowed: true,
+      hourlyUsed: 0,
+      monthlyUsed: 0,
+      hourlyLeft: null,
+      monthlyLeft: null
+    };
   }
 
   try {
@@ -1008,20 +1040,35 @@ app.post('/api/generate', async (req, res) => {
     }
     console.log('================');
     
-    return res.status(200).json({
+    const response = {
       success: true,
       slides: parsedResponse.slides,
       theme: parsedResponse.theme,
       themeId: parsedResponse.themeId,
-      remaining: { hourlyLeft: installationCheck.hourlyLeft, monthlyLeft: installationCheck.monthlyLeft },
-      used: { hourlyUsed: installationCheck.hourlyUsed, monthlyUsed: installationCheck.monthlyUsed },
-      nextHourlyReset: installationCheck.nextHourlyReset,
-      nextMonthlyReset: installationCheck.nextMonthlyReset,
-    });
+    };
+    
+    // Only include usage data if we tracked this user
+    if (shouldTrack) {
+      response.remaining = { hourlyLeft: installationCheck.hourlyLeft, monthlyLeft: installationCheck.monthlyLeft };
+      response.used = { hourlyUsed: installationCheck.hourlyUsed, monthlyUsed: installationCheck.monthlyUsed };
+      response.nextHourlyReset = installationCheck.nextHourlyReset;
+      response.nextMonthlyReset = installationCheck.nextMonthlyReset;
+    }
+    
+    if (res.headersSent) {
+      console.warn('[Warning] Response already sent (likely timeout), skipping success response');
+      return;
+    }
+    return res.status(200).json(response);
 
   } catch (error) {
     console.error('Error generating presentation:', error.message);
     
+    if (res.headersSent) {
+      console.warn('[Warning] Response already sent (likely timeout), skipping error response');
+      return;
+    }
+
     if (error.message?.includes('API key')) {
       return res.status(500).json({ error: 'Server configuration error', message: 'Please contact support' });
     }

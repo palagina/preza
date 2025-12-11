@@ -297,7 +297,7 @@ function App() {
             (files.length > 0 ? files[0].name.replace(/\.[^/.]+$/, '') : 'Presentation'),
           slides: geminiResponse.slides,
           metadata: {
-            theme: "pastel_beige" //geminiResponse.themeId
+            theme: "ocean_breeze" //geminiResponse.themeId
           }
         },
         geminiResponse.theme,
