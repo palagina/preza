@@ -51,6 +51,7 @@
   "showInDownloads": "Open Downloads Page",
   "pleaseWait": "Please wait while we process your request",
   "rateUs": "Rate us",
+  "rateUsPromo": "Want +10 free presentations? Rate us!",
   "alerts": {
     "hourlyLimit": "You have reached the hourly presentation limit (5). Please try again later.",
     "monthlyLimit": "You have reached the monthly presentation limit (15). The limit will be topped up on {{resetDate}}."

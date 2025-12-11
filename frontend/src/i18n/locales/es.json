@@ -49,6 +49,7 @@
   "monthlyResets": "Límite mensual se renueva:",
   "showInDownloads": "Abrir página de Descargas",
   "rateUs": "Califícanos",
+  "rateUsPromo": "¿Quieres +10 presentaciones gratis? ¡Califícanos!",
   "alerts": {
     "hourlyLimit": "Has alcanzado el límite de presentaciones por hora (5). Inténtalo de nuevo más tarde.",
     "monthlyLimit": "Has alcanzado el límite mensual de presentaciones (15). El límite se renovará el {{resetDate}}."

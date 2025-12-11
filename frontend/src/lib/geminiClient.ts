@@ -2,11 +2,16 @@
 import type { GeminiResponse } from '../types';
 import { getOrCreateInstallationId } from './limitsUtil';
 
-// Validate backend URL - enforce HTTPS everywhere
+// Validate backend URL - enforce HTTPS everywhere (except localhost)
 const getBackendUrl = () => {
   const url = import.meta.env.VITE_BACKEND_URL || 'https://preza.onrender.com';
   
-  // Always enforce HTTPS
+  // Allow http for localhost
+  if (url.includes('localhost') || url.includes('127.0.0.1')) {
+    return url;
+  }
+  
+  // Always enforce HTTPS for remote
   if (!url.startsWith('https://')) {
     console.error('Security Error: Backend URL must use HTTPS');
     throw new Error('Invalid backend configuration - HTTPS required');
@@ -77,6 +82,7 @@ export class GeminiClient {
       return {
         slides: data.slides,
         theme: data.theme,
+        themeId: data.themeId,
         remaining: data.remaining ? {
           hourly: data.remaining.hourlyLeft ?? 5,
           monthly: data.remaining.monthlyLeft ?? 15

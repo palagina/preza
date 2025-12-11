@@ -47,6 +47,7 @@
   "resets": "Se renouvelle",
   "monthlyResets": "Limite mensuelle se renouvelle :",  "showInDownloads": "Ouvrir la page Téléchargements",
   "rateUs": "Évaluez-nous",
+  "rateUsPromo": "Vous voulez +10 présentations gratuites ? Notez-nous !",
   "alerts": {
     "hourlyLimit": "Vous avez atteint la limite de présentations horaires (5). Veuillez réessayer plus tard.",
     "monthlyLimit": "Vous avez atteint la limite mensuelle de présentations (15). La limite sera renouvelée le {{resetDate}}."

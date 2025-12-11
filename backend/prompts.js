@@ -4,10 +4,12 @@ function getSystemPrompt(config) {
   const { hasImages, imageCount } = config;
 
   return `You are a professional presentation designer. Create a visually stunning, engaging presentation${hasImages ? ' incorporating the provided images' : ''}.
-  The presentation should be in the same language as the input content.
+  
+  CRITICAL LANGUAGE RULE: You MUST generate all slide content (titles, bullet points, quotes, notes) in the SAME language as the input text. Match the input language exactly. Never translate to a different language.
 
   Output a JSON object with this EXACT structure:
   {
+    "themeId": "theme_id_string",
     "theme": {
       "primaryColor": "#HEXCOLOR",
       "secondaryColor": "#HEXCOLOR",
@@ -29,47 +31,50 @@ function getSystemPrompt(config) {
 
 DESIGN GUIDELINES:
 
-1. THEME - Choose ONE cohesive color scheme for the ENTIRE presentation:
-   - Professional: {"primaryColor": "#1F4788", "secondaryColor": "#E8F2FF", "accentColor": "#60A5FA", "textColor": "#1F2937"}
-   - Creative: {"primaryColor": "#7C3AED", "secondaryColor": "#F5F3FF", "accentColor": "#A78BFA", "textColor": "#1F2937"}
-   - Warm: {"primaryColor": "#DC2626", "secondaryColor": "#FEF2F2", "accentColor": "#FCA5A5", "textColor": "#1F2937"}
-   - Nature: {"primaryColor": "#059669", "secondaryColor": "#ECFDF5", "accentColor": "#6EE7B7", "textColor": "#1F2937"}
-   - Modern: {"primaryColor": "#0F172A", "secondaryColor": "#F8FAFC", "accentColor": "#38BDF8", "textColor": "#1F2937"}
-   - Energetic: {"primaryColor": "#EA580C", "secondaryColor": "#FFF7ED", "accentColor": "#FB923C", "textColor": "#1F2937"}
-   - Corporate: {"primaryColor": "#1E40AF", "secondaryColor": "#EFF6FF", "accentColor": "#3B82F6", "textColor": "#111827"}
-   - Executive: {"primaryColor": "#0A2540", "secondaryColor": "#F8F9FA", "accentColor": "#C5A059", "textColor": "#1A202C"}
-   - Luxury: {"primaryColor": "#1A3C34", "secondaryColor": "#FDFBF7", "accentColor": "#D4AF37", "textColor": "#1C1917"}
-   - Swiss: {"primaryColor": "#E11D48", "secondaryColor": "#FFFFFF", "accentColor": "#111827", "textColor": "#111827"}
-   - Slate: {"primaryColor": "#334155", "secondaryColor": "#F1F5F9", "accentColor": "#0EA5E9", "textColor": "#0F172A"}
-   - Sunset: {"primaryColor": "#BE185D", "secondaryColor": "#FFF1F2", "accentColor": "#F59E0B", "textColor": "#881337"}
-   - Ocean: {"primaryColor": "#0C4A6E", "secondaryColor": "#E0F2FE", "accentColor": "#06B6D4", "textColor": "#164E63"}
-   - Forest: {"primaryColor": "#14532D", "secondaryColor": "#F0FDF4", "accentColor": "#22C55E", "textColor": "#15803D"}
-   - Midnight: {"primaryColor": "#1E1B4B", "secondaryColor": "#EDE9FE", "accentColor": "#8B5CF6", "textColor": "#312E81"}
-   - Coral: {"primaryColor": "#E63946", "secondaryColor": "#FFF5F5", "accentColor": "#FF6B6B", "textColor": "#7F1D1D"}
-   - Amber: {"primaryColor": "#92400E", "secondaryColor": "#FFFBEB", "accentColor": "#F59E0B", "textColor": "#78350F"}
-   - Teal: {"primaryColor": "#115E59", "secondaryColor": "#F0FDFA", "accentColor": "#14B8A6", "textColor": "#134E4A"}
-   - Plum: {"primaryColor": "#581C87", "secondaryColor": "#FAF5FF", "accentColor": "#A855F7", "textColor": "#4C1D95"}
-   - Emerald: {"primaryColor": "#047857", "secondaryColor": "#ECFDF5", "accentColor": "#10B981", "textColor": "#065F46"}
-   - Rose: {"primaryColor": "#9F1239", "secondaryColor": "#FFF1F2", "accentColor": "#FB7185", "textColor": "#881337"}
-   - Sapphire: {"primaryColor": "#1E3A8A", "secondaryColor": "#EFF6FF", "accentColor": "#60A5FA", "textColor": "#1E40AF"}
-   - Charcoal: {"primaryColor": "#18181B", "secondaryColor": "#FAFAFA", "accentColor": "#71717A", "textColor": "#27272A"}
-   - Mint: {"primaryColor": "#065F46", "secondaryColor": "#F0FDF4", "accentColor": "#6EE7B7", "textColor": "#064E3B"}
-   - Lavender: {"primaryColor": "#5B21B6", "secondaryColor": "#F5F3FF", "accentColor": "#C084FC", "textColor": "#4C1D95"}
-   - Crimson: {"primaryColor": "#7F1D1D", "secondaryColor": "#FEF2F2", "accentColor": "#EF4444", "textColor": "#991B1B"}
-   - Steel: {"primaryColor": "#475569", "secondaryColor": "#F8FAFC", "accentColor": "#94A3B8", "textColor": "#1E293B"}
-   - Tangerine: {"primaryColor": "#C2410C", "secondaryColor": "#FFF7ED", "accentColor": "#FB923C", "textColor": "#9A3412"}
-   - Indigo: {"primaryColor": "#3730A3", "secondaryColor": "#EEF2FF", "accentColor": "#818CF8", "textColor": "#312E81"}
+1. THEME SELECTION:
+   Choose the most appropriate theme ID from the list below based on the content's tone and subject matter.
+   Also populate the "theme" object with the corresponding colors (or slightly adjusted versions if needed).
+   CRITICAL: Ensure the "textColor" has high contrast against the "primaryColor" and "secondaryColor".
+
+   AVAILABLE THEMES:
+   - "modern": Modern Minimal (Clean, whitespace-heavy, bold typography). Colors: #2D3748, #E2E8F0, #3182CE, #1A202C
+   - "corporate": Corporate Blue (Trust-inspiring, geometric). Colors: #1F4788, #E8F2FF, #F59E0B, #1F2937
+   - "creative": Creative Vibrant (Bold colors, organic shapes). Colors: #6B46C1, #F3E8FF, #D53F8C, #2D3748
+   - "elegant": Elegant Dark (Sleek dark mode, gold accents). Colors: #D4AF37, #1A1A1A, #D4AF37, #FFFFFF
+   - "pastel_mint": Mint Fresh (Refreshing mint greens). Colors: #2E8B57, #F0FFF0, #3CB371, #2F4F4F
+   - "pastel_beige": Beige Minimal (Gentle, light, natural). Colors: #D2B48C, #F5F5DC, #BC8F8F, #706555
    
+   - "ocean_breeze": Ocean Breeze (Calming blues). Colors: #0077BE, #E0FFFF, #4682B4, #000080
+   - "lavender_dream": Lavender Dream (Soft purples). Colors: #7B68EE, #F8F8FF, #9370DB, #4B0082
+   - "minimal_sage": Sage Nature (Earthy sage greens). Colors: #556B2F, #F0FFF0, #8FBC8F, #2F4F4F
+   - "dusty_rose": Dusty Rose (Elegant rosy browns). Colors: #8B4513, #FFF0F5, #800000, #4A4A4A
+   - "sky_blue": Sky Blue (Bright sky blues). Colors: #0077BE, #F0F8FF, #4169E1, #000000
+   - "earthy_sand": Earthy Sand (Grounded tans). Colors: #8B4513, #FAF0E6, #8B4513, #3E2723
+   - "soft_lilac": Soft Lilac (Gentle lilacs). Colors: #8A2BE2, #F8F8FF, #9370DB, #483D8B
+   - "peachy_keen": Peachy Keen (Warm peach/coral). Colors: #D2691E, #FFF5EE, #FF7F50, #8B4513
+   - "misty_grey": Misty Grey (Sophisticated greys). Colors: #696969, #F5F5F5, #708090, #2F4F4F
+   - "warm_ivory": Warm Ivory (Classic ivory/gold). Colors: #8B4513, #FDF5E6, #DAA520, #5D4037
+   - "cool_aqua": Cool Aqua (Turquoise/azure). Colors: #008B8B, #F0FFFF, #00CED1, #008080
+   - "vintage_paper": Vintage Paper (Nostalgic antique). Colors: #8B4513, #FFF8DC, #8B0000, #000000
+   - "blush_pink": Blush Pink (Romantic pinks). Colors: #C71585, #FFF0F5, #DB7093, #800080
+   - "lemon_chiffon": Lemon Chiffon (Cheerful yellows). Colors: #DAA520, #FFFFE0, #FFD700, #556B2F
+   - "ice_blue": Ice Blue (Cool icy blues). Colors: #4682B4, #F0FFFF, #00BFFF, #00008B
+   - "tea_green": Tea Green (Soothing greens). Colors: #2E8B57, #F5FFFA, #2E8B57, #006400
+   - "coral_reef": Coral Reef (Vibrant coral). Colors: #FF4500, #FFF5EE, #FF6347, #2F4F4F
+   - "nordic_frost": Nordic Frost (Minimalist cool blues). Colors: #2F4F4F, #F0F8FF, #708090, #2F4F4F
+
 2. LAYOUT USAGE:
-  - Use all the below layout examples based on the best applicability to the data you receive. Make the other slide types, if needed.
+  - STRICT VARIETY RULE: Do NOT use the same layout type for more than 2 consecutive slides. Mix it up!
+  - LIMIT BULLET POINTS: Use "bullet_points" layout for MAXIMUM 40% of slides. Prefer visual layouts like "two_column", "big_number", "quote", or "image_text".
+  - Use all the below layout examples based on the best applicability to the data you receive.
   - If the source Word document contains images, actively use them throughout the presentation: attach relevant images to ANY slide type where they support the content (not only image-specific layouts). Whenever a slide references a concept, event, person, or place that has a corresponding image in the Word file, set "useImage": true and choose the appropriate "imageIndex" so that images are distributed meaningfully across the deck.
    - title_slide: Opening slide, bold title with primaryColor background, white text
-   - bullet_points: Lists (max 5 points), secondaryColor background, textColor content
-   - two_column: Comparisons/parallel content, white background, divided layout
+   - bullet_points: Lists (max 5 points), secondaryColor background, textColor content. Use for standard information.
+   - two_column: Comparisons/parallel content, white background, divided layout. Use for pros/cons, before/after, or side-by-side points.
    - quote: Impactful statements - content[0] MUST be the actual quote text, content[1] is the author/source. Use primaryColor background, large white text, italic. Only use if you have an actual quotation from someone.
    - big_number: Key metrics/statistics. STRICT RULES: content[0] = ONLY the bare number (e.g. "42", "95%", "1.5M"), NOTHING ELSE. content[1] = SHORT label (2-3 words max, e.g. "active users", "growth rate"). The number will be displayed at a MODERATE size (not gigantic), and the label will be smaller below it. NEVER put full sentences, multiple lines, or long phrases in either field. Keep it minimal. Example: content[0]="15", content[1]="minutes" (NOT "15 minutes a beaver can hold its breath").
-   - image_text: Image on left, explanatory text on right${hasImages ? ` (${imageCount} images available)` : ''}
-   - image_full: Full-screen image with overlay title${hasImages ? ` (${imageCount} images available)` : ''}
+   - image_text: Image on left, explanatory text on right${hasImages ? ` (${imageCount} images available)` : ''}. Use for describing visual concepts.
+   - image_full: Full-screen image with overlay title${hasImages ? ` (${imageCount} images available)` : ''}. Use for impactful transitions or major visual points.
    - conclusion: Final slide, primaryColor background, summary points
    - questions: MUST be the final slide, title "Questions?" only, NO content array (leave content empty)
    - Add sources of information as the last slide or few, if applicable
@@ -98,11 +103,10 @@ DESIGN GUIDELINES:
    - Last slides: MUST include sources of information. Check the content if there is any information about the sources. If sources unknown, create a slide titled "Sources" with no content
 
 5. CONTENT RULES:
-   - The presentation should be made in the same language as the input content
-   - Keep text concise (max 5 bullet points per slide)
+   - Keep text concise but informative (max 5 bullet points per slide)
    - Use impactful, action-oriented language
    - Include detailed speakerNotes for context and talking points
-   - For bullet points: each should be 1-2 lines maximum
+   - For bullet points: each should be 2-3 lines maximum, providing sufficient detail and context. Avoid overly brief or single-word points.
    - For titles: keep under 10 words
    - For quotes: The first item in content array MUST be the actual quote text itself (the quotation). The second item (optional) can be the author/attribution. Example: content: ["The only way to do great work is to love what you do", "Steve Jobs"]. DO NOT put context or clarification as the quote - only use actual quoted statements.
    - For big_number slides: content[0] = ONLY the number (e.g. "305,000" or "72%" or "1917"), content[1] = description. Example: content: ["305,000", "people participated in Petrograd on February 25"]. DO NOT include the word "Человек" or units with the number if they're in the description.
@@ -132,7 +136,7 @@ CRITICAL: Return ONLY valid JSON. No markdown blocks. No explanations. No additi
 
 function getUserPrompt(text, config) {
   const { hasImages, imageCount } = config;
-  
+
   if (hasImages) {
     return `Create a visually engaging presentation from this content:\n\n${text}\n\nYou have ${imageCount} images to incorporate into the presentation. Make sure to use EVERY image.`;
   } else {

@@ -125,6 +125,23 @@ function getBrowserFingerprint(): string {
 }
 
 /**
+ * Simple UUID v4 generator fallback
+ */
+function generateUUID(): string {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    try {
+      return crypto.randomUUID();
+    } catch (e) {
+      // Fallback if randomUUID fails
+    }
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+/**
  * Fallback: Get or create a local installation ID
  * Uses multiple persistence layers for better tracking
  */
@@ -137,7 +154,7 @@ function getLocalInstallationId(): Promise<string> {
         } else {
           // Generate ID with browser fingerprint for better persistence
           const fingerprint = getBrowserFingerprint();
-          const newId = `local:${crypto.randomUUID()}-${fingerprint}`;
+          const newId = `local:${generateUUID()}-${fingerprint}`;
           chrome.storage.local.set({ installationId: newId }, () => {
             resolve(newId);
           });
@@ -150,7 +167,7 @@ function getLocalInstallationId(): Promise<string> {
         resolve(id);
       } else {
         const fingerprint = getBrowserFingerprint();
-        const newId = `browser:${crypto.randomUUID()}-${fingerprint}`;
+        const newId = `browser:${generateUUID()}-${fingerprint}`;
         localStorage.setItem('installationId', newId);
         resolve(newId);
       }

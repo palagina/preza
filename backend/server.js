@@ -162,6 +162,11 @@ app.use(express.json({ limit: '10mb' }));
 // HTTPS redirect middleware (production only)
 if (process.env.NODE_ENV === 'production') {
   app.use((req, res, next) => {
+    // Skip redirect for localhost to avoid SSL errors during local testing
+    if (req.hostname === 'localhost' || req.hostname === '127.0.0.1') {
+      return next();
+    }
+
     if (req.header('x-forwarded-proto') !== 'https') {
       res.redirect(`https://${req.header('host')}${req.url}`);
     } else {
@@ -191,35 +196,15 @@ app.use((req, res, next) => {
 });
 
 // Rate limit configuration
+const isProduction = process.env.NODE_ENV === 'production';
 const LIMITS = {
-  hourly: 5,
-  monthly: 15,
-  perIP: {
-    hourly: 5,
-    daily: 15,
-  }
-};
-
-// In-memory rate limiting for IP
-const rateLimits = {
-  byIP: new Map(),
+  hourly: isProduction ? 5 : 100,
+  monthly: isProduction ? 20 : 1000
 };
 
 // Memory cleanup: Remove old entries every 30 minutes
 setInterval(() => {
   const now = Date.now();
-  const oneDay = 86400000;
-  
-  // Clean up IP rate limits
-  for (const [ip, limits] of rateLimits.byIP.entries()) {
-    limits.hourly = limits.hourly?.filter(time => now - time < 3600000) || [];
-    limits.daily = limits.daily?.filter(time => now - time < oneDay) || [];
-    
-    // Remove entry if no recent activity
-    if (limits.hourly.length === 0 && limits.daily.length === 0) {
-      rateLimits.byIP.delete(ip);
-    }
-  }
   
   // Clean up review bonus attempts
   for (const [ip, attempts] of reviewBonusAttempts.entries()) {
@@ -242,7 +227,6 @@ setInterval(() => {
   }
   
   console.log('[Memory Cleanup] Rate limit maps cleaned:', {
-    ipLimits: rateLimits.byIP.size,
     reviewAttempts: reviewBonusAttempts.size,
     limitsEndpoint: limitsEndpointRateLimit.size
   });
@@ -251,12 +235,19 @@ setInterval(() => {
 // Input validation helpers
 function validateInstallationId(id) {
   if (!id || typeof id !== 'string') return false;
-  // Must be alphanumeric with optional colons and hyphens (UUID format)
-  const validPattern = /^[a-zA-Z0-9:-]+$/;
-  if (!validPattern.test(id)) return false;
+  // Must be alphanumeric with optional colons, hyphens, and underscores (UUID format)
+  const validPattern = /^[a-zA-Z0-9:_-]+$/;
+  if (!validPattern.test(id)) {
+    console.warn(`[Validation] Invalid ID format (pattern): "${id}"`);
+    return false;
+  }
   // Prevent MongoDB operators
   if (id.includes('$') || id.includes('.')) return false;
-  if (id.length < 10 || id.length > 200) return false;
+  // Relaxed length check (was 10)
+  if (id.length < 5 || id.length > 200) {
+    console.warn(`[Validation] Invalid ID format (length): "${id}"`);
+    return false;
+  }
   return true;
 }
 
@@ -394,7 +385,7 @@ app.get('/api/limits', async (req, res) => {
     const oneMonth = 30 * 24 * 60 * 60 * 1000;
     
     // Use findOneAndUpdate with upsert to create or get user
-    const result = await usersCollection.findOneAndUpdate(
+    const user = await usersCollection.findOneAndUpdate(
       { installationId },
       {
         $setOnInsert: {
@@ -408,8 +399,6 @@ app.get('/api/limits', async (req, res) => {
       },
       { upsert: true, returnDocument: 'after' }
     );
-    
-    const user = result.value;
     
     if (!user.hourlyUsed && !user.monthlyUsed) {
       return res.json({
@@ -527,7 +516,7 @@ app.post('/api/grant-review-bonus', async (req, res) => {
   try {
     // Use findOneAndUpdate to ensure atomicity and create user if doesn't exist
     const nowDate = new Date();
-    const result = await usersCollection.findOneAndUpdate(
+    const user = await usersCollection.findOneAndUpdate(
       { installationId },
       {
         $setOnInsert: {
@@ -542,8 +531,6 @@ app.post('/api/grant-review-bonus', async (req, res) => {
       },
       { upsert: true, returnDocument: 'before' }
     );
-    
-    const user = result.value;
     
     // Check if user already claimed bonus
     if (user && user.rated) {
@@ -577,18 +564,18 @@ app.post('/api/grant-review-bonus', async (req, res) => {
       { installationId },
       {
         $set: { rated: true, hourlyUsed: 0, lastHourlyReset: now, ratedAt: now },
-        $inc: { monthlyUsed: -5 }
+        $inc: { monthlyUsed: -10 }
       }
     );
     
     const updatedUser = await usersCollection.findOne({ installationId });
     const monthlyLeft = Math.max(0, LIMITS.monthly - (updatedUser.monthlyUsed || 0));
     
-    console.log(`[Review Bonus] Granted to ${installationId}: +5 presentations, monthlyLeft: ${monthlyLeft}, rated: ${updatedUser.rated}`);
+    console.log(`[Review Bonus] Granted to ${installationId}: +10 presentations, monthlyLeft: ${monthlyLeft}, rated: ${updatedUser.rated}`);
     
     res.json({
       success: true,
-      message: 'Review bonus granted! +5 presentations added',
+      message: 'Review bonus granted! +10 presentations added',
       monthlyLeft,
       hourlyLeft: LIMITS.hourly
     });
@@ -597,34 +584,6 @@ app.post('/api/grant-review-bonus', async (req, res) => {
     res.status(500).json({ error: 'Failed to grant bonus', message: sanitizeErrorMessage(err) });
   }
 });
-
-function checkLimit(identifier, map) {
-  const now = Date.now();
-  const limits = map.get(identifier) || { hourly: [], daily: [] };
-  const hourlyLimit = LIMITS.perIP.hourly;
-  const dailyLimit = LIMITS.perIP.daily;
-  
-  limits.hourly = limits.hourly.filter(time => now - time < 3600000);
-  limits.daily = limits.daily.filter(time => now - time < 86400000);
-  
-  if (limits.hourly.length >= hourlyLimit) {
-    const oldestHourly = Math.min(...limits.hourly);
-    const resetIn = 3600000 - (now - oldestHourly);
-    return { allowed: false, reason: 'hourly', resetIn, remaining: { hourly: 0, daily: dailyLimit - limits.daily.length } };
-  }
-  
-  if (limits.daily.length >= dailyLimit) {
-    const oldestDaily = Math.min(...limits.daily);
-    const resetIn = 86400000 - (now - oldestDaily);
-    return { allowed: false, reason: 'daily', resetIn, remaining: { hourly: hourlyLimit - limits.hourly.length, daily: 0 } };
-  }
-  
-  limits.hourly.push(now);
-  limits.daily.push(now);
-  map.set(identifier, limits);
-  
-  return { allowed: true, remaining: { hourly: hourlyLimit - limits.hourly.length, daily: dailyLimit - limits.daily.length } };
-}
 
 app.get('/', (req, res) => {
   res.json({ status: 'ok', message: 'Preza Backend API', version: '1.0.0' });
@@ -694,7 +653,7 @@ app.post('/api/generate', async (req, res) => {
       // Create query with null prototype to prevent prototype pollution
       const query = Object.create(null);
       query.installationId = installationId;
-      const result = await usersCollection.findOneAndUpdate(
+      const user = await usersCollection.findOneAndUpdate(
         query,
         {
           $setOnInsert: {
@@ -710,8 +669,6 @@ app.post('/api/generate', async (req, res) => {
         { upsert: true, returnDocument: 'after' }
       );
       
-      const user = result.value;
-      
       // If this is a brand new user (first request), use atomic operation
       if (!user.lastRequest) {
         const updateResult = await usersCollection.findOneAndUpdate(
@@ -723,7 +680,7 @@ app.post('/api/generate', async (req, res) => {
           { returnDocument: 'after' }
         );
         
-        if (updateResult.value) {
+        if (updateResult) {
           console.log(`[MongoDB] New user: ${installationId} | hourlyUsed: 1, monthlyUsed: 1`);
           return { allowed: true, hourlyUsed: 1, monthlyUsed: 1, hourlyLeft: LIMITS.hourly - 1, monthlyLeft: LIMITS.monthly - 1 };
         }
@@ -878,8 +835,6 @@ app.post('/api/generate', async (req, res) => {
   // Track user usage (installationId already validated above)
   const installationCheck = await trackAndIncrementUser(installationId, presentationData);
 
-  const ipCheck = checkLimit(ip, rateLimits.byIP);
-
   if (!installationCheck.allowed) {
     return res.status(429).json({
       error: 'Rate limit exceeded',
@@ -889,20 +844,6 @@ app.post('/api/generate', async (req, res) => {
       remaining: { hourlyLeft: installationCheck.hourlyLeft, monthlyLeft: installationCheck.monthlyLeft },
       nextHourlyReset: installationCheck.nextHourlyReset,
       nextMonthlyReset: installationCheck.nextMonthlyReset
-    });
-  }
-
-  if (!ipCheck.allowed) {
-    const minutes = Math.ceil(ipCheck.resetIn / 60000);
-    const hours = Math.ceil(ipCheck.resetIn / 3600000);
-    
-    return res.status(429).json({
-      error: 'Rate limit exceeded',
-      message: ipCheck.reason === 'hourly'
-        ? `Too many requests from your network. Try again in ${minutes} minute${minutes > 1 ? 's' : ''}.`
-        : `Daily limit reached for your network. Try again in ${hours} hour${hours > 1 ? 's' : ''}.`,
-      remaining: ipCheck.remaining,
-      resetIn: ipCheck.resetIn,
     });
   }
 
@@ -983,6 +924,12 @@ app.post('/api/generate', async (req, res) => {
           }
 
           parsedResponse = JSON.parse(generatedText);
+
+          if (!parsedResponse.themeId) {
+            console.warn('[AI] Warning: themeId missing in response, defaulting to "modern"');
+            parsedResponse.themeId = 'modern';
+          }
+
           break;
         } catch (genError) {
           const isRateLimitError = genError.status === 429 || 
@@ -1038,6 +985,7 @@ app.post('/api/generate', async (req, res) => {
     console.log('\x1b[32m[PRESENTATION DOWNLOADED SUCCESSFULLY]\x1b[0m', {
       user: installationId,
       model: usedModel,
+      themeId: parsedResponse.themeId,
       types: presentationData.types.join('+'),
       ...(presentationData.textPreview && { textPreview: presentationData.textPreview.substring(0, 300) + '...' }),
       ...(presentationData.fileName && { fileName: presentationData.fileName }),
@@ -1060,6 +1008,7 @@ app.post('/api/generate', async (req, res) => {
       success: true,
       slides: parsedResponse.slides,
       theme: parsedResponse.theme,
+      themeId: parsedResponse.themeId,
       remaining: { hourlyLeft: installationCheck.hourlyLeft, monthlyLeft: installationCheck.monthlyLeft },
       used: { hourlyUsed: installationCheck.hourlyUsed, monthlyUsed: installationCheck.monthlyUsed },
       nextHourlyReset: installationCheck.nextHourlyReset,

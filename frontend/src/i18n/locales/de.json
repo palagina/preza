@@ -49,6 +49,7 @@
   "monthlyResets": "Monatliches Limit wird zurückgesetzt:",
   "showInDownloads": "Downloads-Seite öffnen",
   "rateUs": "Bewerten Sie uns",
+  "rateUsPromo": "Möchten Sie +10 kostenlose Präsentationen? Bewerten Sie uns!",
   "alerts": {
     "hourlyLimit": "Sie haben das stündliche Präsentationslimit erreicht (5). Bitte versuchen Sie es später erneut.",
     "monthlyLimit": "Sie haben das monatliche Präsentationslimit erreicht (15). Das Limit wird am {{resetDate}} erneuert."

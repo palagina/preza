@@ -1,11 +1,14 @@
 // PowerPoint Generator using PptxGenJS
 import PptxGenJS from 'pptxgenjs';
 import type { PresentationData, Slide, PresentationTheme } from '../types';
+import { THEMES, ThemeDefinition, ThemeColor } from './themes';
 
 export class PowerPointGenerator {
   private pptx: PptxGenJS;
   private theme: PresentationTheme;
   private images: string[] = [];
+  private activeThemeDef: ThemeDefinition;
+  private slideIndex = 0;
 
   constructor() {
     this.pptx = new PptxGenJS();
@@ -16,6 +19,7 @@ export class PowerPointGenerator {
       accentColor: '#60A5FA',
       textColor: '#1F2937'
     };
+    this.activeThemeDef = THEMES.corporate;
   }
 
   private setupDefaults() {
@@ -26,8 +30,11 @@ export class PowerPointGenerator {
     this.pptx.subject = '';
     this.pptx.layout = 'LAYOUT_16x9';
 
-    // Professional default font
-    this.pptx.theme = { headFontFace: 'Segoe UI', bodyFontFace: 'Segoe UI Light' };
+    // Professional default font from active theme
+    this.pptx.theme = { 
+      headFontFace: this.activeThemeDef.fonts.head, 
+      bodyFontFace: this.activeThemeDef.fonts.body 
+    };
   }
 
   /**
@@ -38,60 +45,26 @@ export class PowerPointGenerator {
     const primary = this.theme.primaryColor.replace('#', '');
     const secondary = this.theme.secondaryColor.replace('#', '');
     const accent = this.theme.accentColor.replace('#', '');
+    const text = this.theme.textColor.replace('#', '');
 
-    // 1. TITLE MASTER - Gradient background, bold typography
-    this.pptx.defineSlideMaster({
-      title: 'MASTER_TITLE',
-      background: { color: primary }, // Fallback
-      objects: [
-        // Gradient Background
-        {
-          rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { type: 'solid', color: primary } }
-        },
-        // Decorative geometric shape (top right)
-        {
-          rect: { x: '70%', y: -1, w: '40%', h: 3, rotate: 45, fill: { color: accent, transparency: 80 } }
-        },
-        // Decorative geometric shape (bottom left)
-        {
-          rect: { x: -1, y: '80%', w: '40%', h: 3, rotate: 45, fill: { color: secondary, transparency: 90 } }
-        }
-      ]
-    });
+    // Map current PresentationTheme (colors) to ThemeColor interface
+    const themeColors: ThemeColor = {
+      primary,
+      secondary,
+      accent,
+      text,
+      background: this.activeThemeDef.colors.background || 'FFFFFF',
+      highlight: this.activeThemeDef.colors.highlight || accent
+    };
 
-  // 2. CONTENT MASTER - Clean light background, header bar
-  this.pptx.defineSlideMaster({
-    title: 'MASTER_CONTENT',
-    background: { color: 'FFFFFF' },
-    objects: [
-      // Header Bar
-      {
-        rect: { x: 0.5, y: 0.3, w: 0.5, h: 0.5, fill: { color: accent } }
-      },
-      // Footer line
-      {
-        line: { x: 0.5, y: '92%', w: '90%', h: 0, line: { color: 'E0E0E0', width: 1 } }
-      },
-      // Logo/brand removed (user requested no branding on slides)
-    ],
-    slideNumber: { x: '95%', y: '94%', color: 'AAAAAA', fontSize: 10 }
-  });
+    // Use the active theme definition to create masters
+    const titleMaster = this.activeThemeDef.masters.title(themeColors);
+    const contentMaster = this.activeThemeDef.masters.content(themeColors);
+    const darkMaster = this.activeThemeDef.masters.dark(themeColors);
 
-    // 3. DARK MASTER - For quotes, big numbers, impact slides
-    this.pptx.defineSlideMaster({
-      title: 'MASTER_DARK',
-      background: { color: primary },
-      objects: [
-        {
-          rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { type: 'solid', color: primary } }
-        },
-        // Subtle pattern
-        {
-          rect: { x: 0, y: 0, w: '100%', h: 0.2, fill: { color: accent } }
-        }
-      ],
-      slideNumber: { x: '95%', y: '94%', color: 'FFFFFF', fontSize: 10 }
-    });
+    this.pptx.defineSlideMaster(titleMaster);
+    this.pptx.defineSlideMaster(contentMaster);
+    this.pptx.defineSlideMaster(darkMaster);
   }
 
   /**
@@ -164,6 +137,10 @@ export class PowerPointGenerator {
     theme: PresentationTheme,
     images: string[] = []
   ): Promise<string> {
+    // Select theme definition
+    const requestedThemeId = data.metadata?.theme?.toLowerCase();
+    this.activeThemeDef = THEMES[requestedThemeId] || THEMES.corporate;
+
     this.setupDefaults();
     this.theme = theme;
     this.images = images;
@@ -182,8 +159,10 @@ export class PowerPointGenerator {
     // Initialize Masters with the current theme
     this.defineMasters();
 
+    this.slideIndex = 0;
     for (const slideData of data.slides) {
       this.createSlide(slideData);
+      this.slideIndex++;
     }
 
     const fileName = `${data.title}.pptx`;
@@ -267,7 +246,7 @@ export class PowerPointGenerator {
         color: 'FFFFFF',
         align: 'left',
         valign: 'bottom',
-        fontFace: 'Segoe UI Black'
+        fontFace: this.activeThemeDef.fonts.head
       });
     }
 
@@ -287,17 +266,31 @@ export class PowerPointGenerator {
   }
 
   private createBulletPointsSlide(slide: any, data: Slide): void {
+    // Cycle through 3 variations based on slide index to create visual interest
+    const variant = this.slideIndex % 3;
+
+    if (variant === 0) {
+      this.renderClassicBulletPoints(slide, data);
+    } else if (variant === 1) {
+      this.renderSplitBulletPoints(slide, data);
+    } else {
+      this.renderCardBulletPoints(slide, data);
+    }
+  }
+
+  private renderClassicBulletPoints(slide: any, data: Slide): void {
     // Title (only if provided)
     if (data.title) {
       slide.addText(data.title, {
         x: 1.2, // Indented to align with header bar
-        y: 0.8,
+        y: 0.4, // Moved up to avoid overlap with header lines (was 0.8)
         w: 8.0,
-        h: 0.6,
+        h: 0.8, // Increased height slightly
         fontSize: 32,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
-        fontFace: 'Segoe UI Semibold'
+        fontFace: this.activeThemeDef.fonts.head,
+        valign: 'middle' // Ensure vertical centering
       });
     }
 
@@ -311,9 +304,118 @@ export class PowerPointGenerator {
         data.content.map(item => ({ text: item, options: { bullet: true } })),
         {
           x: 1.2,
-          y: 1.8,
+          y: 1.5, // Adjusted start position (was 1.8)
           w: 8.0,
-          h: 4.2,
+          h: 4.5, // Increased height slightly
+          fontSize,
+          color: this.theme.textColor.replace('#', ''),
+          bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
+          lineSpacing,
+          valign: 'top'
+        }
+      );
+    }
+  }
+
+  private renderSplitBulletPoints(slide: any, data: Slide): void {
+    // Design Element: Colored sidebar for title
+    slide.addShape(this.pptx.ShapeType.rect, {
+      x: 0,
+      y: 0,
+      w: 3.5,
+      h: '100%',
+      fill: { color: this.theme.secondaryColor.replace('#', ''), transparency: 70 }
+    });
+
+    // Title on the left
+    if (data.title) {
+      slide.addText(data.title, {
+        x: 0.4,
+        y: 1.5,
+        w: 2.8,
+        h: 4.0,
+        fontSize: 36,
+        bold: true,
+        color: this.theme.primaryColor.replace('#', ''),
+        fontFace: this.activeThemeDef.fonts.head,
+        valign: 'top',
+        align: 'right'
+      });
+    }
+
+    // Content on the right
+    if (data.content.length > 0) {
+      const totalTextLength = data.content.join(' ').length;
+      const fontSize = this.adaptFontSizeByCharCount(totalTextLength, 22, 12);
+      const lineSpacing = fontSize >= 20 ? 32 : 24;
+
+      slide.addText(
+        data.content.map(item => ({ text: item, options: { bullet: true } })),
+        {
+          x: 4.0,
+          y: 1.0,
+          w: 5.5,
+          h: 5.0,
+          fontSize,
+          color: this.theme.textColor.replace('#', ''),
+          bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
+          lineSpacing,
+          valign: 'middle'
+        }
+      );
+    }
+  }
+
+  private renderCardBulletPoints(slide: any, data: Slide): void {
+    // Design Element: Background shape
+    slide.addShape(this.pptx.ShapeType.rect, {
+      x: 0.5,
+      y: 0.5,
+      w: 9.0,
+      h: 4.6,
+      fill: { color: this.activeThemeDef.colors.background || 'FFFFFF' },
+      line: { color: this.theme.secondaryColor.replace('#', ''), width: 1 },
+      rectRadius: 0.2,
+      shadow: { type: 'outer', blur: 5, offset: 2, color: '000000', opacity: 0.1 }
+    });
+
+    // Title centered at top
+    if (data.title) {
+      slide.addText(data.title, {
+        x: 1.0,
+        y: 0.8,
+        w: 8.0,
+        h: 0.6,
+        fontSize: 32,
+        bold: true,
+        color: this.theme.primaryColor.replace('#', ''),
+        fontFace: this.activeThemeDef.fonts.head,
+        align: 'center'
+      });
+      
+      // Divider line
+      slide.addShape(this.pptx.ShapeType.line, {
+        x: 3.0,
+        y: 1.5,
+        w: 4.0,
+        h: 0,
+        line: { color: this.theme.accentColor.replace('#', ''), width: 2 }
+      });
+    }
+
+    // Content centered in the card
+    if (data.content.length > 0) {
+      const totalTextLength = data.content.join(' ').length;
+      const fontSize = this.adaptFontSizeByCharCount(totalTextLength, 20, 10);
+      const lineSpacing = fontSize >= 20 ? 32 : 24;
+
+      slide.addText(
+        data.content.map(item => ({ text: item, options: { bullet: true } })),
+        {
+          x: 1.5,
+          y: 1.8,
+          w: 7.0,
+          h: 3.0,
           fontSize,
           color: this.theme.textColor.replace('#', ''),
           bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
@@ -329,13 +431,14 @@ export class PowerPointGenerator {
     if (data.title) {
       slide.addText(data.title, {
         x: 1.2,
-        y: 0.8,
+        y: 0.4, // Moved up to avoid overlap (was 0.8)
         w: 8.0,
-        h: 0.6,
+        h: 0.8,
         fontSize: 32,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
-        fontFace: 'Segoe UI Semibold'
+        fontFace: this.activeThemeDef.fonts.head,
+        valign: 'middle'
       });
     }
 
@@ -351,9 +454,9 @@ export class PowerPointGenerator {
 
       slide.addText(leftContent.join('\n\n'), {
         x: 0.8,
-        y: 1.8,
+        y: 1.5, // Adjusted start position (was 1.8)
         w: 4.0,
-        h: 4.2,
+        h: 4.5,
         fontSize: leftFont,
         color: this.theme.textColor.replace('#', ''),
         lineSpacing: leftLineSpacing,
@@ -369,9 +472,9 @@ export class PowerPointGenerator {
 
       slide.addText(rightContent.join('\n\n'), {
         x: 5.2,
-        y: 1.8,
+        y: 1.5, // Adjusted start position (was 1.8)
         w: 4.0,
-        h: 4.2,
+        h: 4.5,
         fontSize: rightFont,
         color: this.theme.textColor.replace('#', ''),
         lineSpacing: rightLineSpacing,
@@ -382,9 +485,9 @@ export class PowerPointGenerator {
     // Vertical Divider Line
     slide.addShape(this.pptx.ShapeType.line, {
       x: 5.0,
-      y: 1.8,
+      y: 1.5, // Adjusted start position (was 1.8)
       w: 0,
-      h: 4.0,
+      h: 4.5,
       line: { color: 'E0E0E0', width: 1, dashType: 'dash' }
     });
   }
@@ -402,7 +505,7 @@ export class PowerPointGenerator {
       h: 1.0,
       fontSize: 120,
       color: this.theme.accentColor.replace('#', ''),
-      fontFace: 'Georgia',
+      fontFace: this.activeThemeDef.fonts.head,
       transparency: 50
     });
 
@@ -418,7 +521,7 @@ export class PowerPointGenerator {
       align: 'center',
       valign: 'middle',
       italic: true,
-      fontFace: 'Georgia'
+      fontFace: this.activeThemeDef.fonts.head
     });
 
     // Author
@@ -564,22 +667,22 @@ export class PowerPointGenerator {
   }
 
   private createImageTextSlide(slide: any, data: Slide): void {
-    // Title (only if provided)
-    if (data.title) {
-      slide.addText(data.title, {
-        x: 1.2,
-        y: 0.8,
-        w: 8.0,
-        h: 0.6,
-        fontSize: 32,
-        bold: true,
-        color: this.theme.primaryColor.replace('#', ''),
-        fontFace: 'Segoe UI Semibold'
-      });
-    }
-
     // Image
     if (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]) {
+      // Title (only if provided)
+      if (data.title) {
+        slide.addText(data.title, {
+          x: 1.2,
+          y: 0.8,
+          w: 8.0,
+          h: 0.6,
+          fontSize: 32,
+          bold: true,
+          color: this.theme.primaryColor.replace('#', ''),
+          fontFace: this.activeThemeDef.fonts.head
+        });
+      }
+
       this.addStyledImage(slide, this.images[data.imageIndex], 0.8, 1.8, 4.5, 3.2, {
         shadow: true,
         rounded: true
