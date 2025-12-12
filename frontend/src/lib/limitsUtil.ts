@@ -48,14 +48,12 @@ export async function fetchLimitsFromBackend(): Promise<LimitsResponse> {
  * 2. Fallback to random UUID stored locally
  */
 export async function getOrCreateInstallationId(): Promise<string> {
-  // Try to get Google account ID first (most reliable)
   const googleId = await getGoogleAccountId();
   if (googleId) {
     return `google:${googleId}`;
   }
-  
-  // Fallback to local UUID
-  return getLocalInstallationId();
+  // No persistence: generate a transient ID per session
+  return `ephemeral:${generateUUID()}`;
 }
 
 /**
@@ -94,35 +92,7 @@ function getGoogleAccountId(): Promise<string | null> {
 /**
  * Generate a browser fingerprint (not for security, just for rate limit persistence)
  */
-function getBrowserFingerprint(): string {
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.textBaseline = 'top';
-    ctx.font = '14px Arial';
-    ctx.fillText('fingerprint', 2, 2);
-  }
-  const canvasData = canvas.toDataURL();
-  
-  const fingerprint = [
-    navigator.userAgent,
-    navigator.language,
-    new Date().getTimezoneOffset(),
-    screen.colorDepth,
-    screen.width + 'x' + screen.height,
-    canvasData.substring(0, 100)
-  ].join('|');
-  
-  // Simple hash function
-  let hash = 0;
-  for (let i = 0; i < fingerprint.length; i++) {
-    const char = fingerprint.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash;
-  }
-  
-  return Math.abs(hash).toString(36);
-}
+// Removed browser fingerprinting to reduce privacy review risk
 
 /**
  * Simple UUID v4 generator fallback
@@ -146,32 +116,6 @@ function generateUUID(): string {
  * Uses multiple persistence layers for better tracking
  */
 function getLocalInstallationId(): Promise<string> {
-  return new Promise((resolve) => {
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.get('installationId', (result) => {
-        if (result.installationId) {
-          resolve(result.installationId);
-        } else {
-          // Generate ID with browser fingerprint for better persistence
-          const fingerprint = getBrowserFingerprint();
-          const newId = `local:${generateUUID()}-${fingerprint}`;
-          chrome.storage.local.set({ installationId: newId }, () => {
-            resolve(newId);
-          });
-        }
-      });
-    } else {
-      // Browser mode fallback with fingerprint
-      let id = localStorage.getItem('installationId');
-      if (id) {
-        resolve(id);
-      } else {
-        const fingerprint = getBrowserFingerprint();
-        const newId = `browser:${generateUUID()}-${fingerprint}`;
-        localStorage.setItem('installationId', newId);
-        resolve(newId);
-      }
-    }
-  });
+  return Promise.resolve(`ephemeral:${generateUUID()}`);
 }
   

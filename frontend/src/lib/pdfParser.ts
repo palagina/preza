@@ -1,9 +1,11 @@
 // PDF Parser using PDF.js
 import * as pdfjsLib from 'pdfjs-dist';
+// @ts-ignore - Vite handles this import with ?url
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { ParsedDocument } from '../types';
 
-// Configure PDF.js worker - using CDN for simplicity and reliability
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+// Configure PDF.js worker - using local bundled file instead of CDN
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 export async function parsePDF(file: File): Promise<ParsedDocument> {
   try {

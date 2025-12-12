@@ -5,8 +5,11 @@
   "description": "__MSG_shortDesc__",
   "default_locale": "en",
   "permissions": ["identity"],
+  "host_permissions": [
+    "https://preza.onrender.com/*"
+  ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; worker-src 'self'"
+    "extension_pages": "script-src 'self'; object-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com"
   },
   "background": {
     "service_worker": "service-worker.js",
