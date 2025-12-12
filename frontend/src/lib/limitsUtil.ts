@@ -52,8 +52,14 @@ export async function getOrCreateInstallationId(): Promise<string> {
   if (googleId) {
     return `google:${googleId}`;
   }
-  // No persistence: generate a transient ID per session
-  return `ephemeral:${generateUUID()}`;
+  // Persistent fallback via localStorage (no Chrome permissions required)
+  const persisted = getPersistedInstallationId();
+  if (persisted) {
+    return persisted;
+  }
+  const newId = `local:${generateUUID()}`;
+  persistInstallationId(newId);
+  return newId;
 }
 
 /**
@@ -115,7 +121,24 @@ function generateUUID(): string {
  * Fallback: Get or create a local installation ID
  * Uses multiple persistence layers for better tracking
  */
-function getLocalInstallationId(): Promise<string> {
-  return Promise.resolve(`ephemeral:${generateUUID()}`);
+function getPersistedInstallationId(): string | null {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem('installationId');
+    }
+  } catch (_) {
+    // ignore storage access errors
+  }
+  return null;
+}
+
+function persistInstallationId(id: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('installationId', id);
+    }
+  } catch (_) {
+    // ignore storage access errors
+  }
 }
   

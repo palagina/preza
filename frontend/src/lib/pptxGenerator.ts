@@ -266,19 +266,27 @@ export class PowerPointGenerator {
   }
 
   private createTitleSlide(slide: any, data: Slide): void {
+    const titleColor = this.getTitleTextColor();
     // Randomly select a title layout variant to provide visual variety
     const variant = Math.floor(Math.random() * 3);
 
     if (variant === 0) {
-      this.renderFrameTitle(slide, data);
+      this.renderFrameTitle(slide, data, titleColor);
     } else if (variant === 1) {
-      this.renderCenteredTitle(slide, data);
+      this.renderCenteredTitle(slide, data, titleColor);
     } else {
-      this.renderMinimalTitle(slide, data);
+      this.renderMinimalTitle(slide, data, titleColor);
     }
   }
 
-  private renderFrameTitle(slide: any, data: Slide): void {
+  private getTitleTextColor(): string {
+    if (this.activeThemeDef.id === 'pastel_beige') {
+      return this.activeThemeDef.colors.text;
+    }
+    return 'FFFFFF';
+  }
+
+  private renderFrameTitle(slide: any, data: Slide, titleColor: string): void {
     // 1. Add a decorative "frame" border slightly offset from edges
     slide.addShape(this.pptx.ShapeType.rect, {
       x: 0.3,
@@ -316,7 +324,7 @@ export class PowerPointGenerator {
         h: 1.5,
         fontSize: 54,
         bold: true,
-        color: 'FFFFFF',
+        color: titleColor,
         align: 'left',
         valign: 'bottom',
         fontFace: this.activeThemeDef.fonts.head,
@@ -349,7 +357,7 @@ export class PowerPointGenerator {
     }
   }
 
-  private renderCenteredTitle(slide: any, data: Slide): void {
+  private renderCenteredTitle(slide: any, data: Slide, titleColor: string): void {
     // "Card" style - centered box with shadow
     
     // Semi-transparent backdrop card
@@ -381,7 +389,7 @@ export class PowerPointGenerator {
         h: 2.5,
         fontSize: 48,
         bold: true,
-        color: 'FFFFFF',
+        color: titleColor,
         align: 'center',
         valign: 'middle',
         fontFace: this.activeThemeDef.fonts.head
@@ -411,7 +419,7 @@ export class PowerPointGenerator {
     }
   }
 
-  private renderMinimalTitle(slide: any, data: Slide): void {
+  private renderMinimalTitle(slide: any, data: Slide, titleColor: string): void {
     // "Minimal" style - clean, relies on master background
     // Adds a strong vertical bar to anchor the text
     
@@ -434,7 +442,7 @@ export class PowerPointGenerator {
         h: 2.0,
         fontSize: 60,
         bold: true,
-        color: 'FFFFFF',
+        color: titleColor,
         align: 'left',
         valign: 'bottom',
         fontFace: this.activeThemeDef.fonts.head,
