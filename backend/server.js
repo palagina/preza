@@ -127,7 +127,8 @@ const allowedOrigins = [
 
 // Whitelist specific Chrome extension IDs only
 const ALLOWED_EXTENSION_IDS = [
-  'jknpnodnikhjihaejobkgmnfnghejeik'
+  'jknpnodnikhjihaejobkgmnfnghejeik', // Published extension
+  'ippjkcojdbaanoljoeomlllhonbmapnp'  // Local dev extension
 ];
 
 app.use(cors({
@@ -207,6 +208,31 @@ const LIMITS = {
   monthly: isProduction ? 20 : 1000
 };
 
+// Statistics tracking for presentations
+const presentationStats = [];
+
+function trackPresentationStats(status) {
+  presentationStats.push({
+    status, // 'success' or 'failure'
+    timestamp: Date.now()
+  });
+}
+
+function getStats() {
+  const now = Date.now();
+  const last24h = now - (24 * 60 * 60 * 1000);
+  
+  const stats24h = presentationStats.filter(s => s.timestamp >= last24h);
+  
+  return {
+    last24h: {
+      success: stats24h.filter(s => s.status === 'success').length,
+      failure: stats24h.filter(s => s.status === 'failure').length,
+      total: stats24h.length
+    }
+  };
+}
+
 // Memory cleanup: Remove old entries every 30 minutes
 setInterval(() => {
   const now = Date.now();
@@ -231,9 +257,16 @@ setInterval(() => {
     }
   }
   
+  // Clean up old stats (keep only last 30 days)
+  const thirtyDaysAgo = now - (30 * 24 * 60 * 60 * 1000);
+  const validStats = presentationStats.filter(s => s.timestamp >= thirtyDaysAgo);
+  presentationStats.length = 0;
+  presentationStats.push(...validStats);
+  
   console.log('[Memory Cleanup] Rate limit maps cleaned:', {
     reviewAttempts: reviewBonusAttempts.size,
-    limitsEndpoint: limitsEndpointRateLimit.size
+    limitsEndpoint: limitsEndpointRateLimit.size,
+    statsEntries: presentationStats.length
   });
 }, 30 * 60 * 1000); // Every 30 minutes
 
@@ -584,30 +617,39 @@ app.post('/api/grant-review-bonus', async (req, res) => {
       });
     }
     
-    // Grant the bonus
+    // Grant bonus: +5 presentations to monthly limit
+    const bonusAmount = 5;
     await usersCollection.updateOne(
       { installationId },
-      {
-        $set: { rated: true, hourlyUsed: 0, lastHourlyReset: now, ratedAt: now },
-        $inc: { monthlyUsed: -10 }
+      { 
+        $set: { rated: true },
+        $inc: { monthlyUsed: -bonusAmount }
       }
     );
     
-    const updatedUser = await usersCollection.findOne({ installationId });
-    const monthlyLeft = Math.max(0, LIMITS.monthly - (updatedUser.monthlyUsed || 0));
+    console.log(`[Review Bonus] Granted +${bonusAmount} presentations to user: ${installationId}`);
     
-    console.log(`[Review Bonus] Granted to ${installationId}: +10 presentations, monthlyLeft: ${monthlyLeft}, rated: ${updatedUser.rated}`);
-    
-    res.json({
-      success: true,
-      message: 'Review bonus granted! +10 presentations added',
-      monthlyLeft,
-      hourlyLeft: LIMITS.hourly
+    res.json({ 
+      success: true, 
+      message: `Thank you! You've received ${bonusAmount} bonus presentations`,
+      bonusAmount 
     });
   } catch (err) {
     console.error('Error granting review bonus:', err.message);
     res.status(500).json({ error: 'Failed to grant bonus', message: sanitizeErrorMessage(err) });
   }
+});
+
+// Statistics endpoint (public - useful for monitoring)
+app.get('/api/stats', (req, res) => {
+  const stats = getStats();
+  res.json({
+    ...stats,
+    timestamp: new Date().toISOString(),
+    successRate24h: stats.last24h.total > 0 
+      ? ((stats.last24h.success / stats.last24h.total) * 100).toFixed(1) + '%'
+      : 'N/A'
+  });
 });
 
 app.get('/', (req, res) => {
@@ -659,6 +701,16 @@ app.post('/api/generate', async (req, res) => {
   
   // Check if we should track this user
   const shouldTrack = installationId && validateInstallationId(installationId);
+  
+  console.log('\n================== NEW REQUEST ==================');
+  console.log('\x1b[33m[Request Info]\x1b[0m', {
+    installationId: installationId || 'none',
+    idType: installationId?.startsWith('google:') ? '🟢 Google Account' : 
+            installationId?.startsWith('local:') ? '🔵 Local UUID' : 
+            '⚪ Unknown',
+    ip: ip,
+    timestamp: new Date().toISOString()
+  });
   
   if (!shouldTrack) {
     console.log(`[No Tracking] Request from IP ${ip} without valid installation ID`);
@@ -1017,28 +1069,49 @@ app.post('/api/generate', async (req, res) => {
     const usedModel = modelConfigs[currentModelIndex].name;
     presentationData.slideCount = parsedResponse.slides?.length || 0;
     
-    // Detailed logging for backend monitoring (safe for server-side logs)
-    console.log('\x1b[32m[PRESENTATION DOWNLOADED SUCCESSFULLY]\x1b[0m', {
-      user: installationId,
-      model: usedModel,
-      themeId: parsedResponse.themeId,
-      types: presentationData.types.join('+'),
-      ...(presentationData.textPreview && { textPreview: presentationData.textPreview.substring(0, 300) + '...' }),
-      ...(presentationData.fileName && { fileName: presentationData.fileName }),
-      ...(presentationData.imageNames && { imageNames: presentationData.imageNames }),
-      slideCount: presentationData.slideCount,
-      timestamp: presentationData.timestamp.toISOString(),
-    });
+    // Success logging
+    console.log('\x1b[32m✅ PRESENTATION SUCCESSFULLY DOWNLOADED\x1b[0m');
+    console.log('User:', installationId || 'untracked');
+    console.log('Model:', usedModel);
+    console.log('Theme:', parsedResponse.themeId);
+    console.log('Input types:', presentationData.types.join(' + '));
+    console.log('Slide count:', presentationData.slideCount);
+    
+    // Log input details
+    if (presentationData.textPreview) {
+      console.log('Text input:', presentationData.textPreview);
+    }
+    if (presentationData.fileName) {
+      console.log('Document:', presentationData.fileName);
+    }
+    if (presentationData.imageNames) {
+      console.log('Images:', presentationData.imageNames);
+    }
+    
+    // Track success statistics
+    trackPresentationStats('success');
     
     // Log slide content for debugging
     if (parsedResponse && Array.isArray(parsedResponse.slides)) {
-      console.log('\x1b[36m[SLIDES CONTENT]\x1b[0m', parsedResponse.slides.map(slide => ({
-        title: slide.title,
-        layout: slide.layout,
-        contentPreview: Array.isArray(slide.content) ? slide.content.join(' ').substring(0, 300) + '...' : ''
-      })));
+      console.log('\n\x1b[36m📊 SLIDE CONTENT\x1b[0m');
+      parsedResponse.slides.forEach((slide, index) => {
+        console.log(`  Slide ${index + 1}: [${slide.layout}] ${slide.title}`);
+        if (Array.isArray(slide.content) && slide.content.length > 0) {
+          const preview = slide.content.join(' | ').substring(0, 150);
+          console.log(`    Content: ${preview}${slide.content.join(' | ').length > 150 ? '...' : ''}`);
+        }
+      });
     }
-    console.log('================');
+    
+    // Display statistics
+    const stats = getStats();
+    console.log('\n\x1b[35m📈 STATISTICS (Last 24h)\x1b[0m');
+    console.log(`  Success: ${stats.last24h.success} | Failure: ${stats.last24h.failure} | Total: ${stats.last24h.total}`);
+    if (stats.last24h.total > 0) {
+      const rate = ((stats.last24h.success / stats.last24h.total) * 100).toFixed(1);
+      console.log(`  Success Rate: ${rate}%`);
+    }
+    console.log('\n==================================================\n');
     
     const response = {
       success: true,
@@ -1062,7 +1135,21 @@ app.post('/api/generate', async (req, res) => {
     return res.status(200).json(response);
 
   } catch (error) {
-    console.error('Error generating presentation:', error.message);
+    console.error('\x1b[31m❌ PRESENTATION GENERATION FAILED\x1b[0m');
+    console.error('Error:', error.message);
+    
+    // Track failure statistics
+    trackPresentationStats('failure');
+    
+    // Display statistics after failure
+    const stats = getStats();
+    console.log('\n\x1b[35m📈 STATISTICS (Last 24h)\x1b[0m');
+    console.log(`  Success: ${stats.last24h.success} | Failure: ${stats.last24h.failure} | Total: ${stats.last24h.total}`);
+    if (stats.last24h.total > 0) {
+      const rate = ((stats.last24h.success / stats.last24h.total) * 100).toFixed(1);
+      console.log(`  Success Rate: ${rate}%`);
+    }
+    console.log('\n==================================================\n');
     
     if (res.headersSent) {
       console.warn('[Warning] Response already sent (likely timeout), skipping error response');

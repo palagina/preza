@@ -75,20 +75,22 @@ function getGoogleAccountId(): Promise<string | null> {
     }
     
     try {
-      chrome.identity.getProfileUserInfo({ accountStatus: 'ANY' as chrome.identity.AccountStatus }, (userInfo) => {
-        if (chrome.runtime.lastError) {
-          resolve(null);
-          return;
+      // Request with accountStatus to get signed-in account info
+      chrome.identity.getProfileUserInfo(
+        { accountStatus: chrome.identity.AccountStatus.ANY },
+        (userInfo) => {
+          if (chrome.runtime.lastError) {
+            resolve(null);
+            return;
+          }
+          // userInfo.id is a unique identifier for the Google account
+          if (userInfo && userInfo.id) {
+            resolve(userInfo.id);
+          } else {
+            resolve(null);
+          }
         }
-        
-        // userInfo.id is a unique identifier for the Google account
-        // It's NOT the email, just a stable ID
-        if (userInfo && userInfo.id) {
-          resolve(userInfo.id);
-        } else {
-          resolve(null);
-        }
-      });
+      );
     } catch (error) {
       resolve(null);
     }

@@ -4,7 +4,7 @@
   "version": "1.0.4",
   "description": "__MSG_shortDesc__",
   "default_locale": "en",
-  "permissions": ["identity"],
+  "permissions": ["identity", "identity.email"],
   "host_permissions": [
     "https://preza.onrender.com/*"
   ],
