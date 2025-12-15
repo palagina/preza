@@ -1318,6 +1318,27 @@ app.post('/api/generate', async (req, res) => {
         console.log(`\x1b[33m[Images] ⚠️  No photos requested (AI did not generate imageSearch keywords for image layouts)\x1b[0m`);
       }
       
+      // TEMPORARY: Replace image_full slides (not supported in frontend yet)
+      let imageFullReplacedCount = 0;
+      parsedResponse.slides.forEach((slide) => {
+        if (slide.layout === 'image_full') {
+          slide.layout = 'bullet_points';
+          imageFullReplacedCount++;
+          
+          // Remove image-related fields
+          delete slide.useImage;
+          delete slide.imageData;
+          delete slide.imageIndex;
+          delete slide.imageSearch;
+          delete slide.imageSearchUsed;
+          delete slide.imageCredit;
+        }
+      });
+      
+      if (imageFullReplacedCount > 0) {
+        console.log(`\x1b[36m[Images] 🔄 Temporarily replaced ${imageFullReplacedCount} image_full slide${imageFullReplacedCount > 1 ? 's' : ''} with bullet_points (frontend not supporting image_full yet)\x1b[0m`);
+      }
+      
       // Replace image layouts with non-image alternatives if no image is available
       const imageLayoutsMap = {
         'image_text': 'text_only',
