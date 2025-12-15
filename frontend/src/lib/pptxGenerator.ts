@@ -70,7 +70,7 @@ export class PowerPointGenerator {
   /**
    * Add a professionally styled image with shadow, border, and rounded corners
    */
-  private addStyledImage(
+  private async addStyledImage(
     slide: any,
     imageData: string,
     x: number,
@@ -78,42 +78,110 @@ export class PowerPointGenerator {
     w: number,
     h: number,
     options: { shadow?: boolean; border?: boolean; rounded?: boolean } = {}
-  ): void {
+  ): Promise<void> {
     const { shadow = true, border = false, rounded = true } = options;
 
-    // Add shadow effect (simulated with a dark rect behind)
-    if (shadow) {
-      slide.addShape(this.pptx.ShapeType.rect, {
-        x: x + 0.08,
-        y: y + 0.08,
+    // Load image to get intrinsic dimensions so we can preserve aspect ratio
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = (e) => reject(new Error('Image load error'));
+      i.src = imageData;
+    }).catch(() => null as any);
+
+    // Fallback: if we couldn't load, just insert into the box using contain
+    if (!img) {
+      if (shadow) {
+        slide.addShape(this.pptx.ShapeType.rect, {
+          x: x + 0.08,
+          y: y + 0.08,
+          w,
+          h,
+          fill: { color: '000000', transparency: 85 },
+          line: { type: 'none' },
+          rectRadius: rounded ? 0.1 : 0
+        });
+      }
+
+      slide.addImage({
+        data: imageData,
+        x,
+        y,
         w,
         h,
+        rounding: rounded,
+        sizing: { type: 'contain' }
+      });
+
+      if (border) {
+        slide.addShape(this.pptx.ShapeType.rect, {
+          x,
+          y,
+          w,
+          h,
+          fill: { type: 'none' },
+          line: { color: this.theme.accentColor.replace('#', ''), width: 1 },
+          rectRadius: rounded ? 0.1 : 0
+        });
+      }
+
+      return;
+    }
+
+    const intrinsicW = img.width;
+    const intrinsicH = img.height;
+    const intrinsicRatio = intrinsicW / intrinsicH;
+
+    // Box aspect ratio
+    const boxRatio = w / h;
+
+    // Determine scaled dimensions preserving aspect ratio
+    let drawW = w;
+    let drawH = h;
+    if (intrinsicRatio > boxRatio) {
+      // Image is wider than box -> fit width
+      drawW = w;
+      drawH = w / intrinsicRatio;
+    } else {
+      // Image is taller than box -> fit height
+      drawH = h;
+      drawW = h * intrinsicRatio;
+    }
+
+    // Center image within box
+    const offsetX = x + (w - drawW) / 2;
+    const offsetY = y + (h - drawH) / 2;
+
+    // Add shadow behind the actual drawn image (slightly offset)
+    if (shadow) {
+      slide.addShape(this.pptx.ShapeType.rect, {
+        x: offsetX + 0.08,
+        y: offsetY + 0.08,
+        w: drawW,
+        h: drawH,
         fill: { color: '000000', transparency: 85 },
         line: { type: 'none' },
         rectRadius: rounded ? 0.1 : 0
       });
     }
 
-    // Add the image
+    // Add the image at computed size (preserves aspect ratio)
     slide.addImage({
       data: imageData,
-      x,
-      y,
-      w,
-      h,
-      rounding: rounded,
-      // Use 'contain' to preserve original aspect ratio and avoid ugly stretching.
-      // PptxGenJS will scale the image to fit the box while keeping its aspect ratio.
-      sizing: { type: 'contain' },
+      x: offsetX,
+      y: offsetY,
+      w: drawW,
+      h: drawH,
+      rounding: rounded
     });
 
-    // Add border
+    // Add border around the drawn image
     if (border) {
       slide.addShape(this.pptx.ShapeType.rect, {
-        x,
-        y,
-        w,
-        h,
+        x: offsetX,
+        y: offsetY,
+        w: drawW,
+        h: drawH,
         fill: { type: 'none' },
         line: { color: this.theme.accentColor.replace('#', ''), width: 1 },
         rectRadius: rounded ? 0.1 : 0
@@ -182,7 +250,7 @@ export class PowerPointGenerator {
 
     this.slideIndex = 0;
     for (const slideData of data.slides) {
-      this.createSlide(slideData);
+      await this.createSlide(slideData);
       this.slideIndex++;
     }
 
@@ -193,7 +261,7 @@ export class PowerPointGenerator {
     return fileName;
   }
 
-  private createSlide(slideData: Slide): void {
+  private async createSlide(slideData: Slide): Promise<void> {
     let slide;
 
     // Fallback for empty or sparse two_column slides
@@ -235,6 +303,9 @@ export class PowerPointGenerator {
       case 'bullet_points':
         this.createBulletPointsSlide(slide, slideData);
         break;
+      case 'bullet_points_image':
+        await this.createBulletPointsImageSlide(slide, slideData);
+        break;
       case 'two_column':
         this.createTwoColumnSlide(slide, slideData);
         break;
@@ -248,7 +319,7 @@ export class PowerPointGenerator {
         this.createConclusionSlide(slide, slideData);
         break;
       case 'image_text':
-        this.createImageTextSlide(slide, slideData);
+        await this.createImageTextSlide(slide, slideData);
         break;
       case 'image_full':
         this.createImageFullSlide(slide, slideData);
@@ -260,8 +331,13 @@ export class PowerPointGenerator {
         this.createBulletPointsSlide(slide, slideData);
     }
 
-    if (slideData.speakerNotes) {
-      slide.addNotes(slideData.speakerNotes);
+    // Add speaker notes (including image credits if present)
+    let notes = slideData.speakerNotes || '';
+    if (slideData.imageCredit) {
+      notes += (notes ? '\n\n' : '') + slideData.imageCredit;
+    }
+    if (notes) {
+      slide.addNotes(notes);
     }
   }
 
@@ -465,6 +541,7 @@ export class PowerPointGenerator {
   }
 
   private createBulletPointsSlide(slide: any, data: Slide): void {
+    // Text-only bullet points with 3 visual variations
     // Cycle through 3 variations based on slide index to create visual interest
     let variant = this.slideIndex % 3;
 
@@ -486,19 +563,75 @@ export class PowerPointGenerator {
     }
   }
 
-  private renderClassicBulletPoints(slide: any, data: Slide): void {
+  private async createBulletPointsImageSlide(slide: any, data: Slide): Promise<void> {
+    // Bullet points WITH image support (dedicated layout)
+    const imageSource = data.imageData || (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]);
+    
+    if (!imageSource) {
+      // Fallback to regular bullet points if no image provided
+      this.createBulletPointsSlide(slide, data);
+      return;
+    }
+    
     // Title (only if provided)
     if (data.title) {
       slide.addText(data.title, {
-        x: 1.2,
-        y: 1.1, 
-        w: 8.0,
-        h: 0.8, 
+        x: 5.5,
+        y: 0.5, 
+        w: 4.0,
+        h: 0.6, 
         fontSize: 32,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
         fontFace: this.activeThemeDef.fonts.head,
-        valign: 'middle' // Ensure vertical centering
+        valign: 'middle'
+      });
+    }
+
+    // Image on the left
+    await this.addStyledImage(slide, imageSource, 0.8, 1.3, 4.0, 3.0, {
+      shadow: true,
+      rounded: true
+    });
+
+    // Content on the right
+    if (data.content.length > 0) {
+      const totalTextLength = data.content.join(' ').length;
+      const fontSize = this.adaptFontSizeByCharCount(totalTextLength, 16, 10);
+      const lineSpacing = fontSize >= 18 ? 28 : 24;
+
+      slide.addText(
+        data.content.map(item => ({ text: item, options: { bullet: true } })),
+        {
+          x: 5.2,
+          y: 1.3,
+          w: 4.2,
+          h: 4.2,
+          fontSize,
+          color: this.theme.textColor.replace('#', ''),
+          bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
+          lineSpacing,
+          valign: 'top'
+        }
+      );
+    }
+  }
+
+  private renderClassicBulletPoints(slide: any, data: Slide): void {
+    // Text-only bullet points (no images)
+    
+    // Title (only if provided)
+    if (data.title) {
+      slide.addText(data.title, {
+        x: 1.2,
+        y: 0.5, 
+        w: 8.0,
+        h: 0.6, 
+        fontSize: 32,
+        bold: true,
+        color: this.theme.primaryColor.replace('#', ''),
+        fontFace: this.activeThemeDef.fonts.head,
+        valign: 'middle'
       });
     }
 
@@ -659,13 +792,13 @@ export class PowerPointGenerator {
   }
 
   private createTwoColumnSlide(slide: any, data: Slide): void {
-    // Title (only if provided)
+    // Title (only if provided) - positioned higher above the line
     if (data.title) {
       slide.addText(data.title, {
         x: 0.5,
-        y: 1.1, // Moved down below header to avoid overlap
+        y: 0.5,
         w: 9.0,
-        h: 0.8,
+        h: 0.6,
         fontSize: 32,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
@@ -781,7 +914,8 @@ export class PowerPointGenerator {
         y: 0.8,
         w: 9.0,
         h: 0.6,
-        fontSize: 24,
+        fontSize: 32,
+        bold: true,
         color: 'FFFFFF', // Ensure contrast on dark master
         align: 'center'
       });
@@ -870,8 +1004,8 @@ export class PowerPointGenerator {
         x: 0.5,
         y: 0.5,
         w: 9.0,
-        h: 1.0,
-        fontSize: 44,
+        h: 0.8,
+        fontSize: 32,
         bold: true,
         color: 'FFFFFF',
         align: 'center'
@@ -901,14 +1035,17 @@ export class PowerPointGenerator {
     }
   }
 
-  private createImageTextSlide(slide: any, data: Slide): void {
+  private async createImageTextSlide(slide: any, data: Slide): Promise<void> {
+    // Get image source (from imageData or imageIndex)
+    const imageSource = data.imageData || (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]);
+    
     // Image
-    if (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]) {
-      // Title (only if provided)
+    if (imageSource) {
+      // Title (only if provided) - positioned higher to avoid overlap with header decorations
       if (data.title) {
         slide.addText(data.title, {
           x: 1.2,
-          y: 0.8,
+          y: 0.3,
           w: 8.0,
           h: 0.6,
           fontSize: 32,
@@ -918,7 +1055,7 @@ export class PowerPointGenerator {
         });
       }
 
-      this.addStyledImage(slide, this.images[data.imageIndex], 0.8, 1.8, 4.5, 3.2, {
+      await this.addStyledImage(slide, imageSource, 0.8, 1.5, 4.5, 3.5, {
         shadow: true,
         rounded: true
       });
@@ -951,10 +1088,13 @@ export class PowerPointGenerator {
   }
 
   private createImageFullSlide(slide: any, data: Slide): void {
+    // Get image source (from imageData or imageIndex)
+    const imageSource = data.imageData || (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]);
+    
     // Full screen image
-    if (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]) {
+    if (imageSource) {
       slide.addImage({
-        data: this.images[data.imageIndex],
+        data: imageSource,
         x: 0,
         y: 0,
         w: '100%',
@@ -1007,8 +1147,8 @@ export class PowerPointGenerator {
         x: 0.5,
         y: 2.0,
         w: 9.0,
-        h: 1.5,
-        fontSize: 60,
+        h: 1.0,
+        fontSize: 32,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
         align: 'center',

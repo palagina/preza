@@ -271,12 +271,12 @@ export const THEMES: Record<string, ThemeDefinition> = {
     id: 'pastel_beige',
     name: 'Beige Minimal',
     colors: {
-      primary: 'D2B48C', // Tan
-      secondary: 'F5F5DC', // Beige
-      accent: 'BC8F8F', // Rosy Brown
-      text: '706555', // Darker Beige/Brown for text
+      primary: '8B7355', // Darker Brown
+      secondary: 'FFF8F0', // Very Light Beige
+      accent: 'C19A6B', // Camel Brown
+      text: '3E2723', // Dark Brown
       background: 'FFFFFF', // White
-      highlight: 'FAF0E6' // Linen
+      highlight: 'E8DCC8' // Light Tan
     },
     fonts: {
       head: 'Garamond',
@@ -285,30 +285,34 @@ export const THEMES: Record<string, ThemeDefinition> = {
     masters: {
       title: (colors) => ({
         title: 'MASTER_TITLE',
-        background: { color: colors.secondary },
+        background: { color: colors.primary },
         objects: [
-          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.secondary } } },
-          { rect: { x: 0, y: '90%', w: '100%', h: '10%', fill: { color: colors.primary } } },
-          { line: { x: 0.5, y: 2.0, w: 4, h: 0, line: { color: colors.accent, width: 1 } } }
+          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.primary } } },
+          { rect: { x: 0.5, y: 0.5, w: '90%', h: '85%', line: { color: colors.highlight, width: 2 } } },
+          { rect: { x: 0.7, y: 0.7, w: '86%', h: '79%', line: { color: colors.accent, width: 1 } } },
+          { ellipse: { x: 8, y: 5, w: 3, h: 3, fill: { color: colors.accent, transparency: 70 } } },
+          { ellipse: { x: -1, y: -1, w: 3, h: 3, fill: { color: colors.highlight, transparency: 60 } } }
         ]
       }),
       content: (colors) => ({
         title: 'MASTER_CONTENT',
         background: { color: colors.background },
         objects: [
-          { rect: { x: 0, y: 0, w: '100%', h: 0.8, fill: { color: colors.secondary, transparency: 70 } } },
-          { line: { x: 0.5, y: 0.8, w: '90%', h: 0, line: { color: colors.primary, width: 0.5 } } }
+          { rect: { x: 0, y: 0, w: '100%', h: 0.15, fill: { color: colors.primary } } },
+          { rect: { x: 0, y: 0.15, w: '30%', h: 0.05, fill: { color: colors.accent } } },
+          { line: { x: 0.5, y: 1.2, w: '90%', h: 0, line: { color: colors.highlight, width: 1 } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: colors.text, fontSize: 10 }
       }),
       dark: (colors) => ({
         title: 'MASTER_DARK',
-        background: { color: colors.primary },
+        background: { color: colors.text },
         objects: [
-          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.primary } } },
-          { rect: { x: 0.5, y: 0.5, w: '90%', h: '85%', line: { color: colors.highlight, width: 0.5 } } }
+          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.text } } },
+          { rect: { x: 0.5, y: 0.5, w: '90%', h: '85%', line: { color: colors.accent, width: 1 } } },
+          { rect: { x: 0, y: 0, w: '100%', h: 0.2, fill: { color: colors.primary } } }
         ],
-        slideNumber: { x: '95%', y: '94%', color: colors.background, fontSize: 10 }
+        slideNumber: { x: '95%', y: '94%', color: 'FFFFFF', fontSize: 10 }
       })
     }
   },
@@ -531,8 +535,8 @@ export const THEMES: Record<string, ThemeDefinition> = {
         title: 'MASTER_CONTENT',
         background: { color: 'FFFFFF' },
         objects: [
-          { rect: { x: 0, y: 0, w: '100%', h: 0.8, fill: { color: colors.secondary } } },
-          { rect: { x: 0, y: 0.8, w: '100%', h: 0.05, fill: { color: colors.accent } } }
+          { rect: { x: 0, y: 0, w: '100%', h: 0.4, fill: { color: colors.secondary } } },
+          { rect: { x: 0, y: 1.25, w: '100%', h: 0.05, fill: { color: colors.accent } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: colors.text, fontSize: 10 }
       }),

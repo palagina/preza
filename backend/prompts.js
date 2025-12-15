@@ -23,15 +23,36 @@ function getSystemPrompt(config) {
     "slides": [
       {
         "title": "Slide Title",
-        "layout": "title_slide" | "bullet_points" | "two_column" | "quote" | "big_number" | "image_text" | "image_full" | "conclusion" | "questions",
+        "layout": "title_slide" | "bullet_points" | "bullet_points_image" | "two_column" | "quote" | "big_number" | "image_text" | "image_full" | "conclusion" | "questions",
         "content": ["Point 1", "Point 2"],
         "useImage": true,
         "imageIndex": 0,
+        "imageSearch": "business meeting teamwork",
         "emphasis": "title" | "content" | "balanced",
         "speakerNotes": "Detailed notes"
       }
     ]
   }
+
+IMAGE SEARCH KEYWORDS (CRITICAL - READ CAREFULLY):
+  - MANDATORY REQUIREMENT: You MUST include "imageSearch" keywords on AT LEAST 3-5 slides that use image_text, image_full, or bullet_points_image layouts
+  - Layouts that REQUIRE images (will auto-fetch from Pexels): image_text, image_full, bullet_points_image
+  - Layouts that CAN use images (but won't auto-fetch): two_column, conclusion (use these only with user-uploaded images)
+  - WITHOUT imageSearch keywords on these layouts, NO IMAGES will be fetched and the presentation will be text-only
+  - TOPIC-SPECIFIC KEYWORDS: Image search keywords MUST be directly related to the SPECIFIC TOPIC of the presentation, NOT generic business terms
+  - ALWAYS include the main subject/topic in the search query (e.g., if presentation is about "São Paulo", use "sao paulo" in keywords)
+  - BAD EXAMPLES (generic): "business meeting", "office workers", "teamwork", "technology" - these are too vague
+  - GOOD EXAMPLES (specific): "sao paulo skyline", "brazilian cuisine", "paris eiffel tower", "tokyo street night", "amazon rainforest wildlife"
+  - For city/location presentations: Include the city/location name + specific landmark/feature (e.g., "london tower bridge", "dubai burj khalifa")
+  - For historical topics: Include the subject + era/context (e.g., "ancient rome colosseum", "industrial revolution factory")
+  - For scientific topics: Include the specific subject (e.g., "mars rover landscape", "DNA helix structure", "solar eclipse")
+  - For product/brand presentations: Use descriptive visual terms related to the product category (e.g., "smartphone technology", "electric car design")
+  - Use 2-4 keywords: [main topic] + [specific visual element] (e.g., "tokyo cherry blossoms", "barcelona architecture gaudi")
+  - Avoid trademarked terms, brand names, or copyrighted content
+  - Keep it descriptive and searchable, but ALWAYS tied to the presentation's core subject
+  - Distribute imageSearch across different slide types for variety
+  - QUALITY OVER QUANTITY: It's better to have 3 highly relevant, topic-specific image searches than 5 generic ones
+  - EXAMPLE: For a presentation about "Vostok 1", you MUST add imageSearch like "vostok 1 rocket", "yuri gagarin space", "baikonur cosmodrome" on at least 3 slides
 
 DESIGN GUIDELINES:
 
@@ -67,18 +88,32 @@ DESIGN GUIDELINES:
    - "nordic_frost": Nordic Frost (Minimalist cool blues). Colors: #2F4F4F, #F0F8FF, #708090, #2F4F4F
 
 2. LAYOUT USAGE:
+  - FIRST SLIDE: MUST be "title_slide" (opening/cover slide)
+  - SECOND SLIDE: MUST be either "image_text" or "image_full" with imageSearch keywords (to ensure visual engagement immediately after title)
   - STRICT VARIETY RULE: Do NOT use the same layout type for more than 2 consecutive slides. Mix it up!
-  - LIMIT BULLET POINTS: Use "bullet_points" layout for MAXIMUM 40% of slides. Prefer visual layouts like "two_column", "big_number", "quote", or "image_text".
+  - LIMIT BULLET POINTS: Use "bullet_points" + "bullet_points_image" combined for MAXIMUM 40% of slides. Prefer visual layouts like "two_column", "big_number", "quote", or "image_text".
   - Use all the below layout examples based on the best applicability to the data you receive.
-  - If the source Word document contains images, actively use them throughout the presentation: attach relevant images to ANY slide type where they support the content (not only image-specific layouts). Whenever a slide references a concept, event, person, or place that has a corresponding image in the Word file, set "useImage": true and choose the appropriate "imageIndex" so that images are distributed meaningfully across the deck.
-   - title_slide: Opening slide, bold title with primaryColor background, white text
-   - bullet_points: Lists (max 5 points), secondaryColor background, textColor content. Use for standard information.
-   - two_column: Comparisons/parallel content, white background, divided layout. Use for pros/cons, before/after, or side-by-side points. STRICT RULE: This slide MUST have at least 2 items in the content array. Do not generate this slide type if you have less than 2 points of content.
-   - quote: Impactful statements - content[0] MUST be the actual quote text, content[1] is the author/source. Use primaryColor background, large white text, italic. Only use if you have an actual quotation from someone.
+  - USER IMAGE RULES - READ CAREFULLY:
+    ${hasImages ? `* YOU HAVE ${imageCount} USER-UPLOADED IMAGES - YOU MUST USE THEM ALL
+    * Set "useImage": true and "imageIndex": 0 to ${imageCount - 1} on appropriate slides
+    * User images take absolute priority over imageSearch keywords
+    * Distribute them evenly across the presentation` : `* YOU HAVE ZERO USER-UPLOADED IMAGES
+    * NEVER set "useImage": true or include "imageIndex" field
+    * ONLY use "imageSearch" keywords for stock photos from Pexels
+    * Do NOT hallucinate or assume images exist when they don't`}
+  - MINIMUM IMAGES: Ensure AT LEAST 3-5 slides have images, either from user uploads or via imageSearch keywords.
+  - CRITICAL IMAGE RULE: When you use layouts "image_text", "image_full", or "bullet_points_image", you MUST include the "imageSearch" field with topic-specific keywords. These layouts CANNOT work without images. Example: {"layout": "image_text", "imageSearch": "vostok 1 spacecraft", ...}
+  - Layouts that REQUIRE images and will auto-fetch: image_text (dedicated image slide), image_full (full-screen), bullet_points_image (bullets with image support)
+  - Layouts that CAN use images (user-uploaded only): two_column (image in one column), conclusion (summary with visual) - do NOT add imageSearch to these
+   - title_slide: Opening slide, bold title with primaryColor background, white text (no images on title slides)
+   - bullet_points: Text-only lists (max 5 points), secondaryColor background, textColor content. Three visual variations for variety. NO IMAGES on this layout.
+   - bullet_points_image: Bullet point lists WITH an accompanying image for visual support. MANDATORY: Must include "imageSearch" field with topic-specific keywords (e.g., "imageSearch": "vostok 1 rocket launch"). Image on left, text on right. Use when points need visual context.
+   - two_column: Comparisons/parallel content, white background, divided layout. CAN INCLUDE IMAGES: One column can contain an image if useImage=true. Use for pros/cons, before/after, or side-by-side points. STRICT RULE: This slide MUST have at least 2 items in the content array.
+   - quote: Impactful statements - content[0] MUST be the actual quote text, content[1] is the author/source. Use primaryColor background, large white text, italic. Only use if you have an actual quotation from someone. (no images)
    - big_number: Key metrics/statistics. STRICT RULES: content[0] = ONLY the bare number (e.g. "42", "95%", "1.5M"), NOTHING ELSE. content[1] = SHORT label (2-3 words max, e.g. "active users", "growth rate"). The number will be displayed at a MODERATE size (not gigantic), and the label will be smaller below it. NEVER put full sentences, multiple lines, or long phrases in either field. Keep it minimal. Example: content[0]="15", content[1]="minutes" (NOT "15 minutes a beaver can hold its breath").
-   - image_text: Image on left, explanatory text on right${hasImages ? ` (${imageCount} images available)` : ''}. Use for describing visual concepts.
-   - image_full: Full-screen image with overlay title${hasImages ? ` (${imageCount} images available)` : ''}. Use for impactful transitions or major visual points.
-   - conclusion: Final slide, primaryColor background, summary points
+   - image_text: Image on left, explanatory text on right${hasImages ? ` (${imageCount} images available)` : ''}. MANDATORY: Must include "imageSearch" field (e.g., "imageSearch": "baikonur cosmodrome launch pad"). Use for describing visual concepts.
+   - image_full: Full-screen image with overlay title${hasImages ? ` (${imageCount} images available)` : ''}. MANDATORY: Must include "imageSearch" field (e.g., "imageSearch": "yuri gagarin space suit"). Use for impactful transitions or major visual points.
+   - conclusion: Final slide, primaryColor background, summary points. CAN INCLUDE IMAGES: Set useImage=true and imageSearch to add a memorable visual to the conclusion.
    - questions: MUST be the final slide, title "Questions?" only, NO content array (leave content empty)
    - Add sources of information as the last slide or few, if applicable
 
@@ -142,9 +177,18 @@ function getUserPrompt(text, config) {
   const { hasImages, imageCount } = config;
 
   if (hasImages) {
-    return `Create a visually engaging presentation from this content:\n\n${text}\n\nYou have ${imageCount} images to incorporate into the presentation. Make sure to use EVERY image.`;
+    return `Create a visually engaging presentation from this content:\n\n${text}\n\nYou have ${imageCount} user-uploaded images to incorporate into the presentation. Make sure to use EVERY single one of them - they MUST appear in the final presentation.`;
   } else {
-    return `Create a visually engaging presentation from this content:\n\n${text}\n\nNo images were provided. You can suggest image placeholders where visuals would enhance understanding by setting "useImage": false and adding "imagePlaceholder": "description". Use 2-4 image placeholders maximum, and focus primarily on text-based layouts (bullet_points, two_column, big_number).`;
+    return `Create a visually engaging presentation from this content:\n\n${text}\n\nNo user-provided images. For slides that would benefit from visuals, add an "imageSearch" field with 2-4 TOPIC-SPECIFIC keywords that directly relate to the MAIN SUBJECT of this presentation. 
+
+CRITICAL: Analyze the content to identify the core topic/subject, then use that topic in your image search keywords. 
+
+Examples:
+- If presentation is about "São Paulo": Use "sao paulo skyline", "sao paulo street", "brazilian culture"
+- If about "Climate Change": Use "melting glaciers arctic", "renewable energy solar", "forest deforestation"
+- If about "Ancient Egypt": Use "pyramids giza egypt", "egyptian hieroglyphics", "nile river egypt"
+
+DO NOT use generic terms like "business meeting" or "teamwork" unless that IS the actual topic. The system will auto-fetch license-free stock photos from Pexels for these layouts ONLY: image_text, image_full, bullet_points_image. Include imageSearch on AT LEAST 3-5 slides using these layouts.`;
   }
 }
 

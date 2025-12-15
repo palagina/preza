@@ -9,15 +9,17 @@ export interface PresentationTheme {
 
 export interface Slide {
   title: string;
-  layout: 'title_slide' | 'bullet_points' | 'two_column' | 'quote' | 'big_number' | 'image_text' | 'image_full' | 'conclusion' | 'questions';
+  layout: 'title_slide' | 'bullet_points' | 'bullet_points_image' | 'two_column' | 'quote' | 'big_number' | 'image_text' | 'image_full' | 'conclusion' | 'questions';
   content: string[];
   useImage?: boolean;
   imageIndex?: number;
+  imageSearch?: string;
+  imageCredit?: string;
   emphasis?: 'title' | 'content' | 'balanced';
   speakerNotes?: string;
   backgroundColor?: string;
   accentColor?: string;
-  imageData?: string; // base64 image data for slides with images
+  imageData?: string; // base64 image data for slides with images (user-uploaded or fetched from Pexels)
 }
 
 export interface PresentationData {

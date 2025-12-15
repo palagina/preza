@@ -288,12 +288,30 @@ function App() {
       await new Promise(resolve => setTimeout(resolve, 500));
 
       const pptxGenerator = new PowerPointGenerator();
+      
+      // Extract Pexels images from slides and add to allImages array
+      const processedSlides = geminiResponse.slides.map(slide => {
+        if (slide.imageData && !slide.imageIndex) {
+          // Add Pexels image to allImages array
+          const imageIndex = allImages.length;
+          allImages.push(slide.imageData);
+          
+          // Update slide to reference the image by index
+          return {
+            ...slide,
+            useImage: true,
+            imageIndex: imageIndex
+          };
+        }
+        return slide;
+      });
+      
       await pptxGenerator.generatePresentation(
         {
           title: inputText.trim() ? 
             inputText.split('\n')[0].substring(0, 50) : 
             (files.length > 0 ? files[0].name.replace(/\.[^/.]+$/, '') : 'Presentation'),
-          slides: geminiResponse.slides,
+          slides: processedSlides,
           metadata: {
             theme: geminiResponse.themeId
           }
@@ -301,7 +319,6 @@ function App() {
         geminiResponse.theme,
         allImages
       );
-      console.log(geminiResponse.themeId)
 
       // Update remaining presentations count
       if (geminiResponse.remaining) {

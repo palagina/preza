@@ -6,6 +6,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
 import { MongoClient } from 'mongodb';
+import { searchImage, downloadImageAsBase64 } from './imageService.js';
 
 dotenv.config();
 
@@ -48,15 +49,20 @@ const mongoOptions = {
 
 const mongoClient = new MongoClient(process.env.MONGODB_URI, mongoOptions);
 let usersCollection;
+let statsCollection;
 
 async function connectMongo() {
   try {
     await mongoClient.connect();
     const db = mongoClient.db('preza');
     usersCollection = db.collection('users');
+    statsCollection = db.collection('daily_stats');
     
     // Create unique index on installationId to prevent duplicates
     await usersCollection.createIndex({ installationId: 1 }, { unique: true });
+    
+    // Create index on date for daily stats (date field as unique)
+    await statsCollection.createIndex({ date: 1 }, { unique: true });
     
     // Verify connection
     await db.admin().ping();
@@ -211,25 +217,111 @@ const LIMITS = {
 // Statistics tracking for presentations
 const presentationStats = [];
 
-function trackPresentationStats(status) {
+async function trackPresentationStats(status, installationId = null) {
+  // Skip tracking for developer/excluded installations
+  const excludedIds = process.env.EXCLUDED_INSTALLATION_IDS?.split(',').map(id => id.trim()) || [];
+  if (installationId && excludedIds.includes(installationId)) {
+    console.log(`[Stats] Skipping tracking for excluded installation: ${installationId}`);
+    return;
+  }
+  
+  // In-memory tracking
   presentationStats.push({
     status, // 'success' or 'failure'
     timestamp: Date.now()
   });
+  
+  // MongoDB persistence for daily stats
+  if (statsCollection) {
+    try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0); // Start of day
+      
+      const updateFields = status === 'success' 
+        ? { $inc: { success: 1, total: 1 } }
+        : { $inc: { failure: 1, total: 1 } };
+      
+      await statsCollection.updateOne(
+        { date: today },
+        {
+          ...updateFields,
+          $setOnInsert: { 
+            date: today,
+            createdAt: new Date()
+          }
+        },
+        { upsert: true }
+      );
+    } catch (error) {
+      console.error('[Stats] Error saving to MongoDB:', error.message);
+    }
+  }
 }
 
-function getStats() {
-  const now = Date.now();
-  const last24h = now - (24 * 60 * 60 * 1000);
+async function getStats() {
+  let today = { success: 0, failure: 0, total: 0 };
+  let yesterday = { success: 0, failure: 0, total: 0 };
+  let last7daysAvg = { success: 0, failure: 0, total: 0 };
   
-  const stats24h = presentationStats.filter(s => s.timestamp >= last24h);
+  if (statsCollection) {
+    try {
+      const todayDate = new Date();
+      todayDate.setHours(0, 0, 0, 0);
+      
+      const yesterdayDate = new Date(todayDate);
+      yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+      
+      const sevenDaysAgo = new Date(todayDate);
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      
+      // Get today's stats
+      const todayStats = await statsCollection.findOne({ date: todayDate });
+      if (todayStats) {
+        today = {
+          success: todayStats.success || 0,
+          failure: todayStats.failure || 0,
+          total: todayStats.total || 0
+        };
+      }
+      
+      // Get yesterday's stats
+      const yesterdayStats = await statsCollection.findOne({ date: yesterdayDate });
+      if (yesterdayStats) {
+        yesterday = {
+          success: yesterdayStats.success || 0,
+          failure: yesterdayStats.failure || 0,
+          total: yesterdayStats.total || 0
+        };
+      }
+      
+      // Get last 7 days stats and calculate average
+      const dailyStats = await statsCollection.find({
+        date: { $gte: sevenDaysAgo }
+      }).toArray();
+      
+      if (dailyStats.length > 0) {
+        const totals = dailyStats.reduce((acc, day) => ({
+          success: acc.success + (day.success || 0),
+          failure: acc.failure + (day.failure || 0),
+          total: acc.total + (day.total || 0)
+        }), { success: 0, failure: 0, total: 0 });
+        
+        const numDays = dailyStats.length;
+        last7daysAvg = {
+          success: (totals.success / numDays).toFixed(1),
+          failure: (totals.failure / numDays).toFixed(1),
+          total: (totals.total / numDays).toFixed(1)
+        };
+      }
+    } catch (error) {
+      console.error('[Stats] Error fetching from MongoDB:', error.message);
+    }
+  }
   
   return {
-    last24h: {
-      success: stats24h.filter(s => s.status === 'success').length,
-      failure: stats24h.filter(s => s.status === 'failure').length,
-      total: stats24h.length
-    }
+    today,
+    yesterday,
+    last7daysAvg
   };
 }
 
@@ -257,9 +349,9 @@ setInterval(() => {
     }
   }
   
-  // Clean up old stats (keep only last 30 days)
-  const thirtyDaysAgo = now - (30 * 24 * 60 * 60 * 1000);
-  const validStats = presentationStats.filter(s => s.timestamp >= thirtyDaysAgo);
+  // Clean up old in-memory stats (keep only last 48h for memory efficiency)
+  const twoDaysAgo = now - (48 * 60 * 60 * 1000);
+  const validStats = presentationStats.filter(s => s.timestamp >= twoDaysAgo);
   presentationStats.length = 0;
   presentationStats.push(...validStats);
   
@@ -641,13 +733,16 @@ app.post('/api/grant-review-bonus', async (req, res) => {
 });
 
 // Statistics endpoint (public - useful for monitoring)
-app.get('/api/stats', (req, res) => {
-  const stats = getStats();
+app.get('/api/stats', async (req, res) => {
+  const stats = await getStats();
   res.json({
     ...stats,
     timestamp: new Date().toISOString(),
-    successRate24h: stats.last24h.total > 0 
-      ? ((stats.last24h.success / stats.last24h.total) * 100).toFixed(1) + '%'
+    successRateToday: stats.today.total > 0 
+      ? ((stats.today.success / stats.today.total) * 100).toFixed(1) + '%'
+      : 'N/A',
+    successRateYesterday: stats.yesterday.total > 0
+      ? ((stats.yesterday.success / stats.yesterday.total) * 100).toFixed(1) + '%'
       : 'N/A'
   });
 });
@@ -1067,6 +1162,189 @@ app.post('/api/generate', async (req, res) => {
     }
 
     const usedModel = modelConfigs[currentModelIndex].name;
+    
+    // CRITICAL: Validate user image references - AI sometimes hallucinates image indices
+    const actualUserImageCount = Array.isArray(images) ? images.length : 0;
+    if (actualUserImageCount === 0) {
+      const clearedSlides = [];
+      parsedResponse.slides.forEach((slide, idx) => {
+        if (slide.useImage && slide.imageIndex !== undefined) {
+          clearedSlides.push(slide.title || `Slide ${idx + 1}`);
+          slide.useImage = false;
+          delete slide.imageIndex;
+        }
+      });
+      if (clearedSlides.length > 0) {
+        console.log(`\x1b[33m[Images] ⚠️  Ignoring ${clearedSlides.length} hallucinated user image reference${clearedSlides.length > 1 ? 's' : ''}: ${clearedSlides.join(', ')}\x1b[0m`);
+      }
+    } else {
+      // Validate that imageIndex values are within bounds
+      parsedResponse.slides.forEach((slide, idx) => {
+        if (slide.useImage && slide.imageIndex !== undefined) {
+          if (slide.imageIndex < 0 || slide.imageIndex >= actualUserImageCount) {
+            console.log(`\x1b[33m[Images] ⚠️  Invalid imageIndex ${slide.imageIndex} for slide "${slide.title || `Slide ${idx + 1}`}" (only ${actualUserImageCount} image${actualUserImageCount > 1 ? 's' : ''} provided) - clearing\x1b[0m`);
+            slide.useImage = false;
+            delete slide.imageIndex;
+          }
+        }
+      });
+    }
+    
+    // Fetch images from Pexels for slides with imageSearch keywords
+    if (process.env.PEXELS_API_KEY) {
+      // Layouts that REQUIRE images (not just support them)
+      const imageLayouts = ['image_text', 'image_full', 'bullet_points_image'];
+      
+      // Count user-uploaded images that are already assigned to slides (PRIORITY)
+      const slidesWithUserImages = actualUserImageCount > 0
+        ? parsedResponse.slides.filter(s => s.useImage && s.imageIndex !== undefined).length
+        : 0;
+      if (slidesWithUserImages > 0) {
+        console.log(`\x1b[36m[Images] 📁 Using ${slidesWithUserImages} user-uploaded image${slidesWithUserImages > 1 ? 's' : ''} (priority)\x1b[0m`);
+      }
+      
+      // Auto-generate imageSearch for slides that need images but don't have keywords or user images
+      const presentationTitle = parsedResponse.slides[0]?.title || '';
+      let autoGeneratedCount = 0;
+      
+      parsedResponse.slides.forEach((slide) => {
+        if (imageLayouts.includes(slide.layout) && !slide.imageSearch && !slide.useImage) {
+          // Generate imageSearch from presentation title + slide title
+          const fallbackSearch = [presentationTitle, slide.title]
+            .filter(Boolean)
+            .join(' ')
+            .substring(0, 200); // Limit length
+          
+          slide.imageSearch = fallbackSearch;
+          autoGeneratedCount++;
+          console.log(`  - Slide "${slide.title}" (${slide.layout}) → search: "${fallbackSearch}"`);
+        }
+      });
+      
+      if (autoGeneratedCount > 0) {
+        console.log(`\x1b[33m[Images] ⚠️  AI did not provide imageSearch for ${autoGeneratedCount} slide(s) - auto-generated from titles\x1b[0m`);
+      }
+      
+      // Track used photo IDs to prevent duplicates
+      const usedPhotoIds = new Set();
+      
+      // Find slides that need images (exclude those with user images) - single pass
+      const slidesNeedingImages = [];
+      parsedResponse.slides.forEach((slide, index) => {
+        if (!slide.useImage && imageLayouts.includes(slide.layout) && slide.imageSearch) {
+          slidesNeedingImages.push({ slide, index });
+        }
+      });
+      
+      if (slidesNeedingImages.length > 0) {
+        console.log(`\x1b[36m[Images] 🔍 Searching stock photos for ${slidesNeedingImages.length} slide${slidesNeedingImages.length > 1 ? 's' : ''}...\x1b[0m`);
+        
+        // Group slides by search query to avoid duplicate API calls
+        const queryGroups = {};
+        slidesNeedingImages.forEach(({ slide, index }) => {
+          const query = slide.imageSearch.toLowerCase().trim();
+          if (!queryGroups[query]) {
+            queryGroups[query] = [];
+          }
+          queryGroups[query].push({ slide, index });
+        });
+        
+        const uniqueQueries = Object.keys(queryGroups);
+        console.log(`\x1b[36m[Images] 📋 Fetching ${uniqueQueries.length} unique search${uniqueQueries.length > 1 ? 'es' : ''} for ${slidesNeedingImages.length} slide${slidesNeedingImages.length > 1 ? 's' : ''}\x1b[0m`);
+        
+        // Fetch images for unique queries in parallel
+        const queryPromises = uniqueQueries.map(async (query) => {
+          const slidesForQuery = queryGroups[query];
+          const fetchedImages = [];
+          
+          try {
+            // Fetch as many unique images as needed for this query
+            for (let i = 0; i < slidesForQuery.length; i++) {
+              const imageData = await searchImage(query, usedPhotoIds, { 
+                orientation: 'landscape', 
+                size: 'large' 
+              });
+
+              if (!imageData) break;
+
+              // Download and convert to base64
+              const base64Image = await downloadImageAsBase64(imageData.url);
+              if (!base64Image) continue;
+
+              // Mark this photo as used
+              if (imageData.photoId) {
+                usedPhotoIds.add(imageData.photoId);
+              }
+
+              fetchedImages.push({
+                imageData: base64Image,
+                credit: imageData.credit,
+                searchQuery: imageData.searchQuery || query
+              });
+            }
+          } catch (error) {
+            console.error(`\x1b[31m[Images] ✗ Failed to fetch images for query "${query}": ${error.message}\x1b[0m`);
+          }
+
+          return { query, slidesForQuery, fetchedImages };
+        });
+
+        // Wait for all queries to complete
+        const queryResults = await Promise.all(queryPromises);
+        
+        // Assign fetched images to slides
+        let successCount = 0;
+        queryResults.forEach(({ slidesForQuery, fetchedImages }) => {
+          slidesForQuery.forEach(({ slide, index }, i) => {
+            if (fetchedImages[i]) {
+              parsedResponse.slides[index] = {
+                ...slide,
+                useImage: true,
+                imageData: fetchedImages[i].imageData,
+                imageCredit: fetchedImages[i].credit,
+                imageSearchUsed: fetchedImages[i].searchQuery
+              };
+              successCount++;
+            }
+          });
+        });
+
+        if (successCount > 0) {
+          console.log(`\x1b[32m[Images] ✓ Added ${successCount} unique stock photo${successCount > 1 ? 's' : ''} (no duplicates)\x1b[0m`);
+        } else {
+          console.log(`\x1b[33m[Images] ⚠️  No photos added (all ${slidesNeedingImages.length} requests failed)\x1b[0m`);
+        }
+      } else {
+        console.log(`\x1b[33m[Images] ⚠️  No photos requested (AI did not generate imageSearch keywords for image layouts)\x1b[0m`);
+      }
+      
+      // Replace image layouts with non-image alternatives if no image is available
+      const imageLayoutsMap = {
+        'image_text': 'text_only',
+        'image_full': 'bullet_points',
+        'bullet_points_image': 'bullet_points'
+      };
+      
+      let replacedCount = 0;
+      parsedResponse.slides.forEach((slide) => {
+        if (imageLayouts.includes(slide.layout) && !slide.useImage && !slide.imageData) {
+          const oldLayout = slide.layout;
+          slide.layout = imageLayoutsMap[oldLayout] || 'text_only';
+          replacedCount++;
+          
+          // Remove imageSearch field since it's no longer needed
+          delete slide.imageSearch;
+          delete slide.imageSearchUsed;
+        }
+      });
+      
+      if (replacedCount > 0) {
+        console.log(`\x1b[36m[Images] 🔄 Replaced ${replacedCount} image layout${replacedCount > 1 ? 's' : ''} with text-only alternatives (no images available)\x1b[0m`);
+      }
+    } else {
+      console.log('[Images] No stock photo API keys configured, skipping image search');
+    }
+    
     presentationData.slideCount = parsedResponse.slides?.length || 0;
     
     // Success logging
@@ -1088,29 +1366,38 @@ app.post('/api/generate', async (req, res) => {
       console.log('Images:', presentationData.imageNames);
     }
     
-    // Track success statistics
-    trackPresentationStats('success');
+    // Track success statistics (exclude developer installations)
+    await trackPresentationStats('success', installationId);
     
     // Log slide content for debugging
     if (parsedResponse && Array.isArray(parsedResponse.slides)) {
       console.log('\n\x1b[36m📊 SLIDE CONTENT\x1b[0m');
       parsedResponse.slides.forEach((slide, index) => {
-        console.log(`  Slide ${index + 1}: [${slide.layout}] ${slide.title}`);
+        console.log(`  \x1b[34mSlide ${index + 1}:\x1b[0m [${slide.layout}] ${slide.title}`);
         if (Array.isArray(slide.content) && slide.content.length > 0) {
           const preview = slide.content.join(' | ').substring(0, 150);
           console.log(`    Content: ${preview}${slide.content.join(' | ').length > 150 ? '...' : ''}`);
+        }
+        // Log image info if present (include search key used for stock images)
+        if (slide.useImage && slide.imageData) {
+          const keyPart = slide.imageSearchUsed ? ` (key: "${slide.imageSearchUsed}")` : '';
+          console.log(`    \x1b[35m📷 Image: ${slide.imageCredit || 'Stock photo'}${keyPart}\x1b[0m`);
+        } else if (slide.useImage && slide.imageIndex !== undefined) {
+          console.log(`    \x1b[35m📷 Image: User-uploaded (index ${slide.imageIndex})\x1b[0m`);
         }
       });
     }
     
     // Display statistics
-    const stats = getStats();
-    console.log('\n\x1b[35m📈 STATISTICS (Last 24h)\x1b[0m');
-    console.log(`  Success: ${stats.last24h.success} | Failure: ${stats.last24h.failure} | Total: ${stats.last24h.total}`);
-    if (stats.last24h.total > 0) {
-      const rate = ((stats.last24h.success / stats.last24h.total) * 100).toFixed(1);
-      console.log(`  Success Rate: ${rate}%`);
+    const stats = await getStats();
+    console.log('\n\x1b[35m📈 PRESENTATION STATISTICS\x1b[0m');
+    console.log(`  Today: ${stats.today.success} success | ${stats.today.failure} failure | ${stats.today.total} total`);
+    if (stats.today.total > 0) {
+      const todayRate = ((stats.today.success / stats.today.total) * 100).toFixed(1);
+      console.log(`         Success Rate: ${todayRate}%`);
     }
+    console.log(`  Yesterday: ${stats.yesterday.success} success | ${stats.yesterday.failure} failure | ${stats.yesterday.total} total`);
+    console.log(`  7-Day Avg: ${stats.last7daysAvg.success} success | ${stats.last7daysAvg.failure} failure | ${stats.last7daysAvg.total} total/day`);
     console.log('\n==================================================\n');
     
     const response = {
@@ -1138,17 +1425,19 @@ app.post('/api/generate', async (req, res) => {
     console.error('\x1b[31m❌ PRESENTATION GENERATION FAILED\x1b[0m');
     console.error('Error:', error.message);
     
-    // Track failure statistics
-    trackPresentationStats('failure');
+    // Track failure statistics (exclude developer installations)
+    await trackPresentationStats('failure', installationId);
     
     // Display statistics after failure
-    const stats = getStats();
-    console.log('\n\x1b[35m📈 STATISTICS (Last 24h)\x1b[0m');
-    console.log(`  Success: ${stats.last24h.success} | Failure: ${stats.last24h.failure} | Total: ${stats.last24h.total}`);
-    if (stats.last24h.total > 0) {
-      const rate = ((stats.last24h.success / stats.last24h.total) * 100).toFixed(1);
-      console.log(`  Success Rate: ${rate}%`);
+    const stats = await getStats();
+    console.log('\n\x1b[35m📈 PRESENTATION STATISTICS\x1b[0m');
+    console.log(`  Today: ${stats.today.success} success | ${stats.today.failure} failure | ${stats.today.total} total`);
+    if (stats.today.total > 0) {
+      const todayRate = ((stats.today.success / stats.today.total) * 100).toFixed(1);
+      console.log(`         Success Rate: ${todayRate}%`);
     }
+    console.log(`  Yesterday: ${stats.yesterday.success} success | ${stats.yesterday.failure} failure | ${stats.yesterday.total} total`);
+    console.log(`  7-Day Avg: ${stats.last7daysAvg.success} success | ${stats.last7daysAvg.failure} failure | ${stats.last7daysAvg.total} total/day`);
     console.log('\n==================================================\n');
     
     if (res.headersSent) {
