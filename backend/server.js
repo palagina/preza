@@ -1318,25 +1318,13 @@ app.post('/api/generate', async (req, res) => {
         console.log(`\x1b[33m[Images] ⚠️  No photos requested (AI did not generate imageSearch keywords for image layouts)\x1b[0m`);
       }
       
-      // TEMPORARY: Replace image_full slides (not supported in frontend yet)
-      let imageFullReplacedCount = 0;
-      parsedResponse.slides.forEach((slide) => {
-        if (slide.layout === 'image_full') {
-          slide.layout = 'bullet_points';
-          imageFullReplacedCount++;
-          
-          // Remove image-related fields
-          delete slide.useImage;
-          delete slide.imageData;
-          delete slide.imageIndex;
-          delete slide.imageSearch;
-          delete slide.imageSearchUsed;
-          delete slide.imageCredit;
-        }
-      });
+      // TEMPORARY: Remove image_full slides (not supported in frontend yet, no text content)
+      const originalSlideCount = parsedResponse.slides.length;
+      parsedResponse.slides = parsedResponse.slides.filter(slide => slide.layout !== 'image_full');
+      const imageFullRemovedCount = originalSlideCount - parsedResponse.slides.length;
       
-      if (imageFullReplacedCount > 0) {
-        console.log(`\x1b[36m[Images] 🔄 Temporarily replaced ${imageFullReplacedCount} image_full slide${imageFullReplacedCount > 1 ? 's' : ''} with bullet_points (frontend not supporting image_full yet)\x1b[0m`);
+      if (imageFullRemovedCount > 0) {
+        console.log(`\x1b[36m[Images] 🗑️  Temporarily removed ${imageFullRemovedCount} image_full slide${imageFullRemovedCount > 1 ? 's' : ''} (frontend not supporting image_full yet)\x1b[0m`);
       }
       
       // Replace image layouts with non-image alternatives if no image is available
