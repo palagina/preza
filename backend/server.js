@@ -1279,6 +1279,7 @@ app.post('/api/generate', async (req, res) => {
               fetchedImages.push({
                 imageData: base64Image,
                 credit: imageData.credit,
+                creditUrl: imageData.creditUrl,
                 searchQuery: imageData.searchQuery || query
               });
             }
@@ -1302,6 +1303,7 @@ app.post('/api/generate', async (req, res) => {
                 useImage: true,
                 imageData: fetchedImages[i].imageData,
                 imageCredit: fetchedImages[i].credit,
+                imageCreditUrl: fetchedImages[i].creditUrl,
                 imageSearchUsed: fetchedImages[i].searchQuery
               };
               successCount++;
@@ -1391,8 +1393,16 @@ app.post('/api/generate', async (req, res) => {
         if (slide.useImage && slide.imageData) {
           const keyPart = slide.imageSearchUsed ? ` (key: "${slide.imageSearchUsed}")` : '';
           console.log(`    \x1b[35m📷 Image: ${slide.imageCredit || 'Stock photo'}${keyPart}\x1b[0m`);
+          // Log the image link for stock photos
+          if (slide.imageCreditUrl) {
+            console.log(`    \x1b[35m🔗 Image Link: ${slide.imageCreditUrl}\x1b[0m`);
+          }
         } else if (slide.useImage && slide.imageIndex !== undefined) {
           console.log(`    \x1b[35m📷 Image: User-uploaded (index ${slide.imageIndex})\x1b[0m`);
+          // Log the image name if available
+          if (imageNames && Array.isArray(imageNames) && imageNames[slide.imageIndex]) {
+            console.log(`    \x1b[35m🔗 Image Name: ${imageNames[slide.imageIndex]}\x1b[0m`);
+          }
         }
       });
     }
