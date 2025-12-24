@@ -85,7 +85,7 @@ export class PowerPointGenerator {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const i = new Image();
       i.onload = () => resolve(i);
-      i.onerror = (e) => reject(new Error('Image load error'));
+      i.onerror = () => reject(new Error('Image load error'));
       i.src = imageData;
     }).catch(() => null as any);
 
