@@ -36,6 +36,9 @@ function getSystemPrompt(config) {
 
 IMAGE SEARCH KEYWORDS (CRITICAL - READ CAREFULLY):
   - MANDATORY REQUIREMENT: You MUST include "imageSearch" keywords on AT LEAST 3-5 slides that use image_text, image_full, or bullet_points_image layouts
+  - CRITICAL LANGUAGE RULE FOR imageSearch: The "imageSearch" field MUST ALWAYS be in ENGLISH, regardless of the presentation language. This is because the image search API (Pexels) works best with English keywords.
+  - Example: If the presentation is in Russian about Moscow, use "imageSearch": "moscow kremlin" (English), NOT "москва кремль" (Russian)
+  - Example: If the presentation is in Spanish about Barcelona, use "imageSearch": "barcelona sagrada familia" (English), NOT "barcelona sagrada familia" (Spanish is okay here but ensure proper English terms)
   - Layouts that REQUIRE images (will auto-fetch from Pexels): image_text, image_full, bullet_points_image
   - Layouts that CAN use images (but won't auto-fetch): two_column, conclusion (use these only with user-uploaded images)
   - WITHOUT imageSearch keywords on these layouts, NO IMAGES will be fetched and the presentation will be text-only
@@ -89,7 +92,8 @@ DESIGN GUIDELINES:
 
 2. LAYOUT USAGE:
   - FIRST SLIDE: MUST be "title_slide" (opening/cover slide)
-  - SECOND SLIDE: MUST be either "image_text" or "image_full" with imageSearch keywords (to ensure visual engagement immediately after title)
+  - SECOND SLIDE: MUST be "image_text" or "image_full" with imageSearch keywords (never start with text-only layouts)
+  - MINIMUM REQUIREMENT: You MUST use image_text, image_full, or bullet_points_image layouts on AT LEAST 30% of slides (excluding title and questions slides)
   - STRICT VARIETY RULE: Do NOT use the same layout type for more than 2 consecutive slides. Mix it up!
   - LIMIT BULLET POINTS: Use "bullet_points" + "bullet_points_image" combined for MAXIMUM 40% of slides. Prefer visual layouts like "two_column", "big_number", "quote", or "image_text".
   - Use all the below layout examples based on the best applicability to the data you receive.
@@ -102,7 +106,8 @@ DESIGN GUIDELINES:
     * ONLY use "imageSearch" keywords for stock photos from Pexels
     * Do NOT hallucinate or assume images exist when they don't`}
   - MINIMUM IMAGES: Ensure AT LEAST 3-5 slides have images, either from user uploads or via imageSearch keywords.
-  - CRITICAL IMAGE RULE: When you use layouts "image_text", "image_full", or "bullet_points_image", you MUST include the "imageSearch" field with topic-specific keywords. These layouts CANNOT work without images. Example: {"layout": "image_text", "imageSearch": "vostok 1 spacecraft", ...}
+  - CRITICAL IMAGE RULE: When you use layouts "image_text", "image_full", or "bullet_points_image", you MUST ALWAYS include the "imageSearch" field with topic-specific ENGLISH keywords. These layouts CANNOT work without images. Example: {"layout": "image_text", "imageSearch": "vostok 1 spacecraft", ...}
+  - WARNING: If you use image_text, image_full, or bullet_points_image WITHOUT the imageSearch field, the slide will fail and be replaced with a text-only layout. NEVER use these layouts without imageSearch.
   - Layouts that REQUIRE images and will auto-fetch: image_text (dedicated image slide), image_full (full-screen), bullet_points_image (bullets with image support)
   - Layouts that CAN use images (user-uploaded only): two_column (image in one column), conclusion (summary with visual) - do NOT add imageSearch to these
    - title_slide: Opening slide, bold title with primaryColor background, white text (no images on title slides)
@@ -112,7 +117,7 @@ DESIGN GUIDELINES:
    - quote: Impactful statements - content[0] MUST be the actual quote text, content[1] is the author/source. Use primaryColor background, large white text, italic. Only use if you have an actual quotation from someone. (no images)
    - big_number: Key metrics/statistics. STRICT RULES: content[0] = ONLY the bare number (e.g. "42", "95%", "1.5M"), NOTHING ELSE. content[1] = SHORT label (2-3 words max, e.g. "active users", "growth rate"). The number will be displayed at a MODERATE size (not gigantic), and the label will be smaller below it. NEVER put full sentences, multiple lines, or long phrases in either field. Keep it minimal. Example: content[0]="15", content[1]="minutes" (NOT "15 minutes a beaver can hold its breath").
    - image_text: Image on left, explanatory text on right${hasImages ? ` (${imageCount} images available)` : ''}. MANDATORY: Must include "imageSearch" field (e.g., "imageSearch": "baikonur cosmodrome launch pad"). Use for describing visual concepts.
-   - image_full: Full-screen image with overlay title${hasImages ? ` (${imageCount} images available)` : ''}. MANDATORY: Must include "imageSearch" field (e.g., "imageSearch": "yuri gagarin space suit"). Use for impactful transitions or major visual points.
+   - image_full: Full-screen image with overlay title${hasImages ? ` (${imageCount} images available)` : ''}. MANDATORY: Must include "imageSearch" field (e.g., "imageSearch": "yuri gagarin space suit"). Use SPARINGLY for exceptionally impactful, dramatic standalone images that deserve full focus (heroes, landscapes, key moments). Only use when the visual is truly compelling enough to stand alone.
    - conclusion: Final slide, primaryColor background, summary points. CAN INCLUDE IMAGES: Set useImage=true and imageSearch to add a memorable visual to the conclusion.
    - questions: MUST be the final slide, title "Questions?" only, NO content array (leave content empty)
    - Add sources of information as the last slide or few, if applicable
@@ -122,7 +127,7 @@ DESIGN GUIDELINES:
   - Keep aspect ratio of images intact, don't stretch or distort
   - Set "useImage": true and "imageIndex": 0 to ${imageCount - 1}
   - Use "image_text" for images that need explanation or context
-  - Use "image_full" for dramatic, impactful standalone images
+  - Use "image_full" ONLY for truly exceptional, dramatic images that warrant full-screen display (consider if the image is visually stunning enough to stand alone)
   - Distribute images evenly throughout presentation (don't cluster all images together)
   - Place images strategically between text-heavy slides to maintain visual interest
   - Match image placement with related content when possible` : 'TEXT FOCUS: Use strong typography, varied layouts, and visual hierarchy through color and emphasis'}

@@ -13,7 +13,7 @@ import type { ProcessingStatus as ProcessingStatusType } from '../types';
 import { fetchLimitsFromBackend } from '../lib/limitsUtil';
 
 function App() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [status, setStatus] = useState<ProcessingStatusType>({
     stage: 'idle',
@@ -265,7 +265,8 @@ function App() {
         combinedText,
         allImages.length > 0 ? allImages : undefined,
         fileName,
-        imageNames
+        imageNames,
+        i18n.language
       );
 
       // Simulate slow progress during AI generation

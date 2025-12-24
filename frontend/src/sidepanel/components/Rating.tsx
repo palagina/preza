@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // Validated external URLs (HTTPS only)
 const feedbackFormUrl = 'https://forms.gle/cDXFui3V3Ephz4bx5';
-const reviewUrl = 'https://chromewebstore.google.com/detail/ai-presentation-maker/jknpnodnikhjihaejobkgmnfnghejeik/reviews';
+const reviewUrlBase = 'https://chromewebstore.google.com/detail/ai-presentation-maker/jknpnodnikhjihaejobkgmnfnghejeik/reviews';
 
 // Validate URL is HTTPS and from trusted domain
 const isValidExternalUrl = (url: string): boolean => {
@@ -17,7 +17,7 @@ const isValidExternalUrl = (url: string): boolean => {
   }
 };
 
-if (!isValidExternalUrl(feedbackFormUrl) || !isValidExternalUrl(reviewUrl)) {
+if (!isValidExternalUrl(feedbackFormUrl) || !isValidExternalUrl(reviewUrlBase)) {
   console.error('Invalid external URL configuration');
 }
 
@@ -26,8 +26,9 @@ interface RatingProps {
 }
 
 export default function Rating({ onStarClick }: RatingProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [hovered, setHovered] = useState<number | null>(null);
+  const reviewUrl = `${reviewUrlBase}?hl=${i18n.language}`;
   return (
     <div className="mt-10">
       <div className="flex flex-row items-center gap-3 justify-center">

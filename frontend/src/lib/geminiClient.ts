@@ -28,7 +28,8 @@ export class GeminiClient {
     text: string, 
     images?: string[], 
     fileName?: string, 
-    imageNames?: string[]
+    imageNames?: string[],
+    language?: string
   ): Promise<GeminiResponse> {
     const hasImages = !!(images && images.length > 0);
     const imageCount = hasImages ? images!.length : 0;
@@ -48,6 +49,7 @@ export class GeminiClient {
           imageCount,
           fileName: fileName || undefined,
           imageNames: imageNames || undefined,
+          language: language || 'en',
         }),
       });
 
