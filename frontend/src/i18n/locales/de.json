@@ -36,8 +36,8 @@
   "errors": {
     "noContent": "Aus den bereitgestellten Eingaben konnte kein Inhalt extrahiert werden",
     "serviceWorker": "Ein unbekannter Fehler ist im Service Worker aufgetreten.",
-    "requestTooLarge": "Anfrage zu groß ({{size}}MB). Der Server akzeptiert bis zu 10MB. Versuchen Sie: 1) Weniger Bilder hochladen, 2) Bilder komprimieren, oder 3) Auflösung reduzieren. Bilder: {{imagesSize}}MB, Text: {{textSize}}MB",
-    "requestTooLargeSimple": "Anfrage zu groß. Bitte versuchen Sie: 1) Weniger Bilder hochladen, 2) Ihre Bilder komprimieren, oder 3) Auflösung reduzieren. Maximale Gesamtgröße ist 10MB.",
+    "requestTooLarge": "Anfrage zu groß ({{size}}MB). Der Server akzeptiert bis zu 100MB. Versuchen Sie: 1) Weniger Bilder hochladen, 2) Bilder komprimieren, oder 3) Auflösung reduzieren. Bilder: {{imagesSize}}MB, Text: {{textSize}}MB",
+    "requestTooLargeSimple": "Anfrage zu groß. Bitte versuchen Sie: 1) Weniger Bilder hochladen, 2) Ihre Bilder komprimieren, oder 3) Auflösung reduzieren. Maximale Gesamtgröße ist 100MB.",
     "rateLimitExceeded": "Ratenlimit überschritten. Versuchen Sie es in {{minutes}} Minute{{plural}} erneut.",
     "invalidRequest": "Ungültige Anfrage. Bitte überprüfen Sie Ihre Eingabe.",
     "serverError": "Serverfehler. Bitte versuchen Sie es in einigen Momenten erneut.",

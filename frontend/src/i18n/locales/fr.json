@@ -36,8 +36,8 @@
   "errors": {
     "noContent": "Aucun contenu n'a pu être extrait des données fournies",
     "serviceWorker": "Une erreur inconnue s'est produite dans le service worker.",
-    "requestTooLarge": "Requête trop grande ({{size}}MB). Le serveur accepte jusqu'à 10MB. Essayez : 1) Téléverser moins d'images, 2) Compresser les images, ou 3) Réduire la résolution. Images : {{imagesSize}}MB, Texte : {{textSize}}MB",
-    "requestTooLargeSimple": "Requête trop grande. Veuillez essayer : 1) Téléverser moins d'images, 2) Compresser vos images, ou 3) Réduire la résolution. Taille maximale totale est 10MB.",
+    "requestTooLarge": "Requête trop grande ({{size}}MB). Le serveur accepte jusqu'à 100MB. Essayez : 1) Téléverser moins d'images, 2) Compresser les images, ou 3) Réduire la résolution. Images : {{imagesSize}}MB, Texte : {{textSize}}MB",
+    "requestTooLargeSimple": "Requête trop grande. Veuillez essayer : 1) Téléverser moins d'images, 2) Compresser vos images, ou 3) Réduire la résolution. Taille maximale totale est 100MB.",
     "rateLimitExceeded": "Limite de taux dépassée. Réessayez dans {{minutes}} minute{{plural}}.",
     "invalidRequest": "Requête invalide. Veuillez vérifier votre saisie.",
     "serverError": "Erreur du serveur. Veuillez réessayer dans quelques instants.",

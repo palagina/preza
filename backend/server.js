@@ -164,7 +164,29 @@ app.use(cors({
   },
   credentials: true
 }));
-app.use(express.json({ limit: '10mb' }));
+// JSON body parser with size limit (100MB)
+app.use(express.json({ limit: '100mb' }));
+
+// Handle payload-too-large errors from body parser
+app.use((err, req, res, next) => {
+  if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+    console.error('[Request] Payload too large:', {
+      message: err.message,
+      limit: err.limit,
+      length: err.length,
+      ip: req.ip || req.socket?.remoteAddress,
+      path: req.originalUrl
+    });
+
+    if (!res.headersSent) {
+      return res.status(413).json({
+        error: 'Request too large',
+        message: 'Request exceeds the 100MB limit. Please upload fewer or smaller files, or reduce image resolution.'
+      });
+    }
+  }
+  next(err);
+});
 
 // HTTPS redirect middleware (production only)
 if (process.env.NODE_ENV === 'production') {

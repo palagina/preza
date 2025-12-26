@@ -36,8 +36,8 @@
   "errors": {
     "noContent": "无法从提供的输入中提取内容",
     "serviceWorker": "服务工作进程中发生未知错误。",
-    "requestTooLarge": "请求太大（{{size}}MB）。服务器接受最多10MB。请尝试：1）上传较少的图片，2）压缩图片，或 3）降低分辨率。图片：{{imagesSize}}MB，文本：{{textSize}}MB",
-    "requestTooLargeSimple": "请求太大。请尝试：1）上传较少的图片，2）压缩您的图片，或 3）降低分辨率。最大总大小为10MB。",
+    "requestTooLarge": "请求太大（{{size}}MB）。服务器接受最多100MB。请尝试：1）上传较少的图片，2）压缩图片，或 3）降低分辨率。图片：{{imagesSize}}MB，文本：{{textSize}}MB",
+    "requestTooLargeSimple": "请求太大。请尝试：1）上传较少的图片，2）压缩您的图片，或 3）降低分辨率。最大总大小为100MB。",
     "rateLimitExceeded": "超过速率限制。请在{{minutes}}分钟后重试。",
     "invalidRequest": "无效请求。请检查您的输入。",
     "serverError": "服务器错误。请稍后再试。",

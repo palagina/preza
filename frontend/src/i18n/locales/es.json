@@ -36,8 +36,8 @@
   "errors": {
     "noContent": "No se pudo extraer contenido de las entradas proporcionadas",
     "serviceWorker": "Ocurrió un error desconocido en el service worker.",
-    "requestTooLarge": "Solicitud demasiado grande ({{size}}MB). El servidor acepta hasta 10MB. Intenta: 1) Subir menos imágenes, 2) Comprimir imágenes, o 3) Reducir la resolución. Imágenes: {{imagesSize}}MB, Texto: {{textSize}}MB",
-    "requestTooLargeSimple": "Solicitud demasiado grande. Por favor intenta: 1) Subir menos imágenes, 2) Comprimir tus imágenes, o 3) Reducir la resolución. Tamaño máximo total es 10MB.",
+    "requestTooLarge": "Solicitud demasiado grande ({{size}}MB). El servidor acepta hasta 100MB. Intenta: 1) Subir menos imágenes, 2) Comprimir imágenes, o 3) Reducir la resolución. Imágenes: {{imagesSize}}MB, Texto: {{textSize}}MB",
+    "requestTooLargeSimple": "Solicitud demasiado grande. Por favor intenta: 1) Subir menos imágenes, 2) Comprimir tus imágenes, o 3) Reducir la resolución. Tamaño máximo total es 100MB.",
     "rateLimitExceeded": "Límite de tasa excedido. Intenta de nuevo en {{minutes}} minuto{{plural}}.",
     "invalidRequest": "Solicitud inválida. Por favor verifica tu entrada.",
     "serverError": "Error del servidor. Por favor intenta de nuevo en unos momentos.",

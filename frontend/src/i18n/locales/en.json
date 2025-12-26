@@ -38,8 +38,8 @@
   "errors": {
     "noContent": "No content could be extracted from the provided inputs",
     "serviceWorker": "An unknown error occurred in the service worker.",
-    "requestTooLarge": "Request too large ({{size}}MB). The server accepts up to 10MB. Try: 1) Upload fewer images, 2) Compress images, or 3) Reduce image resolution. Images: {{imagesSize}}MB, Text: {{textSize}}MB",
-    "requestTooLargeSimple": "Request too large. Please try: 1) Uploading fewer images, 2) Compressing your images, or 3) Reducing image resolution. Maximum total size is 10MB.",
+    "requestTooLarge": "Request too large ({{size}}MB). The server accepts up to 100MB. Try: 1) Upload fewer images, 2) Compress images, or 3) Reduce image resolution. Images: {{imagesSize}}MB, Text: {{textSize}}MB",
+    "requestTooLargeSimple": "Request too large. Please try: 1) Uploading fewer images, 2) Compressing your images, or 3) Reducing image resolution. Maximum total size is 100MB.",
     "rateLimitExceeded": "Rate limit exceeded. Try again in {{minutes}} minute{{plural}}.",
     "invalidRequest": "Invalid request. Please check your input.",
     "serverError": "Server error. Please try again in a few moments.",
