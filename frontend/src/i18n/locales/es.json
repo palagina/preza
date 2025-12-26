@@ -5,7 +5,7 @@
   },
   "instructions": {
     "title": "Cómo crear tu presentación",
-    "description": "• Escribe o pega texto y sube documentos de Word o imágenes.\n• Haz clic en \"Generar presentación\".\n• Tu presentación se descargará automáticamente.",
+    "description": "• Escribe o pega el material de tu presentación.\n• Opcionalmente, sube documentos de Word e imágenes.\n• Haz clic en \"Generar presentación\".\n• Tu presentación se descargará automáticamente.",
     "supportedFormats": "Formatos compatibles: DOCX, JPG, PNG, GIF, WebP"
   },
   "inputs": {
@@ -35,7 +35,19 @@
   },
   "errors": {
     "noContent": "No se pudo extraer contenido de las entradas proporcionadas",
-    "serviceWorker": "Ocurrió un error desconocido en el service worker."
+    "serviceWorker": "Ocurrió un error desconocido en el service worker.",
+    "requestTooLarge": "Solicitud demasiado grande ({{size}}MB). El servidor acepta hasta 10MB. Intenta: 1) Subir menos imágenes, 2) Comprimir imágenes, o 3) Reducir la resolución. Imágenes: {{imagesSize}}MB, Texto: {{textSize}}MB",
+    "requestTooLargeSimple": "Solicitud demasiado grande. Por favor intenta: 1) Subir menos imágenes, 2) Comprimir tus imágenes, o 3) Reducir la resolución. Tamaño máximo total es 10MB.",
+    "rateLimitExceeded": "Límite de tasa excedido. Intenta de nuevo en {{minutes}} minuto{{plural}}.",
+    "invalidRequest": "Solicitud inválida. Por favor verifica tu entrada.",
+    "serverError": "Error del servidor. Por favor intenta de nuevo en unos momentos.",
+    "timeout": "La solicitud expiró después de 2 minutos. El servidor puede estar procesando una solicitud grande. Por favor intenta de nuevo.",
+    "invalidResponse": "Formato de respuesta inválido del servidor. Se esperaban slides y theme. {{received}}",
+    "noConnection": "No se puede conectar al servidor. Por favor verifica tu conexión a internet e intenta de nuevo.",
+    "sslError": "Falló la conexión segura. Por favor intenta de nuevo o contacta soporte.",
+    "accessDenied": "Acceso al servidor denegado. Por favor contacta soporte.",
+    "timeoutRetry": "La solicitud expiró. El servidor puede estar sobrecargado. Por favor intenta de nuevo en un momento.",
+    "genericError": "Error al generar presentación: {{details}}"
   },
   "language": {
     "select": "Idioma"

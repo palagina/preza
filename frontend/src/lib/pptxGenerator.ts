@@ -1087,20 +1087,65 @@ export class PowerPointGenerator {
     }
   }
 
-  private createImageFullSlide(slide: any, data: Slide): void {
+  private async createImageFullSlide(slide: any, data: Slide): Promise<void> {
     // Get image source (from imageData or imageIndex)
     const imageSource = data.imageData || (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]);
     
     // Full screen image
     if (imageSource) {
-      slide.addImage({
-        data: imageSource,
-        x: 0,
-        y: 0,
-        w: '100%',
-        h: '100%',
-        sizing: { type: 'contain' }
-      });
+      // Load image to get intrinsic dimensions
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () => reject(new Error('Image load error'));
+        i.src = imageSource;
+      }).catch(() => null as any);
+
+      if (img) {
+        const intrinsicW = img.width;
+        const intrinsicH = img.height;
+        const intrinsicRatio = intrinsicW / intrinsicH;
+        
+        // Slide dimensions (16:9 format)
+        const slideW = 10;
+        const slideH = 5.625;
+        const slideRatio = slideW / slideH;
+        
+        // Calculate dimensions to COVER the slide (crop edges, preserve aspect ratio)
+        let drawW = slideW;
+        let drawH = slideH;
+        if (intrinsicRatio > slideRatio) {
+          // Image is wider than slide -> fit height, crop sides
+          drawH = slideH;
+          drawW = slideH * intrinsicRatio;
+        } else {
+          // Image is taller than slide -> fit width, crop top/bottom
+          drawW = slideW;
+          drawH = slideW / intrinsicRatio;
+        }
+        
+        // Center the image
+        const offsetX = (slideW - drawW) / 2;
+        const offsetY = (slideH - drawH) / 2;
+        
+        slide.addImage({
+          data: imageSource,
+          x: offsetX,
+          y: offsetY,
+          w: drawW,
+          h: drawH
+        });
+      } else {
+        // Fallback if image doesn't load
+        slide.addImage({
+          data: imageSource,
+          x: 0,
+          y: 0,
+          w: '100%',
+          h: '100%',
+          sizing: { type: 'contain', w: '100%', h: '100%' }
+        });
+      }
 
       // Dark overlay at bottom for text
       slide.addShape(this.pptx.ShapeType.rect, {

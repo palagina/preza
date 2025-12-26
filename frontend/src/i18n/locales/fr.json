@@ -5,7 +5,7 @@
   },
   "instructions": {
     "title": "Comment créer votre présentation",
-    "description": "• Saisissez ou collez du texte et téléversez des documents Word ou des images.\n• Cliquez sur \"Générer la présentation\".\n• Votre présentation sera téléchargée automatiquement.",
+    "description": "• Saisissez ou collez le matériel de votre présentation.\n• En option, téléversez des documents Word et des images.\n• Cliquez sur \"Générer la présentation\".\n• Votre présentation sera téléchargée automatiquement.",
     "supportedFormats": "Formats pris en charge : DOCX, JPG, PNG, GIF, WebP"
   },
   "inputs": {
@@ -35,7 +35,19 @@
   },
   "errors": {
     "noContent": "Aucun contenu n'a pu être extrait des données fournies",
-    "serviceWorker": "Une erreur inconnue s'est produite dans le service worker."
+    "serviceWorker": "Une erreur inconnue s'est produite dans le service worker.",
+    "requestTooLarge": "Requête trop grande ({{size}}MB). Le serveur accepte jusqu'à 10MB. Essayez : 1) Téléverser moins d'images, 2) Compresser les images, ou 3) Réduire la résolution. Images : {{imagesSize}}MB, Texte : {{textSize}}MB",
+    "requestTooLargeSimple": "Requête trop grande. Veuillez essayer : 1) Téléverser moins d'images, 2) Compresser vos images, ou 3) Réduire la résolution. Taille maximale totale est 10MB.",
+    "rateLimitExceeded": "Limite de taux dépassée. Réessayez dans {{minutes}} minute{{plural}}.",
+    "invalidRequest": "Requête invalide. Veuillez vérifier votre saisie.",
+    "serverError": "Erreur du serveur. Veuillez réessayer dans quelques instants.",
+    "timeout": "La requête a expiré après 2 minutes. Le serveur peut traiter une grande requête. Veuillez réessayer.",
+    "invalidResponse": "Format de réponse invalide du serveur. Slides et theme attendus. {{received}}",
+    "noConnection": "Impossible de se connecter au serveur. Veuillez vérifier votre connexion internet et réessayer.",
+    "sslError": "Échec de la connexion sécurisée. Veuillez réessayer ou contacter le support.",
+    "accessDenied": "Accès au serveur refusé. Veuillez contacter le support.",
+    "timeoutRetry": "La requête a expiré. Le serveur peut être surchargé. Veuillez réessayer dans un moment.",
+    "genericError": "Échec de la génération de présentation : {{details}}"
   },
   "language": {
     "select": "Langue"

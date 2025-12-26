@@ -112,14 +112,18 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
           {getStatusIcon()}
         </div>
         <div className="flex-1 min-w-0">
-          <p className={`font-semibold ${getStatusTextColor()} text-sm`}>
-            {status.statusKey === 'extractingContent' && status.fileName && status.fileIndex && status.fileCount
-              ? `${t('status.extractingContent')} ${status.fileName} (${status.fileIndex}/${status.fileCount})...`
-              : status.statusKey === 'error' && status.errorMessage
-                ? status.errorMessage
+          {status.statusKey === 'error' && status.errorMessage ? (
+            <div className={`font-semibold ${getStatusTextColor()} text-sm whitespace-pre-wrap`}>
+              {status.errorMessage}
+            </div>
+          ) : (
+            <p className={`font-semibold ${getStatusTextColor()} text-sm`}>
+              {status.statusKey === 'extractingContent' && status.fileName && status.fileIndex && status.fileCount
+                ? `${t('status.extractingContent')} ${status.fileName} (${status.fileIndex}/${status.fileCount})...`
                 : t(`status.${status.statusKey}`)
-            }
-          </p>
+              }
+            </p>
+          )}
           {status.stage !== 'complete' && status.stage !== 'downloaded' && status.stage !== 'error' && (
             <p className="text-xs text-gray-600 mt-1">{t('pleaseWait')}</p>
           )}

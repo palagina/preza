@@ -5,7 +5,7 @@
   },
   "instructions": {
     "title": "How to Create Your Presentation",
-    "description": "• Paste your text, upload Word documents and images.\n• Click \"Generate Presentation\".\n• Your presentation will be downloaded automatically.",
+    "description": "• Type or paste your presentation material. \n• Optionally upload Word documents and images.\n• Click \"Generate Presentation\".\n• Your presentation will be downloaded automatically.",
     "supportedFormats": "Supported formats: DOCX, JPG, PNG, GIF, WebP"
   },
   "inputs": {
@@ -36,7 +36,19 @@
   
   "errors": {
     "noContent": "No content could be extracted from the provided inputs",
-    "serviceWorker": "An unknown error occurred in the service worker."
+    "serviceWorker": "An unknown error occurred in the service worker.",
+    "requestTooLarge": "Request too large ({{size}}MB). The server accepts up to 10MB. Try: 1) Upload fewer images, 2) Compress images, or 3) Reduce image resolution. Images: {{imagesSize}}MB, Text: {{textSize}}MB",
+    "requestTooLargeSimple": "Request too large. Please try: 1) Uploading fewer images, 2) Compressing your images, or 3) Reducing image resolution. Maximum total size is 10MB.",
+    "rateLimitExceeded": "Rate limit exceeded. Try again in {{minutes}} minute{{plural}}.",
+    "invalidRequest": "Invalid request. Please check your input.",
+    "serverError": "Server error. Please try again in a few moments.",
+    "timeout": "Request timed out after 2 minutes. The server may be processing a large request. Please try again.",
+    "invalidResponse": "Invalid response format from server. Expected slides and theme. {{received}}",
+    "noConnection": "Cannot connect to server. Please check your internet connection and try again.",
+    "sslError": "Secure connection failed. Please try again or contact support.",
+    "accessDenied": "Server access denied. Please contact support.",
+    "timeoutRetry": "Request timed out. The server may be overloaded. Please try again in a moment.",
+    "genericError": "Failed to generate presentation: {{details}}"
   },
   "language": {
     "select": "Language"

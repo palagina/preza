@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import ProcessingStatus from './components/ProcessingStatus';
 import LanguageSelector from './components/LanguageSelector';
 import { parsePDF } from '../lib/pdfParser';
-import { parseDOCX } from '../lib/docxParser';
+import { parseDOCXWithImages } from '../lib/docxParser';
 import { parseImage } from '../lib/imageParser';
 import { GeminiClient } from '../lib/geminiClient';
 import { PowerPointGenerator } from '../lib/pptxGenerator';
@@ -134,6 +134,26 @@ function App() {
         progress: 0,
       });
     }
+    
+    // Check if adding these files would exceed the 10 file limit
+    const totalFiles = files.length + newFiles.length;
+    if (totalFiles > 10) {
+      alert(`Maximum 10 files allowed. You currently have ${files.length} file(s) selected. Please remove some files before adding more, or select only ${10 - files.length} more file(s).`);
+      return;
+    }
+    
+    // Check individual file sizes
+    const oversizedFiles = newFiles.filter(file => {
+      const sizeMB = file.size / (1024 * 1024);
+      return sizeMB > 10;
+    });
+    
+    if (oversizedFiles.length > 0) {
+      const fileList = oversizedFiles.map(f => `"${f.name}" (${(f.size / (1024 * 1024)).toFixed(1)}MB)`).join(', ');
+      alert(`The following file(s) exceed the 10MB limit: ${fileList}. Please compress them or use smaller versions.`);
+      return;
+    }
+    
     setFiles(prev => [...prev, ...newFiles]);
   };
 
@@ -161,7 +181,23 @@ function App() {
       // Clear previous download info
       
       if (files.length === 0 && !inputText.trim()) {
-        alert(t('alerts.noContent'));
+        setStatus({
+          stage: 'idle',
+          statusKey: 'error',
+          errorMessage: t('alerts.noContent'),
+          progress: 0,
+        });
+        return;
+      }
+
+      // Require text input - users cannot generate from files alone
+      if (!inputText.trim()) {
+        setStatus({
+          stage: 'idle',
+          statusKey: 'error',
+          errorMessage: 'Please enter some text to describe what you want in your presentation. Files alone are not enough - add instructions or a topic.',
+          progress: 0,
+        });
         return;
       }
 
@@ -188,13 +224,17 @@ function App() {
       const allImages = [];
       const documentFiles: string[] = [];
       const imageFiles: string[] = [];
+      const hasUserTextInput = inputText.trim().length > 0;
 
       // Add user's text input first
-      if (inputText.trim()) {
+      if (hasUserTextInput) {
         combinedText += inputText.trim() + '\n\n';
       }
 
       // Parse all uploaded files
+      const skippedFiles: string[] = [];
+      const failedFiles: string[] = [];
+      
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         const fileExtension = file.name.split('.').pop()?.toLowerCase();
@@ -211,28 +251,66 @@ function App() {
 
         let parsedDocument;
 
-        if (fileExtension === 'pdf') {
-          parsedDocument = await parsePDF(file);
-          documentFiles.push(file.name);
-        } else if (fileExtension === 'docx') {
-          parsedDocument = await parseDOCX(file);
-          documentFiles.push(file.name);
-        } else if (fileExtension && ["jpg", "jpeg", "png", "gif", "webp"].includes(fileExtension)) {
-          parsedDocument = await parseImage(file);
-          imageFiles.push(file.name);
+        try {
+          if (fileExtension === 'pdf') {
+            parsedDocument = await parsePDF(file);
+            documentFiles.push(file.name);
+          } else if (fileExtension === 'docx') {
+            parsedDocument = await parseDOCXWithImages(file);
+            documentFiles.push(file.name);
+          } else if (fileExtension === 'doc') {
+            // Old .doc format not supported by mammoth, notify user
+            skippedFiles.push(`${file.name} (old .doc format - please convert to .docx)`);
+            console.warn(`Skipped .doc file (not supported): ${file.name}. Please convert to .docx format.`);
+            continue;
+          } else if (fileExtension && ["jpg", "jpeg", "png", "gif", "webp"].includes(fileExtension)) {
+            parsedDocument = await parseImage(file);
+            imageFiles.push(file.name);
+          } else {
+            // Skip unsupported file types
+            skippedFiles.push(file.name);
+            console.warn(`Skipped unsupported file type: ${file.name}`);
+            continue;
+          }
+
+          // Combine text - only include document content, not image placeholders
+          if (parsedDocument.text) {
+            // Only add text from documents (PDF, DOCX), not from images
+            if (documentFiles.includes(file.name)) {
+              combinedText += `\n\n--- From ${file.name} ---\n${parsedDocument.text}`;
+            }
+          }
+
+          // Collect images
+          if (parsedDocument.images) {
+            console.log(`Extracted ${parsedDocument.images.length} image(s) from ${file.name}`);
+            allImages.push(...parsedDocument.images);
+          }
+        } catch (parseError) {
+          console.error(`Failed to parse ${file.name}:`, parseError);
+          failedFiles.push(file.name);
+          // Continue with other files instead of failing completely
+        }
+      }
+
+      // Show warnings for skipped/failed files
+      if (skippedFiles.length > 0) {
+        const skippedMessage = `Skipped files: ${skippedFiles.join(', ')}`;
+        console.warn(skippedMessage);
+        // Show a non-blocking alert to user
+        if (skippedFiles.some(f => f.includes('.doc'))) {
+          alert(t('alerts.docNotSupported') || 'Note: Old .doc files are not supported. Please convert to .docx format. Other files will still be processed.');
+        }
+      }
+      if (failedFiles.length > 0) {
+        const failMessage = `Failed to process: ${failedFiles.join(', ')}`;
+        console.error(failMessage);
+        // Only fail if ALL files failed
+        if (failedFiles.length === files.length && !hasUserTextInput) {
+          throw new Error(failMessage);
         } else {
-          // Skip unsupported file types silently
-          continue;
-        }
-
-        // Combine text
-        if (parsedDocument.text) {
-          combinedText += `\n\n--- From ${file.name} ---\n${parsedDocument.text}`;
-        }
-
-        // Collect images
-        if (parsedDocument.images) {
-          allImages.push(...parsedDocument.images);
+          // Show warning but continue
+          alert(`Warning: Could not process some files: ${failedFiles.join(', ')}. Continuing with remaining content.`);
         }
       }
 
@@ -343,7 +421,7 @@ function App() {
       });
     } catch (error) {
       setStatus({
-        stage: 'idle',
+        stage: 'error',
         statusKey: 'error',
         errorMessage: error instanceof Error ? error.message : undefined,
         progress: 0,
@@ -439,7 +517,7 @@ function App() {
             {files.length > 0 && (
               <div className="space-y-3">
                 <label className="block text-base font-bold text-white">
-                  {t('inputs.selectedFiles')} ({files.length})
+                  {t('inputs.selectedFiles')} ({files.length}/10)
                 </label>
                 <div className="space-y-2">
                   {files.map((file, index) => (
@@ -464,17 +542,27 @@ function App() {
             )}
 
             {/* Generate Button */}
-            <button
-              onClick={handleGenerate}
-              disabled={
-                ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
-                (files.length === 0 && !inputText.trim()) ||
-                !!(remaining && (remaining.hourly === 0 || remaining.monthly === 0))
-              }
-              className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap w-64 text-center"
-            >
-              <span className="text-base">{(status.stage === 'idle' || status.stage === 'downloaded') ? t('buttons.generate') : t('buttons.processing')}</span>
-            </button>
+            <div className="relative group">
+              <button
+                onClick={handleGenerate}
+                disabled={
+                  ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
+                  !inputText.trim() ||
+                  !!(remaining && (remaining.hourly === 0 || remaining.monthly === 0))
+                }
+                className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap w-64 text-center"
+              >
+                <span className="text-base">{(status.stage === 'idle' || status.stage === 'downloaded') ? t('buttons.generate') : t('buttons.processing')}</span>
+              </button>
+              
+              {/* Tooltip for disabled button */}
+              {!inputText.trim() && status.stage !== 'parsing' && status.stage !== 'analyzing' && status.stage !== 'generating' && !(remaining && (remaining.hourly === 0 || remaining.monthly === 0)) && (
+                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
+                  Please enter text to generate a presentation
+                  <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-gray-900"></div>
+                </div>
+              )}
+            </div>
 
             {/* Remaining Presentations Counter */}
             {remaining && used && (

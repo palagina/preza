@@ -1,6 +1,7 @@
 // Gemini API Client using backend proxy
 import type { GeminiResponse } from '../types';
 import { getOrCreateInstallationId } from './limitsUtil';
+import i18n from '../i18n/config';
 
 // Validate backend URL - enforce HTTPS everywhere (except localhost)
 const getBackendUrl = () => {
@@ -33,87 +34,131 @@ export class GeminiClient {
   ): Promise<GeminiResponse> {
     const hasImages = !!(images && images.length > 0);
     const imageCount = hasImages ? images!.length : 0;
-
+    
     try {
       const installationId = await getOrCreateInstallationId();
-      const response = await fetch(`${BACKEND_URL}/api/generate`, {
+      
+      // Prepare request body
+      const requestBody = {
+        text,
+        images: images || [],
+        hasImages,
+        imageCount,
+        fileName: fileName || undefined,
+        imageNames: imageNames || undefined,
+        language: language || 'en',
+      };
+      
+      // Calculate payload size (rough estimate)
+      const payloadSize = new Blob([JSON.stringify(requestBody)]).size;
+      const payloadSizeMB = (payloadSize / (1024 * 1024)).toFixed(2);
+      
+      // Check if payload exceeds server limit (10MB)
+      if (payloadSize > 10 * 1024 * 1024) {
+        const imagesSizeMB = images ? (images.reduce((sum, img) => sum + img.length, 0) / (1024 * 1024)).toFixed(2) : '0';
+        const textSizeMB = (text.length / (1024 * 1024)).toFixed(2);
+        throw new Error(
+          i18n.t('errors.requestTooLarge', {
+            size: payloadSizeMB,
+            imagesSize: imagesSizeMB,
+            textSize: textSizeMB
+          })
+        );
+      }
+      
+      // Create a timeout promise (2 minutes)
+      const timeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => {
+          reject(new Error(i18n.t('errors.timeout')));
+        }, 120000);
+      });
+      
+      // Race between the fetch and timeout
+      const fetchPromise = fetch(`${BACKEND_URL}/api/generate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-installation-id': installationId,
         },
-        body: JSON.stringify({
-          text,
-          images: images || [],
-          hasImages,
-          imageCount,
-          fileName: fileName || undefined,
-          imageNames: imageNames || undefined,
-          language: language || 'en',
-        }),
+        body: JSON.stringify(requestBody),
       });
+      
+    const response = await Promise.race([fetchPromise, timeoutPromise]) as Response;
 
-      if (!response.ok) {
-        let errorMessage = 'Failed to generate presentation';
-        try {
-          const data = await response.json();
-          // Handle rate limiting
-          if (response.status === 429) {
-            const minutes = Math.ceil((data.resetIn || 0) / 60000);
-            throw new Error(data.message || `Rate limit exceeded. Try again in ${minutes} minute${minutes !== 1 ? 's' : ''}.`);
-          }
-          // Handle validation errors (400)
-          if (response.status === 400) {
-            throw new Error(data.error || data.message || 'Invalid request');
-          }
-          errorMessage = data.error || data.message || errorMessage;
-        } catch (e) {
-          if (e instanceof Error) throw e;
-          // If JSON parsing fails, use status text
-          errorMessage = `Server error (${response.status}): ${response.statusText}`;
-        }
-        throw new Error(errorMessage);
+    // Handle error status codes
+    if (response.status === 413) {
+      throw new Error(i18n.t('errors.requestTooLargeSimple'));
+    }
+
+    const data = await response.json();
+
+    // Handle rate limiting (429)
+    if (response.status === 429) {
+      const minutes = Math.ceil((data.resetIn || 0) / 60000);
+      const message = data.message || i18n.t('errors.rateLimitExceeded', {
+        minutes,
+        plural: minutes !== 1 ? 's' : ''
+      });
+      throw new Error(message);
+    }
+
+    // Handle validation errors (400)
+    if (response.status === 400) {
+      const message = data.error || data.message || i18n.t('errors.invalidRequest');
+      const details = data.details ? `\n\nDetails: ${JSON.stringify(data.details)}` : '';
+      throw new Error(message + details);
+    }
+
+    // Handle server errors (500+)
+    if (response.status >= 500) {
+      const message = data.error || data.message || i18n.t('errors.serverError');
+      const errorCode = data.code ? ` (Error code: ${data.code})` : '';
+      throw new Error(message + errorCode);
+    }
+
+    if (!data.slides || !data.theme) {
+      const received = `Received: ${JSON.stringify(Object.keys(data)).substring(0, 100)}`;
+      throw new Error(i18n.t('errors.invalidResponse', { received }));
+    }
+
+    return {
+      slides: data.slides,
+      theme: data.theme,
+      themeId: data.themeId,
+      remaining: data.remaining ? {
+        hourly: data.remaining.hourlyLeft ?? 5,
+        monthly: data.remaining.monthlyLeft ?? 15
+      } : undefined,
+      used: data.used ? {
+        hourly: data.used.hourlyUsed ?? 0,
+        monthly: data.used.monthlyUsed ?? 0
+      } : undefined,
+      nextReset: {
+        hourly: data.nextHourlyReset ?? null,
+        monthly: data.nextMonthlyReset ?? null
       }
-
-      const data = await response.json();
-
-      if (!data.slides || !data.theme) {
-        throw new Error('Invalid response format from server');
-      }
-
-      return {
-        slides: data.slides,
-        theme: data.theme,
-        themeId: data.themeId,
-        remaining: data.remaining ? {
-          hourly: data.remaining.hourlyLeft ?? 5,
-          monthly: data.remaining.monthlyLeft ?? 15
-        } : undefined,
-        used: data.used ? {
-          hourly: data.used.hourlyUsed ?? 0,
-          monthly: data.used.monthlyUsed ?? 0
-        } : undefined,
-        nextReset: {
-          hourly: data.nextHourlyReset ?? null,
-          monthly: data.nextMonthlyReset ?? null
-        }
-      };
+    };
     } catch (error) {
       if (error instanceof Error) {
-        // Network/SSL errors
+        // Network/SSL errors - provide user-friendly messages
         if (error.message.includes('fetch') || error.message.includes('Failed to fetch')) {
-          throw new Error('Cannot connect to server. Please check your internet connection.');
+          throw new Error(i18n.t('errors.noConnection'));
         }
         if (error.message.includes('SSL') || error.message.includes('ERR_SSL')) {
-          throw new Error('Secure connection failed. Please try again or contact support.');
+          throw new Error(i18n.t('errors.sslError'));
         }
         if (error.message.includes('CORS')) {
-          throw new Error('Server access denied. Please contact support.');
+          throw new Error(i18n.t('errors.accessDenied'));
         }
-        // Pass through other error messages
+        if (error.message.includes('timeout') || error.message.includes('timed out')) {
+          throw new Error(i18n.t('errors.timeoutRetry'));
+        }
+        // Pass through all other error messages as-is
         throw error;
       }
-      throw new Error('Failed to generate presentation. Please try again.');
+      // Fallback for non-Error objects
+      const errorDetails = typeof error === 'object' ? JSON.stringify(error) : String(error);
+      throw new Error(i18n.t('errors.genericError', { details: errorDetails }));
     }
   }
 }

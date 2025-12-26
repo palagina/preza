@@ -5,7 +5,7 @@
   },
   "instructions": {
     "title": "如何创建演示文稿",
-    "description": "• 在下方输入或粘贴文本，并上传 Word 文档或图片。\n• 点击“生成演示文稿”。\n• 您的演示文稿将自动下载。",
+    "description": "• 输入或粘贴您的演示文稿材料。\n• 可选择上传 Word 文档和图片。\n• 点击\"生成演示文稿\"。\n• 您的演示文稿将自动下载。",
     "supportedFormats": "支持的格式：DOCX、JPG、PNG、GIF、WebP"
   },
   "inputs": {
@@ -35,7 +35,19 @@
   },
   "errors": {
     "noContent": "无法从提供的输入中提取内容",
-    "serviceWorker": "服务工作进程中发生未知错误。"
+    "serviceWorker": "服务工作进程中发生未知错误。",
+    "requestTooLarge": "请求太大（{{size}}MB）。服务器接受最多10MB。请尝试：1）上传较少的图片，2）压缩图片，或 3）降低分辨率。图片：{{imagesSize}}MB，文本：{{textSize}}MB",
+    "requestTooLargeSimple": "请求太大。请尝试：1）上传较少的图片，2）压缩您的图片，或 3）降低分辨率。最大总大小为10MB。",
+    "rateLimitExceeded": "超过速率限制。请在{{minutes}}分钟后重试。",
+    "invalidRequest": "无效请求。请检查您的输入。",
+    "serverError": "服务器错误。请稍后再试。",
+    "timeout": "请求在2分钟后超时。服务器可能正在处理大型请求。请重试。",
+    "invalidResponse": "服务器响应格式无效。预期slides和theme。{{received}}",
+    "noConnection": "无法连接到服务器。请检查您的互联网连接并重试。",
+    "sslError": "安全连接失败。请重试或联系支持。",
+    "accessDenied": "服务器访问被拒绝。请联系支持。",
+    "timeoutRetry": "请求超时。服务器可能过载。请稍后重试。",
+    "genericError": "生成演示文稿失败：{{details}}"
   },
   "language": {
     "select": "语言"

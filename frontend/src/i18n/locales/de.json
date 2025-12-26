@@ -5,7 +5,7 @@
   },
   "instructions": {
     "title": "So erstellen Sie Ihre Präsentation",
-    "description": "• Geben Sie Text ein oder fügen Sie ihn ein und laden Sie Word-Dokumente oder Bilder hoch.\n• Klicken Sie auf \"Präsentation erstellen\".\n• Ihre Präsentation wird automatisch heruntergeladen.",
+    "description": "• Geben Sie Ihr Präsentationsmaterial ein oder fügen Sie es ein.\n• Optional können Sie Word-Dokumente und Bilder hochladen.\n• Klicken Sie auf \"Präsentation erstellen\".\n• Ihre Präsentation wird automatisch heruntergeladen.",
     "supportedFormats": "Unterstützte Formate: DOCX, JPG, PNG, GIF, WebP"
   },
   "inputs": {
@@ -35,7 +35,19 @@
   },
   "errors": {
     "noContent": "Aus den bereitgestellten Eingaben konnte kein Inhalt extrahiert werden",
-    "serviceWorker": "Ein unbekannter Fehler ist im Service Worker aufgetreten."
+    "serviceWorker": "Ein unbekannter Fehler ist im Service Worker aufgetreten.",
+    "requestTooLarge": "Anfrage zu groß ({{size}}MB). Der Server akzeptiert bis zu 10MB. Versuchen Sie: 1) Weniger Bilder hochladen, 2) Bilder komprimieren, oder 3) Auflösung reduzieren. Bilder: {{imagesSize}}MB, Text: {{textSize}}MB",
+    "requestTooLargeSimple": "Anfrage zu groß. Bitte versuchen Sie: 1) Weniger Bilder hochladen, 2) Ihre Bilder komprimieren, oder 3) Auflösung reduzieren. Maximale Gesamtgröße ist 10MB.",
+    "rateLimitExceeded": "Ratenlimit überschritten. Versuchen Sie es in {{minutes}} Minute{{plural}} erneut.",
+    "invalidRequest": "Ungültige Anfrage. Bitte überprüfen Sie Ihre Eingabe.",
+    "serverError": "Serverfehler. Bitte versuchen Sie es in einigen Momenten erneut.",
+    "timeout": "Anfrage nach 2 Minuten abgelaufen. Der Server verarbeitet möglicherweise eine große Anfrage. Bitte versuchen Sie es erneut.",
+    "invalidResponse": "Ungültiges Antwortformat vom Server. Slides und Theme erwartet. {{received}}",
+    "noConnection": "Verbindung zum Server nicht möglich. Bitte überprüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
+    "sslError": "Sichere Verbindung fehlgeschlagen. Bitte versuchen Sie es erneut oder kontaktieren Sie den Support.",
+    "accessDenied": "Serverzugriff verweigert. Bitte kontaktieren Sie den Support.",
+    "timeoutRetry": "Anfrage abgelaufen. Der Server ist möglicherweise überlastet. Bitte versuchen Sie es in einem Moment erneut.",
+    "genericError": "Fehler beim Erstellen der Präsentation: {{details}}"
   },
   "language": {
     "select": "Sprache"
