@@ -13,7 +13,8 @@
     "chooseFiles": "Choose Files",
     "uploadButton": "Choose Files",
     "selectedFiles": "Selected Files",
-    "removeFile": "Remove"
+    "removeFile": "Remove",
+    "maxFilesReached": "Maximum files reached (10/10)"
   },
   "buttons": {
     "generate": "Generate Presentation",

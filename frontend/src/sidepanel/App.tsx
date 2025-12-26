@@ -499,17 +499,22 @@ function App() {
                   }
                 }}
                 className="hidden"
-                disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
+                disabled={
+                  ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
+                  files.length >= 10
+                }
               />
               <label
                 htmlFor="file-upload"
                 className={`inline-block px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm ${
-                  ['parsing', 'analyzing', 'generating'].includes(status.stage)
+                  ['parsing', 'analyzing', 'generating'].includes(status.stage) || files.length >= 10
                     ? 'bg-gray-200 text-gray-700 opacity-50 cursor-not-allowed'
                     : 'bg-gray-200 text-gray-700 hover:bg-gray-300 cursor-pointer'
                 }`}
               >
-                {t('inputs.chooseFiles')}
+                {files.length >= 10
+                  ? t('inputs.maxFilesReached')
+                  : t('inputs.chooseFiles')}
               </label>
             </div>
 

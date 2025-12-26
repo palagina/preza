@@ -90,7 +90,7 @@ DESIGN GUIDELINES:
    - "coral_reef": Coral Reef (Vibrant coral). Colors: #FF4500, #FFF5EE, #FF6347, #2F4F4F
    - "nordic_frost": Nordic Frost (Minimalist cool blues). Colors: #2F4F4F, #F0F8FF, #708090, #2F4F4F
 
-2. LAYOUT USAGE:
+  - LAYOUT USAGE:
   - FIRST SLIDE: MUST be "title_slide" (opening/cover slide)
   - SECOND SLIDE: MUST be "image_text" or "image_full" with imageSearch keywords (never start with text-only layouts)
   - MINIMUM REQUIREMENT: You MUST use image_text, image_full, or bullet_points_image layouts on AT LEAST 30% of slides (excluding title and questions slides)
@@ -100,11 +100,13 @@ DESIGN GUIDELINES:
   - USER IMAGE RULES - READ CAREFULLY:
     ${hasImages ? `* YOU HAVE ${imageCount} USER-UPLOADED IMAGES
     * CRITICAL: Each user image can only be used ONCE - do NOT reuse the same imageIndex multiple times
+    * STRICT LIMIT: You can create MAXIMUM ${imageCount} slides with image layouts ("image_text", "image_full", "bullet_points_image")
     * Set "useImage": true and "imageIndex": 0 to ${imageCount - 1} on EXACTLY ${imageCount} slides (one per image)
+    * Example: If user provides 2 images, create MAXIMUM 2 slides with image layouts, not 3 or more
     * DO NOT use "imageSearch" field when using user images - user images take absolute priority
-    * LIMIT: Create MAXIMUM ${imageCount} slides with image layouts (image_text, image_full, bullet_points_image)
     * Distribute user images evenly across the presentation
-    * NEVER add imageSearch keywords - only use user-provided images` : `* YOU HAVE ZERO USER-UPLOADED IMAGES
+    * NEVER add imageSearch keywords - only use user-provided images
+    * For remaining slides, use text-only layouts (bullet_points, two_column, quote, big_number, conclusion)` : `* YOU HAVE ZERO USER-UPLOADED IMAGES
     * NEVER set "useImage": true or include "imageIndex" field
     * MUST use "imageSearch" keywords for stock photos from Pexels
     * MINIMUM IMAGES: Include imageSearch on AT LEAST 3-5 slides with image layouts`}

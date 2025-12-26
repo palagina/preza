@@ -1188,6 +1188,41 @@ app.post('/api/generate', async (req, res) => {
           }
         }
       });
+
+      // Enforce: maximum one slide per user image
+      const slidesWithUserImages = parsedResponse.slides.filter(
+        s => s.useImage && s.imageIndex !== undefined
+      );
+
+      if (slidesWithUserImages.length > actualUserImageCount) {
+        console.log(
+          `\x1b[33m[Images] ⚠️  AI created ${slidesWithUserImages.length} slides with user images but only ${actualUserImageCount} image${actualUserImageCount > 1 ? 's' : ''} provided - removing excess\x1b[0m`
+        );
+
+        let keptCount = 0;
+        const imageLayouts = ['image_text', 'image_full', 'bullet_points_image'];
+        const imageLayoutsMap = {
+          image_text: 'text_only',
+          image_full: 'bullet_points',
+          bullet_points_image: 'bullet_points',
+        };
+
+        parsedResponse.slides.forEach(slide => {
+          if (slide.useImage && slide.imageIndex !== undefined) {
+            if (keptCount >= actualUserImageCount) {
+              console.log(`  - Removing user image from slide "${slide.title}"`);
+              slide.useImage = false;
+              delete slide.imageIndex;
+
+              if (imageLayouts.includes(slide.layout)) {
+                slide.layout = imageLayoutsMap[slide.layout] || 'bullet_points';
+              }
+            } else {
+              keptCount++;
+            }
+          }
+        });
+      }
     }
     
     // Fetch images from Pexels for slides with imageSearch keywords
