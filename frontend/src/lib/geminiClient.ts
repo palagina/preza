@@ -126,7 +126,7 @@ export class GeminiClient {
       theme: data.theme,
       themeId: data.themeId,
       remaining: data.remaining ? {
-        hourly: data.remaining.hourlyLeft ?? 5,
+        hourly: data.remaining.hourlyLeft ?? 10,
         monthly: data.remaining.monthlyLeft ?? 15
       } : undefined,
       used: data.used ? {

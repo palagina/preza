@@ -824,6 +824,19 @@ app.post('/api/presentations', async (req, res) => {
   try {
     const { fileName, fileData, fileSize, themeId, slideCount } = req.body;
     
+    // Log received payload for debugging
+    console.log('[Presentations] Received data:', {
+      fileName,
+      fileSize,
+      themeId,
+      slideCount,
+      inputText: req.body.inputText,
+      attachedFiles: req.body.attachedFiles?.map(f => f.name).join(', ') || 'none',
+      documentFiles: req.body.documentFiles?.map(f => f.name).join(', ') || 'none',
+      imageFiles: req.body.imageFiles?.map(f => f.name).join(', ') || 'none',
+      allKeys: Object.keys(req.body).filter(k => k !== 'fileData')
+    });
+    
     if (!fileName || !fileData) {
       return res.status(400).json({ error: 'Missing required fields: fileName, fileData' });
     }
@@ -858,6 +871,10 @@ app.post('/api/presentations', async (req, res) => {
       themeId: sanitizeString(themeId, 50),
       slideCount: slideCount || 0,
       installationId: installationId || 'anonymous',
+      inputText: req.body.inputText ? sanitizeString(req.body.inputText, 100000) : undefined,
+      attachedFiles: req.body.attachedFiles || undefined,
+      documentFiles: req.body.documentFiles || undefined,
+      imageFiles: req.body.imageFiles || undefined,
       createdAt: new Date()
     };
     
@@ -871,7 +888,13 @@ app.post('/api/presentations', async (req, res) => {
       message: 'Presentation saved successfully'
     });
   } catch (error) {
-    console.error('[Presentations] Save error:', error.message);
+    console.error('[Presentations] Save error:', {
+      error: error.message,
+      stack: error.stack,
+      installationId: installationId || 'anonymous',
+      fileName: req.body.fileName,
+      fileSize: req.body.fileSize
+    });
     res.status(500).json({ 
       error: 'Failed to save presentation',
       message: sanitizeErrorMessage(error)
@@ -896,7 +919,8 @@ app.get('/api/presentations', async (req, res) => {
           themeId: 1, 
           slideCount: 1, 
           createdAt: 1,
-          installationId: 1
+          installationId: 1,
+          inputText: 1
         } 
       })
       .sort({ createdAt: -1 })
@@ -942,6 +966,63 @@ app.get('/api/presentations/:id', async (req, res) => {
     console.error('[Presentations] Fetch single error:', error.message);
     res.status(500).json({ 
       error: 'Failed to fetch presentation',
+      message: sanitizeErrorMessage(error)
+    });
+  }
+});
+
+// Endpoint to update presentation feedback (PATCH)
+app.patch('/api/presentations/:id/feedback', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { userHappy, reportText } = req.body;
+    
+    if (!presentationsCollection) {
+      return res.status(503).json({ error: 'Database not available' });
+    }
+    
+    const { ObjectId } = await import('mongodb');
+    const updateFields = {};
+    
+    // Update userHappy if provided (boolean)
+    if (typeof userHappy === 'boolean') {
+      updateFields.userHappy = userHappy;
+    }
+    
+    // Update reportText if provided (string)
+    if (reportText && typeof reportText === 'string') {
+      updateFields.reportText = sanitizeString(reportText, 5000);
+    }
+    
+    if (Object.keys(updateFields).length === 0) {
+      return res.status(400).json({ error: 'No valid feedback fields provided' });
+    }
+    
+    const result = await presentationsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: updateFields }
+    );
+    
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ error: 'Presentation not found' });
+    }
+    
+    console.log(`[Presentations] Updated feedback for ${id}:`, updateFields);
+    
+    res.json({ 
+      success: true, 
+      message: 'Feedback updated successfully'
+    });
+  } catch (error) {
+    console.error('[Presentations] Update feedback error:', {
+      error: error.message,
+      stack: error.stack,
+      presentationId: req.params.id,
+      hasUserHappy: typeof req.body.userHappy === 'boolean',
+      hasReportText: !!req.body.reportText
+    });
+    res.status(500).json({ 
+      error: 'Failed to update feedback',
       message: sanitizeErrorMessage(error)
     });
   }

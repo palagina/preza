@@ -8,7 +8,10 @@
     "dev:browser": "vite --mode dev",
     "build": "BUILD_TARGET=extension tsc && vite build && tsc src/background/service-worker.ts --outDir dist/temp --target ES2020 --module ES2020 --moduleResolution node --skipLibCheck true && mv dist/temp/service-worker.js dist/service-worker.js && rm -rf dist/temp && cp -r _locales dist/_locales && cp public/manifest.json dist/manifest.json",
     "build:web": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
@@ -24,15 +27,22 @@
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.0.0-beta.25",
+    "@testing-library/jest-dom": "^6.1.5",
+    "@testing-library/react": "^14.1.2",
+    "@testing-library/user-event": "^14.5.1",
     "@types/chrome": "^0.0.278",
     "@types/node": "^22.9.1",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.3",
+    "@vitest/ui": "^1.0.4",
     "autoprefixer": "^10.4.20",
+    "jsdom": "^23.0.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "vitest": "^1.0.4",
+    "@vitest/coverage-v8": "^1.0.4"
   }
 }

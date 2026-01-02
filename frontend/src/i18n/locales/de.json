@@ -63,7 +63,18 @@
   "rateUs": "Bewerten Sie uns",
   "rateUsPromo": "Möchten Sie +10 kostenlose Präsentationen? Bewerten Sie uns!",
   "alerts": {
-    "hourlyLimit": "Sie haben das stündliche Präsentationslimit erreicht (5). Bitte versuchen Sie es später erneut.",
+    "hourlyLimit": "Sie haben das stündliche Präsentationslimit erreicht (10). Bitte versuchen Sie es später erneut.",
     "monthlyLimit": "Sie haben das monatliche Präsentationslimit erreicht (15). Das Limit wird am {{resetDate}} erneuert."
+  },
+  "feedback": {
+    "question": "Hat die generierte Präsentation Ihre Erwartungen erfüllt?",
+    "yes": "Ja",
+    "no": "Nein",
+    "whatWasNotGood": "Sagen Sie uns, was nicht gut war",
+    "submit": "Absenden",
+    "thankYou": "Vielen Dank für Ihr Feedback!",
+    "placeholder": "Bitte beschreiben Sie, was Ihnen nicht gefallen hat...",
+    "pleaseRateUs": "Bitte bewerten Sie uns (Sie müssen in Ihrem Google-Konto angemeldet sein)",
+    "back": "Zurück"
   }
 }

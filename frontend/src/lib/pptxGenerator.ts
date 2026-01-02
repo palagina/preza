@@ -218,7 +218,7 @@ export class PowerPointGenerator {
     data: PresentationData,
     theme: PresentationTheme,
     images: string[] = []
-  ): Promise<string> {
+  ): Promise<{ fileName: string; blob: Blob }> {
     // Select theme definition
     const requestedThemeId = data.metadata?.theme?.toLowerCase();
     if (requestedThemeId && THEMES[requestedThemeId]) {
@@ -255,14 +255,39 @@ export class PowerPointGenerator {
     }
 
     const fileName = `${data.title}.pptx`;
-    await this.pptx.writeFile({ fileName });
     
-    // Return the filename so we can show it in downloads
-    return fileName;
+    // Generate the PPTX as a blob (only call write once)
+    const blob = await this.pptx.write({ outputType: 'blob' }) as Blob;
+    
+    // Trigger browser download using the blob
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    // Return both filename and blob (same blob for consistency)
+    return { fileName, blob };
   }
 
   private async createSlide(slideData: Slide): Promise<void> {
     let slide;
+
+    // Skip slides with image layouts that don't have images
+    if (slideData.layout === 'image_full' || slideData.layout === 'image_text') {
+      const imageSource = slideData.imageData || (slideData.useImage && slideData.imageIndex !== undefined && this.images[slideData.imageIndex]);
+      if (!imageSource) {
+        return; // Don't create the slide
+      }
+      
+      // Validate image data format
+      if (typeof imageSource !== 'string' || !imageSource.startsWith('data:image/')) {
+        return;
+      }
+    }
 
     // Fallback for empty or sparse two_column slides
     if (slideData.layout === 'two_column') {
@@ -302,9 +327,6 @@ export class PowerPointGenerator {
         break;
       case 'bullet_points':
         this.createBulletPointsSlide(slide, slideData);
-        break;
-      case 'bullet_points_image':
-        await this.createBulletPointsImageSlide(slide, slideData);
         break;
       case 'two_column':
         this.createTwoColumnSlide(slide, slideData);
@@ -404,6 +426,7 @@ export class PowerPointGenerator {
         align: 'left',
         valign: 'bottom',
         fontFace: this.activeThemeDef.fonts.head,
+        outline: { size: 2, color: '2D3748' },
         shadow: { type: 'outer', blur: 6, offset: 3, color: '000000', opacity: 0.3 }
       });
     }
@@ -428,7 +451,8 @@ export class PowerPointGenerator {
         color: this.theme.secondaryColor.replace('#', ''),
         align: 'left',
         valign: 'top',
-        italic: true
+        italic: true,
+        outline: { size: 1.5, color: '2D3748' }
       });
     }
   }
@@ -468,7 +492,8 @@ export class PowerPointGenerator {
         color: titleColor,
         align: 'center',
         valign: 'middle',
-        fontFace: this.activeThemeDef.fonts.head
+        fontFace: this.activeThemeDef.fonts.head,
+        outline: { size: 2, color: '2D3748' }
       });
     }
 
@@ -490,7 +515,8 @@ export class PowerPointGenerator {
         fontSize: 20,
         color: this.theme.secondaryColor.replace('#', ''),
         align: 'center',
-        valign: 'top'
+        valign: 'top',
+        outline: { size: 1.5, color: '2D3748' }
       });
     }
   }
@@ -522,6 +548,7 @@ export class PowerPointGenerator {
         align: 'left',
         valign: 'bottom',
         fontFace: this.activeThemeDef.fonts.head,
+        outline: { size: 2, color: '2D3748' },
         shadow: { type: 'outer', blur: 4, offset: 2, color: '000000', opacity: 0.4 }
       });
     }
@@ -535,7 +562,8 @@ export class PowerPointGenerator {
         fontSize: 24,
         color: this.theme.secondaryColor.replace('#', ''),
         align: 'left',
-        valign: 'top'
+        valign: 'top',
+        outline: { size: 1.5, color: '2D3748' }
       });
     }
   }
@@ -560,60 +588,6 @@ export class PowerPointGenerator {
       this.renderSplitBulletPoints(slide, data);
     } else {
       this.renderCardBulletPoints(slide, data);
-    }
-  }
-
-  private async createBulletPointsImageSlide(slide: any, data: Slide): Promise<void> {
-    // Bullet points WITH image support (dedicated layout)
-    const imageSource = data.imageData || (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]);
-    
-    if (!imageSource) {
-      // Fallback to regular bullet points if no image provided
-      this.createBulletPointsSlide(slide, data);
-      return;
-    }
-    
-    // Title (only if provided)
-    if (data.title) {
-      slide.addText(data.title, {
-        x: 5.5,
-        y: 0.5, 
-        w: 4.0,
-        h: 0.6, 
-        fontSize: 32,
-        bold: true,
-        color: this.theme.primaryColor.replace('#', ''),
-        fontFace: this.activeThemeDef.fonts.head,
-        valign: 'middle'
-      });
-    }
-
-    // Image on the left
-    await this.addStyledImage(slide, imageSource, 0.8, 1.3, 4.0, 3.0, {
-      shadow: true,
-      rounded: true
-    });
-
-    // Content on the right
-    if (data.content.length > 0) {
-      const totalTextLength = data.content.join(' ').length;
-      const fontSize = this.adaptFontSizeByCharCount(totalTextLength, 16, 10);
-      const lineSpacing = fontSize >= 18 ? 28 : 24;
-
-      slide.addText(
-        data.content.map(item => ({ text: item, options: { bullet: true } })),
-        {
-          x: 5.2,
-          y: 1.3,
-          w: 4.2,
-          h: 4.2,
-          fontSize,
-          color: this.theme.textColor.replace('#', ''),
-          bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
-          lineSpacing,
-          valign: 'top'
-        }
-      );
     }
   }
 
@@ -1037,53 +1011,61 @@ export class PowerPointGenerator {
 
   private async createImageTextSlide(slide: any, data: Slide): Promise<void> {
     // Get image source (from imageData or imageIndex)
+    // Note: This function is only called if imageSource exists (validated in createSlide)
     const imageSource = data.imageData || (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]);
     
-    // Image
-    if (imageSource) {
-      // Title (only if provided) - positioned higher to avoid overlap with header decorations
-      if (data.title) {
-        slide.addText(data.title, {
-          x: 1.2,
-          y: 0.3,
-          w: 8.0,
-          h: 0.6,
-          fontSize: 32,
-          bold: true,
-          color: this.theme.primaryColor.replace('#', ''),
-          fontFace: this.activeThemeDef.fonts.head
-        });
-      }
+    if (!imageSource) {
+      return;
+    }
+    
+    // Validate image data format
+    if (typeof imageSource !== 'string' || !imageSource.startsWith('data:image/')) {
+      return;
+    }
+    
+    // Title (only if provided) - positioned higher to avoid overlap with header decorations
+    if (data.title) {
+      slide.addText(data.title, {
+        x: 1.2,
+        y: 0.3,
+        w: 8.0,
+        h: 0.6,
+        fontSize: 32,
+        bold: true,
+        color: this.theme.primaryColor.replace('#', ''),
+        fontFace: this.activeThemeDef.fonts.head
+      });
+    }
 
+    try {
       await this.addStyledImage(slide, imageSource, 0.8, 1.5, 4.5, 3.5, {
         shadow: true,
-        rounded: true
+        rounded: false
       });
+    } catch (error) {
+      // Continue to add text content
+    }
 
-      // Text Content
-      if (data.content.length > 0) {
-        const totalTextLength = data.content.join(' ').length;
-        const fontSize = this.adaptFontSizeByCharCount(totalTextLength, 18, 10);
-        const lineSpacing = fontSize >= 18 ? 28 : 24;
+    // Text Content
+    if (data.content.length > 0) {
+      const totalTextLength = data.content.join(' ').length;
+      const fontSize = this.adaptFontSizeByCharCount(totalTextLength, 18, 10);
+      const lineSpacing = fontSize >= 18 ? 28 : 24;
 
-        slide.addText(
-          data.content.map(item => ({ text: item, options: { bullet: true } })),
-          {
-            x: 5.6,
-            y: 1.8,
-            w: 3.8,
-            h: 3.2,
-            fontSize,
-            color: this.theme.textColor.replace('#', ''),
-            bullet: { indent: 15, color: this.theme.accentColor.replace('#', '') },
-            lineSpacing,
-            valign: 'top'
-          }
-        );
-      }
-    } else {
-      // Fallback to bullet points if no image
-      this.createBulletPointsSlide(slide, data);
+      slide.addText(
+        data.content.map(item => ({ text: item, options: { bullet: true } })),
+        {
+          x: 5.6,
+          y: 1.8,
+          w: 3.8,
+          h: 3.2,
+          fontSize,
+          color: this.theme.textColor.replace('#', ''),
+          bullet: { indent: 15, color: this.theme.accentColor.replace('#', '') },
+          lineSpacing,
+          valign: 'top'
+        }
+      );
     }
   }
 
@@ -1091,52 +1073,28 @@ export class PowerPointGenerator {
     // Get image source (from imageData or imageIndex)
     const imageSource = data.imageData || (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]);
     
-    // Full screen image
-    if (imageSource) {
-      // Load image to get intrinsic dimensions
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const i = new Image();
-        i.onload = () => resolve(i);
-        i.onerror = () => reject(new Error('Image load error'));
-        i.src = imageSource;
-      }).catch(() => null as any);
-
-      if (img) {
-        const intrinsicW = img.width;
-        const intrinsicH = img.height;
-        const intrinsicRatio = intrinsicW / intrinsicH;
-        
-        // Slide dimensions (16:9 format)
-        const slideW = 10;
-        const slideH = 5.625;
-        const slideRatio = slideW / slideH;
-        
-        // Calculate dimensions to COVER the slide (crop edges, preserve aspect ratio)
-        let drawW = slideW;
-        let drawH = slideH;
-        if (intrinsicRatio > slideRatio) {
-          // Image is wider than slide -> fit height, crop sides
-          drawH = slideH;
-          drawW = slideH * intrinsicRatio;
-        } else {
-          // Image is taller than slide -> fit width, crop top/bottom
-          drawW = slideW;
-          drawH = slideW / intrinsicRatio;
-        }
-        
-        // Center the image
-        const offsetX = (slideW - drawW) / 2;
-        const offsetY = (slideH - drawH) / 2;
-        
-        slide.addImage({
-          data: imageSource,
-          x: offsetX,
-          y: offsetY,
-          w: drawW,
-          h: drawH
-        });
-      } else {
-        // Fallback if image doesn't load
+    if (!imageSource) {
+      return;
+    }
+    
+    // Validate image data format
+    if (typeof imageSource !== 'string' || !imageSource.startsWith('data:image/')) {
+      return;
+    }
+    
+    // Try to add image with cover sizing (fill entire slide)
+    try {
+      slide.addImage({
+        data: imageSource,
+        x: 0,
+        y: 0,
+        w: '100%',
+        h: '100%',
+        sizing: { type: 'cover', w: '100%', h: '100%' }
+      });
+    } catch (error) {
+      // If cover fails, try contain as fallback
+      try {
         slide.addImage({
           data: imageSource,
           x: 0,
@@ -1145,35 +1103,34 @@ export class PowerPointGenerator {
           h: '100%',
           sizing: { type: 'contain', w: '100%', h: '100%' }
         });
+      } catch (e) {
+        // Image failed completely, continue to add text
       }
+    }
 
-      // Dark overlay at bottom for text
-      slide.addShape(this.pptx.ShapeType.rect, {
-        x: 0,
-        y: 4.0,
-        w: '100%',
-        h: 1.6,
-        fill: { color: '000000', transparency: 40 }
+    // Dark overlay at bottom for text
+    slide.addShape(this.pptx.ShapeType.rect, {
+      x: 0,
+      y: 4.0,
+      w: '100%',
+      h: 1.6,
+      fill: { color: '000000', transparency: 40 }
+    });
+
+    // Title overlay
+    if (data.title) {
+      slide.addText(data.title, {
+        x: 0.5,
+        y: 4.2,
+        w: 9.0,
+        h: 1.2,
+        fontSize: 36,
+        bold: true,
+        color: 'FFFFFF',
+        align: 'center',
+        valign: 'middle',
+        shadow: { type: 'outer', blur: 5, offset: 2, color: '000000' }
       });
-
-      // Title overlay
-      if (data.title) {
-        slide.addText(data.title, {
-          x: 0.5,
-          y: 4.2,
-          w: 9.0,
-          h: 1.2,
-          fontSize: 36,
-          bold: true,
-          color: 'FFFFFF',
-          align: 'center',
-          valign: 'middle',
-          shadow: { type: 'outer', blur: 5, offset: 2, color: '000000' }
-        });
-      }
-    } else {
-      // No image: only create title if provided
-      if (data.title) this.createTitleSlide(slide, data);
     }
   }
 

@@ -63,7 +63,18 @@
   "rateUs": "为我们评分",
   "rateUsPromo": "想要 +10 个免费演示文稿吗？给我们评分！",
   "alerts": {
-    "hourlyLimit": "您已達到每小時示範次數上限（5次）。請稍後再試。",
+    "hourlyLimit": "您已達到每小時示範次數上限（10次）。請稍後再試.",
     "monthlyLimit": "您已达到每月演示文稿次数上限（15次）。限额将于{{resetDate}}补充。"
+  },
+  "feedback": {
+    "question": "生成的演示文稿是否符合您的预期？",
+    "yes": "是",
+    "no": "否",
+    "whatWasNotGood": "告诉我们哪里不好",
+    "submit": "提交",
+    "thankYou": "感谢您的反馈！",
+    "placeholder": "请描述您不喜欢的地方...",
+    "pleaseRateUs": "请给我们评分（您需要登录您的 Google 账户）",
+    "back": "返回"
   }
 }

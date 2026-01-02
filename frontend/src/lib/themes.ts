@@ -47,7 +47,7 @@ export const THEMES: Record<string, ThemeDefinition> = {
         objects: [
           { rect: { x: 0, y: 0, w: '30%', h: '100%', fill: { color: colors.primary } } },
           { rect: { x: '28%', y: '40%', w: '4%', h: '60%', fill: { color: colors.accent } } },
-          { rect: { x: '32%', y: 0, w: '68%', h: 0.2, fill: { color: colors.secondary } } }
+          { rect: { x: '16%', y: 0, w: '68%', h: 0.2, fill: { color: colors.secondary } } }
         ]
       }),
       content: (colors) => ({

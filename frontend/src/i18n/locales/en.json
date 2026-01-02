@@ -66,7 +66,18 @@
   "rateUs": "Rate us",
   "rateUsPromo": "Want +10 free presentations? Rate us!",
   "alerts": {
-    "hourlyLimit": "You have reached the hourly presentation limit (5). Please try again later.",
+    "hourlyLimit": "You have reached the hourly presentation limit (10). Please try again later.",
     "monthlyLimit": "You have reached the monthly presentation limit (15). The limit will be topped up on {{resetDate}}."
+  },
+  "feedback": {
+    "question": "Did the generated presentation meet your expectations?",
+    "yes": "Yes",
+    "no": "No",
+    "whatWasNotGood": "Tell us what was not good",
+    "submit": "Submit",
+    "thankYou": "Thank you for your feedback!",
+    "placeholder": "Please describe what you didn't like...",
+    "pleaseRateUs": "Please rate us (you need to be signed in to your Google account)",
+    "back": "Back"
   }
 }

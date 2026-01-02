@@ -23,7 +23,7 @@ export async function fetchLimitsFromBackend(): Promise<LimitsResponse> {
     // Backend now returns hourlyLeft, monthlyLeft, nextHourlyReset, nextMonthlyReset directly
     return {
       remaining: {
-        hourly: data.hourlyLeft ?? 5,
+        hourly: data.hourlyLeft ?? 10,
         monthly: data.monthlyLeft ?? 15
       },
       used: {
