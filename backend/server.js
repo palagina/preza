@@ -7,8 +7,66 @@ import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
 import { MongoClient } from 'mongodb';
 import { searchImage, downloadImageAsBase64 } from './imageService.js';
+import { Resend } from 'resend';
 
 dotenv.config();
+
+// Email configuration with Resend
+let resend = null;
+if (process.env.RESEND_API_KEY) {
+  resend = new Resend(process.env.RESEND_API_KEY);
+  console.log('✉️  Email notifications enabled (Resend)');
+} else {
+  console.log('ℹ️  Email notifications disabled (RESEND_API_KEY not configured)');
+}
+
+// Function to send presentation notification email
+async function sendPresentationEmail(presentationData) {
+  if (!resend) return;
+  
+  try {
+    const { fileName, fileData, inputText, userHappy, reportText, slideCount, themeId } = presentationData;
+    
+    // Prepare email HTML body
+    let htmlBody = `<h2>🎉 New Presentation Created</h2>`;
+    htmlBody += `<p><strong>📄 File Name:</strong> ${fileName}</p>`;
+    htmlBody += `<p><strong>📊 Slides:</strong> ${slideCount || 'Unknown'}</p>`;
+    htmlBody += `<p><strong>🎨 Theme:</strong> ${themeId || 'Default'}</p>`;
+    htmlBody += `<p><strong>📅 Date:</strong> ${new Date().toLocaleString()}</p>`;
+    
+    if (inputText) {
+      htmlBody += `<h3>📝 Input Text:</h3>`;
+      htmlBody += `<p style="background: #f5f5f5; padding: 10px; border-radius: 5px;">${inputText.substring(0, 500)}${inputText.length > 500 ? '...' : ''}</p>`;
+    }
+    
+    if (userHappy !== undefined) {
+      htmlBody += `<p><strong>😊 User Happy:</strong> ${userHappy ? '✅ YES' : '❌ NO'}</p>`;
+    }
+    
+    if (reportText) {
+      htmlBody += `<h3>💬 User Feedback:</h3>`;
+      htmlBody += `<p style="background: #fff3cd; padding: 10px; border-radius: 5px;">${reportText}</p>`;
+    }
+    
+    // Convert base64 to buffer for attachment
+    const base64Data = fileData.includes(',') ? fileData.split(',')[1] : fileData;
+    
+    await resend.emails.send({
+      from: 'Preza <onboarding@resend.dev>', // Free tier sender
+      to: 'limbotools@gmail.com',
+      subject: `New Presentation: ${fileName}`,
+      html: htmlBody,
+      attachments: [
+        {
+          filename: fileName,
+          content: Buffer.from(base64Data, 'base64')
+        }
+      ]
+    });
+  } catch (error) {
+    console.error('[Email] Failed to send notification:', error.message);
+  }
+}
 
 // Validate required environment variables
 const requiredEnvVars = ['MONGODB_URI', 'GEMINI_API_KEY'];
@@ -286,9 +344,6 @@ async function trackPresentationStats(status, installationId = null) {
 }
 
 async function getStats() {
-  let today = { success: 0, failure: 0, total: 0 };
-  let yesterday = { success: 0, failure: 0, total: 0 };
-  let last7daysAvg = { success: 0, failure: 0, total: 0 };
   let last7days = []; // Individual daily stats for past 7 days
   
   if (statsCollection) {
@@ -296,52 +351,34 @@ async function getStats() {
       const todayDate = new Date();
       todayDate.setHours(0, 0, 0, 0);
       
-      const yesterdayDate = new Date(todayDate);
-      yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-      
       const sevenDaysAgo = new Date(todayDate);
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
       
-      // Get today's stats
-      const todayStats = await statsCollection.findOne({ date: todayDate });
-      if (todayStats) {
-        today = {
-          success: todayStats.success || 0,
-          failure: todayStats.failure || 0,
-          total: todayStats.total || 0
-        };
-      }
-      
-      // Get yesterday's stats
-      const yesterdayStats = await statsCollection.findOne({ date: yesterdayDate });
-      if (yesterdayStats) {
-        yesterday = {
-          success: yesterdayStats.success || 0,
-          failure: yesterdayStats.failure || 0,
-          total: yesterdayStats.total || 0
-        };
-      }
-      
-      // Get last 7 days stats and calculate average
-      const dailyStats = await statsCollection.find({
-        date: { $gte: sevenDaysAgo }
-      }).sort({ date: -1 }).toArray();
+      // Aggregate by date to handle any duplicates, then limit to 7 days
+      const dailyStats = await statsCollection.aggregate([
+        { $match: { date: { $gte: sevenDaysAgo } } },
+        { 
+          $group: {
+            _id: '$date',
+            success: { $sum: '$success' },
+            failure: { $sum: '$failure' },
+            total: { $sum: '$total' }
+          }
+        },
+        { $sort: { _id: -1 } },
+        { $limit: 7 },
+        { 
+          $project: {
+            date: '$_id',
+            success: 1,
+            failure: 1,
+            total: 1,
+            _id: 0
+          }
+        }
+      ]).toArray();
       
       if (dailyStats.length > 0) {
-        const totals = dailyStats.reduce((acc, day) => ({
-          success: acc.success + (day.success || 0),
-          failure: acc.failure + (day.failure || 0),
-          total: acc.total + (day.total || 0)
-        }), { success: 0, failure: 0, total: 0 });
-        
-        const numDays = dailyStats.length;
-        last7daysAvg = {
-          success: (totals.success / numDays).toFixed(1),
-          failure: (totals.failure / numDays).toFixed(1),
-          total: (totals.total / numDays).toFixed(1)
-        };
-        
-        // Store individual daily stats
         last7days = dailyStats.map(day => ({
           date: day.date,
           success: day.success || 0,
@@ -354,12 +391,7 @@ async function getStats() {
     }
   }
   
-  return {
-    today,
-    yesterday,
-    last7daysAvg,
-    last7days
-  };
+  return { last7days };
 }
 
 // Memory cleanup: Remove old entries every 30 minutes
@@ -876,7 +908,16 @@ app.post('/api/presentations', async (req, res) => {
     
     const result = await presentationsCollection.insertOne(presentation);
     
-    console.log(`[Presentations] Saved: ${fileName} (${(fileSize / 1024).toFixed(0)}KB, ${slideCount} slides)`);
+    // Send email notification (non-blocking)
+    sendPresentationEmail({
+      fileName,
+      fileData,
+      inputText: presentation.inputText,
+      userHappy: presentation.userHappy,
+      reportText: presentation.reportText,
+      slideCount,
+      themeId
+    }).catch(err => console.error('[Email] Send error:', err.message));
     
     res.json({ 
       success: true, 
@@ -1034,14 +1075,6 @@ app.post('/api/generate', async (req, res) => {
   const shouldTrack = installationId && validateInstallationId(installationId);
   
   console.log('\n================== NEW REQUEST ==================');
-  console.log('\x1b[33m[Request Info]\x1b[0m', {
-    installationId: installationId || 'none',
-    idType: installationId?.startsWith('google:') ? '🟢 Google Account' : 
-            installationId?.startsWith('local:') ? '🔵 Local UUID' : 
-            '⚪ Unknown',
-    ip: ip,
-    timestamp: new Date().toISOString()
-  });
   
   if (!shouldTrack) {
     console.log(`[No Tracking] Request from IP ${ip} without valid installation ID`);
