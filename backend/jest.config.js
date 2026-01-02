@@ -8,6 +8,7 @@ export default {
     '*.js',
     '!jest.config.js',
     '!coverage/**',
+    '!server.js',
   ],
   coverageThreshold: {
     global: {

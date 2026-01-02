@@ -289,6 +289,7 @@ async function getStats() {
   let today = { success: 0, failure: 0, total: 0 };
   let yesterday = { success: 0, failure: 0, total: 0 };
   let last7daysAvg = { success: 0, failure: 0, total: 0 };
+  let last7days = []; // Individual daily stats for past 7 days
   
   if (statsCollection) {
     try {
@@ -324,7 +325,7 @@ async function getStats() {
       // Get last 7 days stats and calculate average
       const dailyStats = await statsCollection.find({
         date: { $gte: sevenDaysAgo }
-      }).toArray();
+      }).sort({ date: -1 }).toArray();
       
       if (dailyStats.length > 0) {
         const totals = dailyStats.reduce((acc, day) => ({
@@ -339,6 +340,14 @@ async function getStats() {
           failure: (totals.failure / numDays).toFixed(1),
           total: (totals.total / numDays).toFixed(1)
         };
+        
+        // Store individual daily stats
+        last7days = dailyStats.map(day => ({
+          date: day.date,
+          success: day.success || 0,
+          failure: day.failure || 0,
+          total: day.total || 0
+        }));
       }
     } catch (error) {
       console.error('[Stats] Error fetching from MongoDB:', error.message);
@@ -348,7 +357,8 @@ async function getStats() {
   return {
     today,
     yesterday,
-    last7daysAvg
+    last7daysAvg,
+    last7days
   };
 }
 
@@ -824,19 +834,6 @@ app.post('/api/presentations', async (req, res) => {
   try {
     const { fileName, fileData, fileSize, themeId, slideCount } = req.body;
     
-    // Log received payload for debugging
-    console.log('[Presentations] Received data:', {
-      fileName,
-      fileSize,
-      themeId,
-      slideCount,
-      inputText: req.body.inputText,
-      attachedFiles: req.body.attachedFiles?.map(f => f.name).join(', ') || 'none',
-      documentFiles: req.body.documentFiles?.map(f => f.name).join(', ') || 'none',
-      imageFiles: req.body.imageFiles?.map(f => f.name).join(', ') || 'none',
-      allKeys: Object.keys(req.body).filter(k => k !== 'fileData')
-    });
-    
     if (!fileName || !fileData) {
       return res.status(400).json({ error: 'Missing required fields: fileName, fileData' });
     }
@@ -859,7 +856,6 @@ app.post('/api/presentations', async (req, res) => {
       const oldest = await presentationsCollection.findOne(userFilter, { sort: { createdAt: 1 } });
       if (oldest) {
         await presentationsCollection.deleteOne({ _id: oldest._id });
-        console.log(`[Presentations] Deleted oldest presentation for user ${installationId}: ${oldest.fileName}`);
       }
     }
     
@@ -987,11 +983,13 @@ app.patch('/api/presentations/:id/feedback', async (req, res) => {
     // Update userHappy if provided (boolean)
     if (typeof userHappy === 'boolean') {
       updateFields.userHappy = userHappy;
+      console.log(`Feedback positive? `, userHappy);
     }
     
     // Update reportText if provided (string)
     if (reportText && typeof reportText === 'string') {
       updateFields.reportText = sanitizeString(reportText, 5000);
+      console.log(`User feedback:`, updateFields);
     }
     
     if (Object.keys(updateFields).length === 0) {
@@ -1007,7 +1005,7 @@ app.patch('/api/presentations/:id/feedback', async (req, res) => {
       return res.status(404).json({ error: 'Presentation not found' });
     }
     
-    console.log(`[Presentations] Updated feedback for ${id}:`, updateFields);
+
     
     res.json({ 
       success: true, 
@@ -1670,13 +1668,16 @@ app.post('/api/generate', async (req, res) => {
     // Display statistics
     const stats = await getStats();
     console.log('\n\x1b[35m📈 PRESENTATION STATISTICS\x1b[0m');
-    console.log(`  Today: ${stats.today.success} success | ${stats.today.failure} failure | ${stats.today.total} total`);
-    if (stats.today.total > 0) {
-      const todayRate = ((stats.today.success / stats.today.total) * 100).toFixed(1);
-      console.log(`         Success Rate: ${todayRate}%`);
+    
+    // Show past 7 days individually
+    if (stats.last7days && stats.last7days.length > 0) {
+      stats.last7days.forEach((day) => {
+        const date = new Date(day.date);
+        const dateStr = `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
+        console.log(`  ${dateStr}: \x1b[32m${day.success}✓\x1b[0m, \x1b[31m${day.failure}✗\x1b[0m, Total: \x1b[1m${day.total}\x1b[0m`);
+      });
     }
-    console.log(`  Yesterday: ${stats.yesterday.success} success | ${stats.yesterday.failure} failure | ${stats.yesterday.total} total`);
-    console.log(`  7-Day Avg: ${stats.last7daysAvg.success} success | ${stats.last7daysAvg.failure} failure | ${stats.last7daysAvg.total} total/day`);
+    
     console.log('\n==================================================\n');
     
     const response = {
@@ -1710,13 +1711,16 @@ app.post('/api/generate', async (req, res) => {
     // Display statistics after failure
     const stats = await getStats();
     console.log('\n\x1b[35m📈 PRESENTATION STATISTICS\x1b[0m');
-    console.log(`  Today: ${stats.today.success} success | ${stats.today.failure} failure | ${stats.today.total} total`);
-    if (stats.today.total > 0) {
-      const todayRate = ((stats.today.success / stats.today.total) * 100).toFixed(1);
-      console.log(`         Success Rate: ${todayRate}%`);
+    
+    // Show past 7 days individually
+    if (stats.last7days && stats.last7days.length > 0) {
+      stats.last7days.forEach((day) => {
+        const date = new Date(day.date);
+        const dateStr = `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
+        console.log(`  ${dateStr}: \x1b[32m${day.success}✓\x1b[0m, \x1b[31m${day.failure}✗\x1b[0m, Total: \x1b[1m${day.total}\x1b[0m`);
+      });
     }
-    console.log(`  Yesterday: ${stats.yesterday.success} success | ${stats.yesterday.failure} failure | ${stats.yesterday.total} total`);
-    console.log(`  7-Day Avg: ${stats.last7daysAvg.success} success | ${stats.last7daysAvg.failure} failure | ${stats.last7daysAvg.total} total/day`);
+    
     console.log('\n==================================================\n');
     
     if (res.headersSent) {
