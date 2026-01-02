@@ -50,6 +50,7 @@ const mongoOptions = {
 const mongoClient = new MongoClient(process.env.MONGODB_URI, mongoOptions);
 let usersCollection;
 let statsCollection;
+let presentationsCollection;
 
 async function connectMongo() {
   try {
@@ -57,12 +58,16 @@ async function connectMongo() {
     const db = mongoClient.db('preza');
     usersCollection = db.collection('users');
     statsCollection = db.collection('daily_stats');
+    presentationsCollection = db.collection('presentations');
     
     // Create unique index on installationId to prevent duplicates
     await usersCollection.createIndex({ installationId: 1 }, { unique: true });
     
     // Create index on date for daily stats (date field as unique)
     await statsCollection.createIndex({ date: 1 }, { unique: true });
+    
+    // Create index on createdAt for presentations (for efficient sorting/querying)
+    await presentationsCollection.createIndex({ createdAt: -1 });
     
     // Verify connection
     await db.admin().ping();
@@ -232,7 +237,7 @@ app.use((req, res, next) => {
 // Rate limit configuration
 const isProduction = process.env.NODE_ENV === 'production';
 const LIMITS = {
-  hourly: isProduction ? 5 : 100,
+  hourly: isProduction ? 10 : 100,
   monthly: isProduction ? 20 : 1000
 };
 
@@ -812,6 +817,136 @@ app.get('/health', async (req, res) => {
   }
 });
 
+// Endpoint to save a presentation (POST)
+app.post('/api/presentations', async (req, res) => {
+  const installationId = req.headers['x-installation-id'];
+  
+  try {
+    const { fileName, fileData, fileSize, themeId, slideCount } = req.body;
+    
+    if (!fileName || !fileData) {
+      return res.status(400).json({ error: 'Missing required fields: fileName, fileData' });
+    }
+    
+    // Validate file size (max 50MB for safety)
+    if (fileSize && fileSize > 50 * 1024 * 1024) {
+      return res.status(413).json({ error: 'File too large (max 50MB)' });
+    }
+    
+    if (!presentationsCollection) {
+      return res.status(503).json({ error: 'Database not available' });
+    }
+    
+    // Get current count of presentations for this user
+    const userFilter = installationId ? { installationId } : { installationId: 'anonymous' };
+    const currentCount = await presentationsCollection.countDocuments(userFilter);
+    
+    // If user has 10 or more presentations, delete their oldest one
+    if (currentCount >= 10) {
+      const oldest = await presentationsCollection.findOne(userFilter, { sort: { createdAt: 1 } });
+      if (oldest) {
+        await presentationsCollection.deleteOne({ _id: oldest._id });
+        console.log(`[Presentations] Deleted oldest presentation for user ${installationId}: ${oldest.fileName}`);
+      }
+    }
+    
+    // Insert new presentation
+    const presentation = {
+      fileName: sanitizeString(fileName, 500),
+      fileData, // Base64 encoded PPTX
+      fileSize: fileSize || 0,
+      themeId: sanitizeString(themeId, 50),
+      slideCount: slideCount || 0,
+      installationId: installationId || 'anonymous',
+      createdAt: new Date()
+    };
+    
+    const result = await presentationsCollection.insertOne(presentation);
+    
+    console.log(`[Presentations] Saved: ${fileName} (${(fileSize / 1024).toFixed(0)}KB, ${slideCount} slides)`);
+    
+    res.json({ 
+      success: true, 
+      id: result.insertedId,
+      message: 'Presentation saved successfully'
+    });
+  } catch (error) {
+    console.error('[Presentations] Save error:', error.message);
+    res.status(500).json({ 
+      error: 'Failed to save presentation',
+      message: sanitizeErrorMessage(error)
+    });
+  }
+});
+
+// Endpoint to get last 10 presentations (GET)
+app.get('/api/presentations', async (req, res) => {
+  try {
+    if (!presentationsCollection) {
+      return res.status(503).json({ error: 'Database not available' });
+    }
+    
+    // Get last 10 presentations, sorted by createdAt descending
+    // Only return metadata, not the full file data (for performance)
+    const presentations = await presentationsCollection
+      .find({}, { 
+        projection: { 
+          fileName: 1, 
+          fileSize: 1, 
+          themeId: 1, 
+          slideCount: 1, 
+          createdAt: 1,
+          installationId: 1
+        } 
+      })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .toArray();
+    
+    res.json({ 
+      success: true, 
+      count: presentations.length,
+      presentations 
+    });
+  } catch (error) {
+    console.error('[Presentations] Fetch error:', error.message);
+    res.status(500).json({ 
+      error: 'Failed to fetch presentations',
+      message: sanitizeErrorMessage(error)
+    });
+  }
+});
+
+// Endpoint to get a specific presentation file (GET)
+app.get('/api/presentations/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    if (!presentationsCollection) {
+      return res.status(503).json({ error: 'Database not available' });
+    }
+    
+    const { ObjectId } = await import('mongodb');
+    const presentation = await presentationsCollection.findOne({ _id: new ObjectId(id) });
+    
+    if (!presentation) {
+      return res.status(404).json({ error: 'Presentation not found' });
+    }
+    
+    // Return the full presentation including file data
+    res.json({ 
+      success: true, 
+      presentation 
+    });
+  } catch (error) {
+    console.error('[Presentations] Fetch single error:', error.message);
+    res.status(500).json({ 
+      error: 'Failed to fetch presentation',
+      message: sanitizeErrorMessage(error)
+    });
+  }
+});
+
 app.post('/api/generate', async (req, res) => {
   const installationId = req.headers['x-installation-id'];
   const ip = req.ip || req.socket.remoteAddress;
@@ -1200,57 +1335,42 @@ app.post('/api/generate', async (req, res) => {
         console.log(`\x1b[33m[Images] ⚠️  Ignoring ${clearedSlides.length} hallucinated user image reference${clearedSlides.length > 1 ? 's' : ''}: ${clearedSlides.join(', ')}\x1b[0m`);
       }
     } else {
-      // Validate that imageIndex values are within bounds
+      // Enforce: each user image can be used at most once, and only with valid indices
+      const imageLayouts = ['image_text', 'image_full'];
+      const imageLayoutsMap = {
+        image_text: 'bullet_points',
+        image_full: 'bullet_points',
+      };
+
+      const usedIndices = new Set();
+
       parsedResponse.slides.forEach((slide, idx) => {
-        if (slide.useImage && slide.imageIndex !== undefined) {
-          if (slide.imageIndex < 0 || slide.imageIndex >= actualUserImageCount) {
-            console.log(`\x1b[33m[Images] ⚠️  Invalid imageIndex ${slide.imageIndex} for slide "${slide.title || `Slide ${idx + 1}`}" (only ${actualUserImageCount} image${actualUserImageCount > 1 ? 's' : ''} provided) - clearing\x1b[0m`);
-            slide.useImage = false;
-            delete slide.imageIndex;
+        if (!slide.useImage || slide.imageIndex === undefined) return;
+
+        const index = slide.imageIndex;
+        const title = slide.title || `Slide ${idx + 1}`;
+
+        if (index < 0 || index >= actualUserImageCount) {
+          console.log(`\x1b[33m[Images] ⚠️  Invalid imageIndex ${index} for slide "${title}" (only ${actualUserImageCount} image${actualUserImageCount > 1 ? 's' : ''} provided) - clearing\x1b[0m`);
+          slide.useImage = false;
+          delete slide.imageIndex;
+        } else if (usedIndices.has(index)) {
+          console.log(`\x1b[33m[Images] ⚠️  Duplicate use of user image index ${index} on slide "${title}" - clearing to avoid repetition\x1b[0m`);
+          slide.useImage = false;
+          delete slide.imageIndex;
+          if (imageLayouts.includes(slide.layout)) {
+            slide.layout = imageLayoutsMap[slide.layout] || 'bullet_points';
           }
+        } else {
+          usedIndices.add(index);
         }
       });
-
-      // Enforce: maximum one slide per user image
-      const slidesWithUserImages = parsedResponse.slides.filter(
-        s => s.useImage && s.imageIndex !== undefined
-      );
-
-      if (slidesWithUserImages.length > actualUserImageCount) {
-        console.log(
-          `\x1b[33m[Images] ⚠️  AI created ${slidesWithUserImages.length} slides with user images but only ${actualUserImageCount} image${actualUserImageCount > 1 ? 's' : ''} provided - removing excess\x1b[0m`
-        );
-
-        let keptCount = 0;
-        const imageLayouts = ['image_text', 'image_full', 'bullet_points_image'];
-        const imageLayoutsMap = {
-          image_text: 'text_only',
-          image_full: 'bullet_points',
-          bullet_points_image: 'bullet_points',
-        };
-
-        parsedResponse.slides.forEach(slide => {
-          if (slide.useImage && slide.imageIndex !== undefined) {
-            if (keptCount >= actualUserImageCount) {
-              console.log(`  - Removing user image from slide "${slide.title}"`);
-              slide.useImage = false;
-              delete slide.imageIndex;
-
-              if (imageLayouts.includes(slide.layout)) {
-                slide.layout = imageLayoutsMap[slide.layout] || 'bullet_points';
-              }
-            } else {
-              keptCount++;
-            }
-          }
-        });
-      }
     }
     
     // Fetch images from Pexels for slides with imageSearch keywords
     if (process.env.PEXELS_API_KEY) {
       // Layouts that REQUIRE images (not just support them)
-      const imageLayouts = ['image_text', 'image_full', 'bullet_points_image'];
+      const imageLayouts = ['image_text', 'image_full'];
       
       // Count user-uploaded images that are already assigned to slides (PRIORITY)
       const slidesWithUserImages = actualUserImageCount > 0
@@ -1265,7 +1385,12 @@ app.post('/api/generate', async (req, res) => {
       let autoGeneratedCount = 0;
       
       parsedResponse.slides.forEach((slide) => {
-        if (imageLayouts.includes(slide.layout) && !slide.imageSearch && !slide.useImage) {
+        // Check if slide needs images but lacks proper imageSearch (empty string or missing)
+        const needsAutoGen = imageLayouts.includes(slide.layout) 
+          && !slide.useImage 
+          && (!slide.imageSearch || slide.imageSearch.trim() === '');
+        
+        if (needsAutoGen) {
           // Generate imageSearch from presentation title + slide title
           const fallbackSearch = [presentationTitle, slide.title]
             .filter(Boolean)
@@ -1274,12 +1399,12 @@ app.post('/api/generate', async (req, res) => {
           
           slide.imageSearch = fallbackSearch;
           autoGeneratedCount++;
-          console.log(`  - Slide "${slide.title}" (${slide.layout}) → auto-generated Pexels search: "${fallbackSearch}"`);
+          console.log(`  - Slide "${slide.title}" (${slide.layout}) → auto-generated: "${fallbackSearch}"`);
         }
       });
       
       if (autoGeneratedCount > 0) {
-        console.log(`\x1b[33m[Images] ⚠️  AI did not provide imageSearch for ${autoGeneratedCount} slide(s) - auto-generated from titles\x1b[0m`);
+        console.log(`\x1b[33m[Images] ⚠️  AI forgot imageSearch for ${autoGeneratedCount} slide(s) - auto-generated from titles\x1b[0m`);
       }
       
       // Track used photo IDs to prevent duplicates
@@ -1380,23 +1505,14 @@ app.post('/api/generate', async (req, res) => {
           console.log(`\x1b[33m[Images] ⚠️  No photos added (all ${slidesNeedingImages.length} requests failed)\x1b[0m`);
         }
       } else {
-        // Debug: Check if AI used image layouts at all
-        const imageLayoutSlides = parsedResponse.slides.filter(slide => imageLayouts.includes(slide.layout));
-        if (imageLayoutSlides.length > 0) {
-          console.log(`\x1b[33m[Images] ⚠️  AI used ${imageLayoutSlides.length} image layout${imageLayoutSlides.length > 1 ? 's' : ''} but forgot to add imageSearch keywords!\x1b[0m`);
-          imageLayoutSlides.forEach(slide => {
-            console.log(`  - "${slide.title}" (${slide.layout}) - missing imageSearch`);
-          });
-        } else {
-          console.log(`\x1b[33m[Images] ⚠️  AI did not use any image layouts (image_text, image_full, bullet_points_image)\x1b[0m`);
-        }
+        // No slides needed images after auto-generation/user images
+        console.log(`\x1b[36m[Images] ℹ️  No stock photos needed (slides use user images or text-only layouts)\x1b[0m`);
       }
       
       // Replace image layouts with non-image alternatives if no image is available
       const imageLayoutsMap = {
-        'image_text': 'text_only',
-        'image_full': 'bullet_points',
-        'bullet_points_image': 'bullet_points'
+        'image_text': 'bullet_points',
+        'image_full': 'bullet_points'
       };
       
       let replacedCount = 0;

@@ -23,7 +23,7 @@ function getSystemPrompt(config) {
     "slides": [
       {
         "title": "Slide Title",
-        "layout": "title_slide" | "bullet_points" | "bullet_points_image" | "two_column" | "quote" | "big_number" | "image_text" | "image_full" | "conclusion" | "questions",
+        "layout": "title_slide" | "bullet_points" | "two_column" | "quote" | "big_number" | "image_text" | "image_full" | "conclusion" | "questions",
         "content": ["Point 1", "Point 2"],
         "useImage": true,
         "imageIndex": 0,
@@ -35,11 +35,11 @@ function getSystemPrompt(config) {
   }
 
 IMAGE SEARCH KEYWORDS (CRITICAL - READ CAREFULLY):
-  - MANDATORY REQUIREMENT: You MUST include "imageSearch" keywords on AT LEAST 3-5 slides that use image_text, image_full, or bullet_points_image layouts
+  - MANDATORY REQUIREMENT: You MUST include "imageSearch" keywords on AT LEAST 3-5 slides that use image_text or image_full layouts
   - CRITICAL LANGUAGE RULE FOR imageSearch: The "imageSearch" field MUST ALWAYS be in ENGLISH, regardless of the presentation language. This is because the image search API (Pexels) works best with English keywords.
   - Example: If the presentation is in Russian about Moscow, use "imageSearch": "moscow kremlin" (English), NOT "москва кремль" (Russian)
   - Example: If the presentation is in Spanish about Barcelona, use "imageSearch": "barcelona sagrada familia" (English), NOT "barcelona sagrada familia" (Spanish is okay here but ensure proper English terms)
-  - Layouts that REQUIRE images (will auto-fetch from Pexels): image_text, image_full, bullet_points_image
+  - Layouts that REQUIRE images (will auto-fetch from Pexels): image_text, image_full
   - Layouts that CAN use images (but won't auto-fetch): two_column, conclusion (use these only with user-uploaded images)
   - WITHOUT imageSearch keywords on these layouts, NO IMAGES will be fetched and the presentation will be text-only
   - TOPIC-SPECIFIC KEYWORDS: Image search keywords MUST be directly related to the SPECIFIC TOPIC of the presentation, NOT generic business terms
@@ -93,30 +93,29 @@ DESIGN GUIDELINES:
   - LAYOUT USAGE:
   - FIRST SLIDE: MUST be "title_slide" (opening/cover slide)
   - SECOND SLIDE: MUST be "image_text" or "image_full" with imageSearch keywords (never start with text-only layouts)
-  - MINIMUM REQUIREMENT: You MUST use image_text, image_full, or bullet_points_image layouts on AT LEAST 30% of slides (excluding title and questions slides)
+  - MINIMUM REQUIREMENT: You MUST use image_text or image_full layouts on AT LEAST 30% of slides (excluding title and questions slides)
   - STRICT VARIETY RULE: Do NOT use the same layout type for more than 2 consecutive slides. Mix it up!
-  - LIMIT BULLET POINTS: Use "bullet_points" + "bullet_points_image" combined for MAXIMUM 40% of slides. Prefer visual layouts like "two_column", "big_number", "quote", or "image_text".
+  - LIMIT BULLET POINTS: Use "bullet_points" for MAXIMUM 40% of slides. Prefer visual layouts like "two_column", "big_number", "quote", or "image_text".
   - Use all the below layout examples based on the best applicability to the data you receive.
   - USER IMAGE RULES - READ CAREFULLY:
     ${hasImages ? `* YOU HAVE ${imageCount} USER-UPLOADED IMAGES
-    * CRITICAL: Each user image can only be used ONCE - do NOT reuse the same imageIndex multiple times
-    * STRICT LIMIT: You can create MAXIMUM ${imageCount} slides with image layouts ("image_text", "image_full", "bullet_points_image")
-    * Set "useImage": true and "imageIndex": 0 to ${imageCount - 1} on EXACTLY ${imageCount} slides (one per image)
-    * Example: If user provides 2 images, create MAXIMUM 2 slides with image layouts, not 3 or more
+    * CRITICAL: Each user image can only be used ONCE at most - do NOT reuse the same imageIndex on multiple slides
+    * STRICT LIMIT: You can create MAXIMUM ${imageCount} slides with image layouts ("image_text", "image_full")
+    * Set "useImage": true and "imageIndex": 0 to ${imageCount - 1} only on slides where an image genuinely adds value
+    * Example: If user provides 2 images, you can create up to 2 slides with user images. Use the images that best fit the content and avoid repetition.
     * DO NOT use "imageSearch" field when using user images - user images take absolute priority
-    * Distribute user images evenly across the presentation
-    * NEVER add imageSearch keywords - only use user-provided images
-    * For remaining slides, use text-only layouts (bullet_points, two_column, quote, big_number, conclusion)` : `* YOU HAVE ZERO USER-UPLOADED IMAGES
+    * Distribute any used user images evenly across the presentation
+    * NEVER add imageSearch keywords for user images - only use user-provided images
+    * It's acceptable to leave some user images unused if they are not helpful for the narrative. For remaining slides, use text-only layouts (bullet_points, two_column, quote, big_number, conclusion)` : `* YOU HAVE ZERO USER-UPLOADED IMAGES
     * NEVER set "useImage": true or include "imageIndex" field
     * MUST use "imageSearch" keywords for stock photos from Pexels
     * MINIMUM IMAGES: Include imageSearch on AT LEAST 3-5 slides with image layouts`}
-  - CRITICAL IMAGE RULE: When you use layouts "image_text", "image_full", or "bullet_points_image" WITHOUT user images, you MUST ALWAYS include the "imageSearch" field with topic-specific ENGLISH keywords. These layouts CANNOT work without images. Example: {"layout": "image_text", "imageSearch": "vostok 1 spacecraft", ...}
-  - WARNING: If you use image_text, image_full, or bullet_points_image WITHOUT the imageSearch field, the slide will fail and be replaced with a text-only layout. NEVER use these layouts without imageSearch.
-  - Layouts that REQUIRE images and will auto-fetch: image_text (dedicated image slide), image_full (full-screen), bullet_points_image (bullets with image support)
+  - CRITICAL IMAGE RULE: When you use layouts "image_text" or "image_full" WITHOUT user images, you MUST ALWAYS include the "imageSearch" field with topic-specific ENGLISH keywords. These layouts CANNOT work without images. Example: {"layout": "image_text", "imageSearch": "vostok 1 spacecraft", ...}
+  - WARNING: If you use image_text or image_full WITHOUT the imageSearch field, the slide will fail and be replaced with a text-only layout. NEVER use these layouts without imageSearch.
+  - Layouts that REQUIRE images and will auto-fetch: image_text (image + bullet points), image_full (full-screen)
   - Layouts that CAN use images (user-uploaded only): two_column (image in one column), conclusion (summary with visual) - do NOT add imageSearch to these
    - title_slide: Opening slide, bold title with primaryColor background, white text (no images on title slides)
    - bullet_points: Text-only lists (max 5 points), secondaryColor background, textColor content. Three visual variations for variety. NO IMAGES on this layout.
-   - bullet_points_image: Bullet point lists WITH an accompanying image for visual support. MANDATORY: Must include "imageSearch" field with topic-specific keywords (e.g., "imageSearch": "vostok 1 rocket launch"). Image on left, text on right. Use when points need visual context.
    - two_column: Comparisons/parallel content, white background, divided layout. CAN INCLUDE IMAGES: One column can contain an image if useImage=true. Use for pros/cons, before/after, or side-by-side points. STRICT RULE: This slide MUST have at least 2 items in the content array.
    - quote: Impactful statements - content[0] MUST be the actual quote text, content[1] is the author/source. Use primaryColor background, large white text, italic. Only use if you have an actual quotation from someone. (no images)
    - big_number: Key metrics/statistics. STRICT RULES: content[0] = ONLY the bare number (e.g. "42", "95%", "1.5M"), NOTHING ELSE. content[1] = SHORT label (2-3 words max, e.g. "active users", "growth rate"). The number will be displayed at a MODERATE size (not gigantic), and the label will be smaller below it. NEVER put full sentences, multiple lines, or long phrases in either field. Keep it minimal. Example: content[0]="15", content[1]="minutes" (NOT "15 minutes a beaver can hold its breath").
@@ -127,20 +126,21 @@ DESIGN GUIDELINES:
    - Add sources of information as the last slide or few, if applicable
 
 3. ${hasImages ? `IMAGE USAGE - CRITICAL (${imageCount} images provided):
-  - Each image MUST be used EXACTLY ONCE - no duplicates allowed
+  - Each individual user image may be used AT MOST ONCE - no duplicates of the same imageIndex across slides
+  - You are NOT required to use all images. Choose only the images that clearly support or enhance specific slides.
   - Keep aspect ratio of images intact, don't stretch or distort
-  - Set "useImage": true and "imageIndex": 0 to ${imageCount - 1} on EXACTLY ${imageCount} different slides
-  - Create MAXIMUM ${imageCount} slides with image layouts (image_text, image_full, bullet_points_image)
+  - When using user images, set "useImage": true and assign a unique "imageIndex" from 0 to ${imageCount - 1} for each used image
+  - Create MAXIMUM ${imageCount} slides with user images (image_text, image_full, or two_column/conclusion with user images)
   - DO NOT add "imageSearch" field when using user images
   - Use "image_text" for images that need explanation or context
   - Use "image_full" ONLY for truly exceptional, dramatic images that warrant full-screen display
-  - Distribute images evenly throughout presentation (don't cluster all images together)
+  - Distribute used images evenly throughout presentation (don't cluster all image slides together)
   - Place images strategically between text-heavy slides to maintain visual interest
   - Match image placement with related content when possible` : 'TEXT FOCUS: Use strong typography, varied layouts, and visual hierarchy through color and emphasis. Use imageSearch keywords for Pexels stock photos on at least 3-5 slides.'}
 
 4. STRUCTURE:
-   - First slide: MUST be title_slide
-   - Create as many slides as needed to properly cover the content (typically 10-25 slides)${hasImages ? `, ensuring ALL ${imageCount} images are used` : ''}
+  - First slide: MUST be title_slide
+  - Create as many slides as needed to properly cover the content (typically 10-25 slides)${hasImages ? `, using user images only where they genuinely improve clarity or impact` : ''}
    - Quality over quantity: Don't overcrowd slides - split content across multiple slides if needed
    - Aim for 3-5 key points per slide maximum
    - Vary layouts to maintain engagement (don't use same layout 3+ times in a row)
@@ -188,7 +188,7 @@ function getUserPrompt(text, config) {
   const { hasImages, imageCount } = config;
 
   if (hasImages) {
-    return `Create a visually engaging presentation from this content:\n\n${text}\n\nYou have ${imageCount} user-uploaded images to incorporate into the presentation. Make sure to use EVERY single one of them - they MUST appear in the final presentation.`;
+    return `Create a visually engaging presentation from this content:\n\n${text}\n\nYou have ${imageCount} user-uploaded images available for the presentation. Use only the images that genuinely enhance specific slides, and never reuse the same imageIndex on multiple slides. It is acceptable to leave some user images unused if they are not helpful.`;
   } else {
     return `Create a visually engaging presentation from this content:\n\n${text}\n\nNo user-provided images. For slides that would benefit from visuals, add an "imageSearch" field with 2-4 TOPIC-SPECIFIC keywords that directly relate to the MAIN SUBJECT of this presentation. 
 
@@ -199,7 +199,7 @@ Examples:
 - If about "Climate Change": Use "melting glaciers arctic", "renewable energy solar", "forest deforestation"
 - If about "Ancient Egypt": Use "pyramids giza egypt", "egyptian hieroglyphics", "nile river egypt"
 
-DO NOT use generic terms like "business meeting" or "teamwork" unless that IS the actual topic. The system will auto-fetch license-free stock photos from Pexels for these layouts ONLY: image_text, image_full, bullet_points_image. Include imageSearch on AT LEAST 3-5 slides using these layouts.`;
+DO NOT use generic terms like "business meeting" or "teamwork" unless that IS the actual topic. The system will auto-fetch license-free stock photos from Pexels for these layouts ONLY: image_text, image_full. Include imageSearch on AT LEAST 3-5 slides using these layouts.`;
   }
 }
 
