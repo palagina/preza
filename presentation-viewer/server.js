@@ -96,9 +96,19 @@ app.get('/api/presentations/:id/download', async (req, res) => {
     // Decode base64 to binary
     const buffer = Buffer.from(presentation.fileData, 'base64');
     
+    // Sanitize filename: remove or replace invalid characters for headers
+    // Remove control characters, quotes, backslashes, and other problematic chars
+    const sanitizedFileName = (presentation.fileName || 'presentation.pptx')
+      .replace(/[\x00-\x1F\x7F"\\]/g, '') // Remove control chars, quotes, backslashes
+      .replace(/[<>:"|?*]/g, '_') // Replace filesystem-unsafe chars with underscore
+      .trim();
+    
+    // Encode filename properly for Content-Disposition (RFC 5987)
+    const encodedFileName = encodeURIComponent(sanitizedFileName);
+    
     // Set headers for file download
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
-    res.setHeader('Content-Disposition', `attachment; filename="${presentation.fileName}"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${sanitizedFileName}"; filename*=UTF-8''${encodedFileName}`);
     res.setHeader('Content-Length', buffer.length);
     
     res.send(buffer);

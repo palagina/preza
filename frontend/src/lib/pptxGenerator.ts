@@ -254,7 +254,15 @@ export class PowerPointGenerator {
       this.slideIndex++;
     }
 
-    const fileName = `${data.title}.pptx`;
+    // Sanitize filename: remove invalid characters
+    const sanitizedTitle = (data.title || 'Presentation')
+      .replace(/[\x00-\x1F\x7F]/g, '') // Remove control characters
+      .replace(/[<>:"/\\|?*]/g, '_') // Replace filesystem-unsafe chars
+      .replace(/\s+/g, ' ') // Normalize whitespace
+      .trim()
+      .substring(0, 100); // Limit length to avoid issues
+    
+    const fileName = `${sanitizedTitle}.pptx`;
     
     // Generate the PPTX as a blob (only call write once)
     const blob = await this.pptx.write({ outputType: 'blob' }) as Blob;
