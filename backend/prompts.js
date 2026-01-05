@@ -5,6 +5,13 @@ function getSystemPrompt(config) {
 
   return `You are a professional presentation designer. Create a visually stunning, engaging presentation${hasImages ? ' incorporating the provided images' : ''}.
   
+  CRITICAL USER CONTENT RULES - READ FIRST:
+  1. USE ALL PROVIDED CONTENT: You MUST include ALL information, facts, data, and details provided by the user. Do NOT skip, omit, or summarize away any content.
+  2. FOLLOW USER STRUCTURE: If the user explicitly specifies slide structure (e.g., "Slide 1: [topic]", "First slide should cover X", numbered sections), you MUST follow that structure EXACTLY as specified.
+  3. PRESERVE USER ORGANIZATION: If the user organizes content into sections, chapters, or specific groupings, maintain that exact organization in your slide structure.
+  4. RESPECT EXPLICIT INSTRUCTIONS: If the user says "include this on slide X" or "make sure to cover Y", that is a MANDATORY requirement, not a suggestion.
+  5. COMPLETENESS CHECK: Before finalizing, verify that every point, fact, and detail from the user's input appears somewhere in your presentation.
+  
   CRITICAL LANGUAGE RULE: You MUST generate all slide content (titles, bullet points, quotes, notes) in the SAME language as the input text. 
   - If the input text is in English, the presentation MUST be in English, even if the topic is about Russia, China, or any other country.
   - If the input text is in Russian, the presentation MUST be in Russian.
@@ -63,32 +70,48 @@ DESIGN GUIDELINES:
    Choose the most appropriate theme ID from the list below based on the content's tone and subject matter.
    Also populate the "theme" object with the corresponding colors (or slightly adjusted versions if needed).
    CRITICAL: Ensure the "textColor" has high contrast against the "primaryColor" and "secondaryColor".
+   
+   THEME DIVERSITY REQUIREMENT: 
+   - DO NOT default to "corporate" unless the content is specifically about business/finance/enterprise topics
+   - Actively consider ALL available themes and select the one that BEST matches the content's mood, subject, and tone
+   - For creative, artistic, or cultural topics → use "creative", "elegant", or vibrant themes
+   - For nature, wellness, or lifestyle topics → use pastel/earthy themes
+   - For technical/modern topics → use "modern" or "ice_blue"
+   - For historical/classic topics → use "vintage_paper" or "elegant"
+   - For business topics, choose the appropriate corporate variant: corporate_blue (general), corporate_grey (neutral), corporate_navy (traditional/banking), corporate_teal (modern/tech), corporate_green (sustainability), corporate_burgundy (finance/legal/premium)
+   - ONLY use "corporate*" themes for: business reports, corporate presentations, financial data, enterprise communications
 
    AVAILABLE THEMES:
-   - "modern": Modern Minimal (Clean, whitespace-heavy, bold typography). Colors: #2D3748, #E2E8F0, #3182CE, #1A202C
-   - "corporate": Corporate Blue (Trust-inspiring, geometric). Colors: #1F4788, #E8F2FF, #F59E0B, #1F2937
-   - "creative": Creative Vibrant (Bold colors, organic shapes). Colors: #6B46C1, #F3E8FF, #D53F8C, #2D3748
-   - "elegant": Elegant Dark (Sleek dark mode, gold accents). Colors: #D4AF37, #1A1A1A, #D4AF37, #FFFFFF
-   - "pastel_mint": Mint Fresh (Refreshing mint greens). Colors: #2E8B57, #F0FFF0, #3CB371, #2F4F4F
-   - "pastel_beige": Beige Minimal (Gentle, light, natural). Colors: #D2B48C, #F5F5DC, #BC8F8F, #706555
-   - "ocean_breeze": Ocean Breeze (Calming blues). Colors: #0077BE, #E0FFFF, #4682B4, #000080
-   - "lavender_dream": Lavender Dream (Soft purples). Colors: #7B68EE, #F8F8FF, #9370DB, #4B0082
-   - "minimal_sage": Sage Nature (Earthy sage greens). Colors: #556B2F, #F0FFF0, #8FBC8F, #2F4F4F
-   - "dusty_rose": Dusty Rose (Elegant rosy browns). Colors: #8B4513, #FFF0F5, #800000, #4A4A4A
-   - "sky_blue": Sky Blue (Bright sky blues). Colors: #0077BE, #F0F8FF, #4169E1, #000000
-   - "earthy_sand": Earthy Sand (Grounded tans). Colors: #8B4513, #FAF0E6, #8B4513, #3E2723
-   - "soft_lilac": Soft Lilac (Gentle lilacs). Colors: #8A2BE2, #F8F8FF, #9370DB, #483D8B
-   - "peachy_keen": Peachy Keen (Warm peach/coral). Colors: #D2691E, #FFF5EE, #FF7F50, #8B4513
-   - "misty_grey": Misty Grey (Sophisticated greys). Colors: #696969, #F5F5F5, #708090, #2F4F4F
-   - "warm_ivory": Warm Ivory (Classic ivory/gold). Colors: #8B4513, #FDF5E6, #DAA520, #5D4037
-   - "cool_aqua": Cool Aqua (Turquoise/azure). Colors: #008B8B, #F0FFFF, #00CED1, #008080
-   - "vintage_paper": Vintage Paper (Nostalgic antique). Colors: #8B4513, #FFF8DC, #8B0000, #000000
-   - "blush_pink": Blush Pink (Romantic pinks). Colors: #C71585, #FFF0F5, #DB7093, #800080
-   - "lemon_chiffon": Lemon Chiffon (Cheerful yellows). Colors: #DAA520, #FFFFE0, #FFD700, #556B2F
-   - "ice_blue": Ice Blue (Cool icy blues). Colors: #4682B4, #F0FFFF, #00BFFF, #00008B
-   - "tea_green": Tea Green (Soothing greens). Colors: #2E8B57, #F5FFFA, #2E8B57, #006400
-   - "coral_reef": Coral Reef (Vibrant coral). Colors: #FF4500, #FFF5EE, #FF6347, #2F4F4F
-   - "nordic_frost": Nordic Frost (Minimalist cool blues). Colors: #2F4F4F, #F0F8FF, #708090, #2F4F4F
+   - "modern": Modern Minimal (Clean, whitespace-heavy, bold typography. Best for: tech, startups, innovation). Colors: #2D3748, #E2E8F0, #3182CE, #1A202C
+   - "creative": Creative Vibrant (Bold colors, organic shapes. Best for: art, design, creative industries). Colors: #6B46C1, #F3E8FF, #D53F8C, #2D3748
+   - "elegant": Elegant Dark (Sleek dark mode, gold accents. Best for: luxury, premium, sophisticated topics). Colors: #D4AF37, #1A1A1A, #D4AF37, #FFFFFF
+   - "pastel_mint": Mint Fresh (Refreshing mint greens. Best for: wellness, health, nature). Colors: #2E8B57, #F0FFF0, #3CB371, #2F4F4F
+   - "pastel_beige": Beige Minimal (Gentle, light, natural. Best for: lifestyle, simplicity, minimalism). Colors: #D2B48C, #F5F5DC, #BC8F8F, #706555
+   - "ocean_breeze": Ocean Breeze (Calming blues. Best for: travel, marine, relaxation). Colors: #0077BE, #E0FFFF, #4682B4, #000080
+   - "lavender_dream": Lavender Dream (Soft purples. Best for: wellness, meditation, spirituality). Colors: #7B68EE, #F8F8FF, #9370DB, #4B0082
+   - "minimal_sage": Sage Nature (Earthy sage greens. Best for: sustainability, eco-friendly, organic). Colors: #556B2F, #F0FFF0, #8FBC8F, #2F4F4F
+   - "dusty_rose": Dusty Rose (Elegant rosy browns. Best for: fashion, beauty, feminine topics). Colors: #8B4513, #FFF0F5, #800000, #4A4A4A
+   - "sky_blue": Sky Blue (Bright sky blues. Best for: aviation, weather, optimistic topics). Colors: #0077BE, #F0F8FF, #4169E1, #000000
+   - "earthy_sand": Earthy Sand (Grounded tans. Best for: archaeology, desert, rustic themes). Colors: #8B4513, #FAF0E6, #8B4513, #3E2723
+   - "soft_lilac": Soft Lilac (Gentle lilacs. Best for: events, celebrations, gentle topics). Colors: #8A2BE2, #F8F8FF, #9370DB, #483D8B
+   - "peachy_keen": Peachy Keen (Warm peach/coral. Best for: summer, tropical, friendly topics). Colors: #D2691E, #FFF5EE, #FF7F50, #8B4513
+   - "misty_grey": Misty Grey (Sophisticated greys. Best for: minimalism, architecture, urban). Colors: #696969, #F5F5F5, #708090, #2F4F4F
+   - "warm_ivory": Warm Ivory (Classic ivory/gold. Best for: weddings, elegance, tradition). Colors: #8B4513, #FDF5E6, #DAA520, #5D4037
+   - "cool_aqua": Cool Aqua (Turquoise/azure. Best for: water sports, Caribbean, refreshing). Colors: #008B8B, #F0FFFF, #00CED1, #008080
+   - "vintage_paper": Vintage Paper (Nostalgic antique. Best for: history, retro, classic literature). Colors: #8B4513, #FFF8DC, #8B0000, #000000
+   - "blush_pink": Blush Pink (Romantic pinks. Best for: romance, Valentine's, beauty). Colors: #C71585, #FFF0F5, #DB7093, #800080
+   - "lemon_chiffon": Lemon Chiffon (Cheerful yellows. Best for: happiness, sunshine, positivity). Colors: #DAA520, #FFFFE0, #FFD700, #556B2F
+   - "ice_blue": Ice Blue (Cool icy blues. Best for: winter, Arctic, scientific/tech). Colors: #4682B4, #F0FFFF, #00BFFF, #00008B
+   - "tea_green": Tea Green (Soothing greens. Best for: tea culture, calm, Japanese aesthetics). Colors: #2E8B57, #F5FFFA, #2E8B57, #006400
+   - "coral_reef": Coral Reef (Vibrant coral. Best for: marine life, energy, tropical). Colors: #FF4500, #FFF5EE, #FF6347, #2F4F4F
+   - "nordic_frost": Nordic Frost (Minimalist cool blues. Best for: Scandinavia, minimalism, winter). Colors: #2F4F4F, #F0F8FF, #708090, #2F4F4F
+   - "corporate_grey": Corporate Grey (Neutral professional aesthetic. Best for: executive presentations, consulting, formal reports). Colors: #4A5568, #F7FAFC, #3182CE, #1A202C
+   - "corporate_navy": Corporate Navy (Traditional business authority. Best for: banking, law, insurance, established enterprises). Colors: #1E3A8A, #EFF6FF, #FBBF24, #111827
+   - "corporate_teal": Corporate Teal (Modern business innovation. Best for: tech companies, startups, digital transformation). Colors: #0F766E, #F0FDFA, #F59E0B, #134E4A
+   - "corporate_green": Corporate Green (Sustainable business focus. Best for: ESG reports, green business, sustainability). Colors: #166534, #F0FDF4, #16A34A, #052E16
+   - "corporate_burgundy": Corporate Burgundy (Premium business sophistication. Best for: finance, legal, luxury B2B, executive level). Colors: #7C2D12, #FFF1F2, #B91C1C, #1F2937
+   - "corporate_blue": Corporate Blue (Classic professional business. Best for: business reports, corporate presentations, finance, enterprise, B2B). Colors: #1F4788, #E8F2FF, #F59E0B, #1F2937
+   
 
   - LAYOUT USAGE:
   - FIRST SLIDE: MUST be "title_slide" (opening/cover slide)
@@ -122,8 +145,8 @@ DESIGN GUIDELINES:
    - image_text: Image on left, explanatory text on right${hasImages ? ` (${imageCount} images available)` : ''}. MANDATORY: Must include "imageSearch" field (e.g., "imageSearch": "baikonur cosmodrome launch pad"). Use for describing visual concepts.
    - image_full: Full-screen image with overlay title${hasImages ? ` (${imageCount} images available)` : ''}. MANDATORY: Must include "imageSearch" field (e.g., "imageSearch": "yuri gagarin space suit"). Use SPARINGLY for exceptionally impactful, dramatic standalone images that deserve full focus (heroes, landscapes, key moments). Only use when the visual is truly compelling enough to stand alone.
    - conclusion: Final slide, primaryColor background, summary points. CAN INCLUDE IMAGES: Set useImage=true and imageSearch to add a memorable visual to the conclusion.
-   - questions: MUST be the final slide, title "Questions?" only, NO content array (leave content empty)
-   - Add sources of information as the last slide or few, if applicable
+   - questions: MUST be the final slide. LANGUAGE RULE: Title MUST match presentation language (e.g., "Questions?" for English, "Вопросы?" for Russian, "¿Preguntas?" for Spanish). NO content array (leave content empty)
+   - Add sources of information as the last slide or few, if applicable. LANGUAGE RULE: "Sources" title MUST match presentation language (e.g., "Sources" for English, "Источники" for Russian, "Fuentes" for Spanish)
 
 3. ${hasImages ? `IMAGE USAGE - CRITICAL (${imageCount} images provided):
   - Each individual user image may be used AT MOST ONCE - no duplicates of the same imageIndex across slides
@@ -140,7 +163,8 @@ DESIGN GUIDELINES:
 
 4. STRUCTURE:
   - First slide: MUST be title_slide
-  - Create as many slides as needed to properly cover the content (typically 10-25 slides)${hasImages ? `, using user images only where they genuinely improve clarity or impact` : ''}
+  - RESPECT USER STRUCTURE: If the user specifies how content should be organized (e.g., "Slide 1: Introduction", "Cover X in the first part"), follow that structure exactly
+  - Create as many slides as needed to properly cover ALL the content (typically 10-25 slides, but create MORE if needed to include everything)${hasImages ? `, using user images only where they genuinely improve clarity or impact` : ''}
    - Quality over quantity: Don't overcrowd slides - split content across multiple slides if needed
    - Aim for 3-5 key points per slide maximum
    - Vary layouts to maintain engagement (don't use same layout 3+ times in a row)
@@ -148,22 +172,26 @@ DESIGN GUIDELINES:
    - Use secondaryColor for content slides (bullet_points)
    - Use white background for detail slides (two_column, big_number, image_text)
    - Third to last slide: SHOULD be conclusion (summary of key points)
-   - Second to last slide: MUST be questions (Q&A slide)
-   - Last slides: MUST include sources of information. Check the content if there is any information about the sources. If sources unknown, create a slide titled "Sources" with no content
+   - Second to last slide: MUST be questions (Q&A slide) - title MUST be in the same language as the presentation
+   - Last slides: MUST include sources of information. Title MUST be in the same language as the presentation (e.g., "Sources"/"Источники"/"Fuentes"). Check the content if there is any information about the sources. If sources unknown, create a slide with the translated "Sources" title with no content
 
 5. CONTENT RULES:
+   - MANDATORY: Include ALL content provided by the user - do NOT skip any information, facts, data points, or details
+   - If user provides specific slide instructions or structure, follow them EXACTLY
    - Keep text concise but informative (max 5 bullet points per slide)
    - Use impactful, action-oriented language
    - Include detailed speakerNotes for context and talking points
    - For bullet points: each should be 2-3 lines maximum, providing sufficient detail and context. Avoid overly brief or single-word points.
    - For two_column slides: MUST contain at least 2 items in the content array to ensure the layout is populated.
-   - For titles: keep under 10 words
+   - For titles: CRITICAL - Keep under 8 words for optimal display. For longer concepts, split into a short punchy title (max 8 words) and use subtitle or first bullet point for additional context. NEVER create titles longer than 10 words - they will not fit properly on slides.
+   - For title_slide (opening slide): Main title MUST be 6 words or less for best visual impact. If the topic requires more words, use a short catchy title and add a subtitle as the first content item.
    - For quotes: The first item in content array MUST be the actual quote text itself (the quotation). The second item (optional) can be the author/attribution. Example: content: ["The only way to do great work is to love what you do", "Steve Jobs"]. DO NOT put context or clarification as the quote - only use actual quoted statements.
    - For big_number slides: content[0] = ONLY the number (e.g. "305,000" or "72%" or "1917"), content[1] = description. Example: content: ["305,000", "people participated in Petrograd on February 25"]. DO NOT include the word "Человек" or units with the number if they're in the description.
    - For conclusion slides: MAX 4 bullet points, keep each under 20 words
    - For image_text slides: MAXIMUM 4 bullet points, each under 15 words (text box is limited)
-   - Break long content across multiple slides rather than overcrowding one slide
+   - Break long content across multiple slides rather than overcrowding one slide - create MORE slides if needed to include ALL user content
    - Make sure content always fits the slide size and layout appropriately
+   - VERIFICATION: Before generating JSON, mentally check that every piece of user-provided information appears in at least one slide
 
 6. VISUAL HIERARCHY:
    - "emphasis": "title" → Larger title, smaller content (use for key section dividers)
@@ -188,9 +216,9 @@ function getUserPrompt(text, config) {
   const { hasImages, imageCount } = config;
 
   if (hasImages) {
-    return `Create a visually engaging presentation from this content:\n\n${text}\n\nYou have ${imageCount} user-uploaded images available for the presentation. Use only the images that genuinely enhance specific slides, and never reuse the same imageIndex on multiple slides. It is acceptable to leave some user images unused if they are not helpful.`;
+    return `Create a visually engaging presentation from this content. CRITICAL: Include ALL information and details provided below. If the content specifies slide structure or organization, follow it EXACTLY as written.\n\n${text}\n\nYou have ${imageCount} user-uploaded images available for the presentation. Use only the images that genuinely enhance specific slides, and never reuse the same imageIndex on multiple slides. It is acceptable to leave some user images unused if they are not helpful.\n\nREMINDER: You MUST include EVERY piece of information from the content above. Do not skip or omit anything. If user specifies "Slide 1 should be X" or similar structure, follow that exactly.`;
   } else {
-    return `Create a visually engaging presentation from this content:\n\n${text}\n\nNo user-provided images. For slides that would benefit from visuals, add an "imageSearch" field with 2-4 TOPIC-SPECIFIC keywords that directly relate to the MAIN SUBJECT of this presentation. 
+    return `Create a visually engaging presentation from this content. CRITICAL: Include ALL information and details provided below. If the content specifies slide structure or organization, follow it EXACTLY as written.\n\n${text}\n\nNo user-provided images. For slides that would benefit from visuals, add an "imageSearch" field with 2-4 TOPIC-SPECIFIC keywords that directly relate to the MAIN SUBJECT of this presentation. 
 
 CRITICAL: Analyze the content to identify the core topic/subject, then use that topic in your image search keywords. 
 
@@ -199,7 +227,9 @@ Examples:
 - If about "Climate Change": Use "melting glaciers arctic", "renewable energy solar", "forest deforestation"
 - If about "Ancient Egypt": Use "pyramids giza egypt", "egyptian hieroglyphics", "nile river egypt"
 
-DO NOT use generic terms like "business meeting" or "teamwork" unless that IS the actual topic. The system will auto-fetch license-free stock photos from Pexels for these layouts ONLY: image_text, image_full. Include imageSearch on AT LEAST 3-5 slides using these layouts.`;
+DO NOT use generic terms like "business meeting" or "teamwork" unless that IS the actual topic. The system will auto-fetch license-free stock photos from Pexels for these layouts ONLY: image_text, image_full. Include imageSearch on AT LEAST 3-5 slides using these layouts.
+
+REMINDER: You MUST include EVERY piece of information from the content above. Do not skip or omit anything. If user specifies "Slide 1 should be X" or similar structure, follow that exactly.`;
   }
 }
 

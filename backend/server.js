@@ -354,22 +354,25 @@ async function getStats() {
       const sevenDaysAgo = new Date(todayDate);
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
       
-      // Aggregate by date to handle any duplicates, then limit to 7 days
+      // Aggregate by date using date truncation to handle timezone/time differences
       const dailyStats = await statsCollection.aggregate([
         { $match: { date: { $gte: sevenDaysAgo } } },
         { 
           $group: {
-            _id: '$date',
+            _id: {
+              $dateToString: { format: "%Y-%m-%d", date: "$date" }
+            },
             success: { $sum: '$success' },
             failure: { $sum: '$failure' },
-            total: { $sum: '$total' }
+            total: { $sum: '$total' },
+            dateObj: { $first: '$date' }
           }
         },
         { $sort: { _id: -1 } },
         { $limit: 7 },
         { 
           $project: {
-            date: '$_id',
+            date: '$dateObj',
             success: 1,
             failure: 1,
             total: 1,
@@ -1074,7 +1077,8 @@ app.post('/api/generate', async (req, res) => {
   // Check if we should track this user
   const shouldTrack = installationId && validateInstallationId(installationId);
   
-  console.log('\n================== NEW REQUEST ==================');
+  console.log('\n' + '─'.repeat(80));
+  console.log('🔵 NEW REQUEST');
   
   if (!shouldTrack) {
     console.log(`[No Tracking] Request from IP ${ip} without valid installation ID`);
@@ -1650,68 +1654,23 @@ app.post('/api/generate', async (req, res) => {
     presentationData.slideCount = parsedResponse.slides?.length || 0;
     
     // Success logging
-    console.log('\x1b[32m✅ PRESENTATION SUCCESSFULLY DOWNLOADED\x1b[0m');
-    console.log('User:', installationId || 'untracked');
-    console.log('Model:', usedModel);
-    console.log('Theme:', parsedResponse.themeId);
-    console.log('Input types:', presentationData.types.join(' + '));
-    console.log('Slide count:', presentationData.slideCount);
+    const inputDetails = [];
+    if (presentationData.textPreview) inputDetails.push(`Text: "${presentationData.textPreview}"`);
+    if (presentationData.fileName) inputDetails.push(`Doc: ${presentationData.fileName}`);
+    if (presentationData.imageNames) inputDetails.push(`Images: ${presentationData.imageNames.join(', ')}`);
     
-    // Log input details
-    if (presentationData.textPreview) {
-      console.log('Text input:', presentationData.textPreview);
-    }
-    if (presentationData.fileName) {
-      console.log('Document:', presentationData.fileName);
-    }
-    if (presentationData.imageNames) {
-      console.log('Images:', presentationData.imageNames);
-    }
+    console.log(`\x1b[32m✅ SUCCESS\x1b[0m | User: ${installationId || 'untracked'} | Model: ${usedModel} | Theme: ${parsedResponse.themeId} | Slides: ${presentationData.slideCount} | Input: ${presentationData.types.join('+')}${inputDetails.length > 0 ? ' | ' + inputDetails.join(' | ') : ''}`);
     
     // Track success statistics (exclude developer installations)
     await trackPresentationStats('success', installationId);
     
-    // Log slide content for debugging
-    if (parsedResponse && Array.isArray(parsedResponse.slides)) {
-      console.log('\n\x1b[36m📊 SLIDE CONTENT\x1b[0m');
-      parsedResponse.slides.forEach((slide, index) => {
-        console.log(`  \x1b[34mSlide ${index + 1}:\x1b[0m [${slide.layout}] ${slide.title}`);
-        if (Array.isArray(slide.content) && slide.content.length > 0) {
-          const preview = slide.content.join(' | ').substring(0, 150);
-          console.log(`    Content: ${preview}${slide.content.join(' | ').length > 150 ? '...' : ''}`);
-        }
-        // Log image info if present (include search key used for stock images)
-        if (slide.useImage && slide.imageData) {
-          const keyPart = slide.imageSearchUsed ? ` (key: "${slide.imageSearchUsed}")` : '';
-          console.log(`    \x1b[35m📷 Image: ${slide.imageCredit || 'Stock photo'}${keyPart}\x1b[0m`);
-          // Log the image link for stock photos
-          if (slide.imageCreditUrl) {
-            console.log(`    \x1b[35m🔗 Image Link: ${slide.imageCreditUrl}\x1b[0m`);
-          }
-        } else if (slide.useImage && slide.imageIndex !== undefined) {
-          console.log(`    \x1b[35m📷 Image: User-uploaded (index ${slide.imageIndex})\x1b[0m`);
-          // Log the image name if available
-          if (imageNames && Array.isArray(imageNames) && imageNames[slide.imageIndex]) {
-            console.log(`    \x1b[35m🔗 Image Name: ${imageNames[slide.imageIndex]}\x1b[0m`);
-          }
-        }
-      });
-    }
-    
     // Display statistics
     const stats = await getStats();
-    console.log('\n\x1b[35m📈 PRESENTATION STATISTICS\x1b[0m');
-    
-    // Show past 7 days individually
-    if (stats.last7days && stats.last7days.length > 0) {
-      stats.last7days.forEach((day) => {
-        const date = new Date(day.date);
-        const dateStr = `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
-        console.log(`  ${dateStr}: \x1b[32m${day.success}✓\x1b[0m, \x1b[31m${day.failure}✗\x1b[0m, Total: \x1b[1m${day.total}\x1b[0m`);
-      });
-    }
-    
-    console.log('\n==================================================\n');
+    console.log('\x1b[35m📈 Stats:\x1b[0m', stats.last7days.map(d => {
+      const date = new Date(d.date);
+      return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}: ${d.success}✓/${d.failure}✗`;
+    }).join(' | '));
+    console.log('─'.repeat(80) + '\n');
     
     const response = {
       success: true,
@@ -1735,26 +1694,18 @@ app.post('/api/generate', async (req, res) => {
     return res.status(200).json(response);
 
   } catch (error) {
-    console.error('\x1b[31m❌ PRESENTATION GENERATION FAILED\x1b[0m');
-    console.error('Error:', error.message);
+    console.error(`\x1b[31m❌ FAILED\x1b[0m | User: ${installationId || 'untracked'} | Error: ${error.message}`);
     
     // Track failure statistics (exclude developer installations)
     await trackPresentationStats('failure', installationId);
     
     // Display statistics after failure
     const stats = await getStats();
-    console.log('\n\x1b[35m📈 PRESENTATION STATISTICS\x1b[0m');
-    
-    // Show past 7 days individually
-    if (stats.last7days && stats.last7days.length > 0) {
-      stats.last7days.forEach((day) => {
-        const date = new Date(day.date);
-        const dateStr = `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`;
-        console.log(`  ${dateStr}: \x1b[32m${day.success}✓\x1b[0m, \x1b[31m${day.failure}✗\x1b[0m, Total: \x1b[1m${day.total}\x1b[0m`);
-      });
-    }
-    
-    console.log('\n==================================================\n');
+    console.log('\x1b[35m📈 Stats:\x1b[0m', stats.last7days.map(d => {
+      const date = new Date(d.date);
+      return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}: ${d.success}✓/${d.failure}✗`;
+    }).join(' | '));
+    console.log('─'.repeat(80) + '\n');
     
     if (res.headersSent) {
       console.warn('[Warning] Response already sent (likely timeout), skipping error response');
