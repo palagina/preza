@@ -71,47 +71,52 @@ DESIGN GUIDELINES:
    Also populate the "theme" object with the corresponding colors (or slightly adjusted versions if needed).
    CRITICAL: Ensure the "textColor" has high contrast against the "primaryColor" and "secondaryColor".
    
-   THEME DIVERSITY REQUIREMENT: 
-   - DO NOT default to "corporate" unless the content is specifically about business/finance/enterprise topics
-   - Actively consider ALL available themes and select the one that BEST matches the content's mood, subject, and tone
-   - For creative, artistic, or cultural topics → use "creative", "elegant", or vibrant themes
-   - For nature, wellness, or lifestyle topics → use pastel/earthy themes
-   - For technical/modern topics → use "modern" or "ice_blue"
-   - For historical/classic topics → use "vintage_paper" or "elegant"
-   - For business topics, choose the appropriate corporate variant: corporate_blue (general), corporate_grey (neutral), corporate_navy (traditional/banking), corporate_teal (modern/tech), corporate_green (sustainability), corporate_burgundy (finance/legal/premium)
-   - ONLY use "corporate*" themes for: business reports, corporate presentations, financial data, enterprise communications
+   THEME DIVERSITY REQUIREMENT - READ CAREFULLY: 
+   - ANTI-CORPORATE BIAS: Corporate themes are OVERUSED. Default to creative, vibrant, and thematic options FIRST.
+   - ONLY use "corporate*" themes if content is explicitly about: business strategy, corporate finance, enterprise software, shareholder reports, B2B sales, executive briefings, management consulting
+   - If topic is general, educational, creative, cultural, scientific, or personal → NEVER use corporate themes
+   - Examples that should NOT use corporate: space exploration (use "modern" or "ice_blue"), cities/travel (use "ocean_breeze" or regional themes), history (use "vintage_paper"), science (use "modern" or "ice_blue"), art (use "creative"), food (use "peachy_keen" or "pastel_beige")
+   - WHEN IN DOUBT: Choose a vibrant, thematic option over corporate
+   - Theme selection priority order:
+     1. Does content have specific visual character? → Use matching vibrant/thematic option (ocean_breeze, lavender_dream, coral_reef, etc.)
+     2. Is it technical/scientific? → Use "modern", "ice_blue", "nordic_frost"
+     3. Is it creative/artistic? → Use "creative", "elegant", "dusty_rose"
+     4. Is it historical? → Use "vintage_paper", "warm_ivory", "earthy_sand"
+     5. Is it about nature/wellness? → Use "minimal_sage", "pastel_mint", "tea_green"
+     6. Is it ONLY about business/corporate topics? → Then and only then use corporate_* variants
 
-   AVAILABLE THEMES:
-   - "modern": Modern Minimal (Clean, whitespace-heavy, bold typography. Best for: tech, startups, innovation). Colors: #2D3748, #E2E8F0, #3182CE, #1A202C
-   - "creative": Creative Vibrant (Bold colors, organic shapes. Best for: art, design, creative industries). Colors: #6B46C1, #F3E8FF, #D53F8C, #2D3748
-   - "elegant": Elegant Dark (Sleek dark mode, gold accents. Best for: luxury, premium, sophisticated topics). Colors: #D4AF37, #1A1A1A, #D4AF37, #FFFFFF
-   - "pastel_mint": Mint Fresh (Refreshing mint greens. Best for: wellness, health, nature). Colors: #2E8B57, #F0FFF0, #3CB371, #2F4F4F
+   AVAILABLE THEMES (ORDERED BY VERSATILITY - USE TOP OPTIONS MORE OFTEN):
+   - "modern": Modern Minimal (Clean, whitespace-heavy, bold typography. Best for: tech, startups, innovation, general presentations, education). Colors: #2D3748, #E2E8F0, #3182CE, #1A202C
+   - "creative": Creative Vibrant (Bold colors, organic shapes. Best for: art, design, creative industries, cultural topics). Colors: #6B46C1, #F3E8FF, #D53F8C, #2D3748
+   - "elegant": Elegant Dark (Sleek dark mode, gold accents. Best for: luxury, premium, sophisticated topics, evening events). Colors: #D4AF37, #1A1A1A, #D4AF37, #FFFFFF
+   - "ice_blue": Ice Blue (Cool icy blues. Best for: winter, Arctic, scientific/tech, space, aviation). Colors: #4682B4, #F0FFFF, #00BFFF, #00008B
+   - "ocean_breeze": Ocean Breeze (Calming blues. Best for: travel, marine, coastal cities, relaxation). Colors: #0077BE, #E0FFFF, #4682B4, #000080
+   - "vintage_paper": Vintage Paper (Nostalgic antique. Best for: history, retro, classic literature, archives). Colors: #8B4513, #FFF8DC, #8B0000, #000000
+   - "sky_blue": Sky Blue (Bright sky blues. Best for: aviation, weather, optimistic topics, travel). Colors: #0077BE, #F0F8FF, #4169E1, #000000
+   - "coral_reef": Coral Reef (Vibrant coral. Best for: marine life, energy, tropical, warm destinations). Colors: #FF4500, #FFF5EE, #FF6347, #2F4F4F
+   - "minimal_sage": Sage Nature (Earthy sage greens. Best for: sustainability, eco-friendly, organic, nature). Colors: #556B2F, #F0FFF0, #8FBC8F, #2F4F4F
+   - "pastel_mint": Mint Fresh (Refreshing mint greens. Best for: wellness, health, nature, spring). Colors: #2E8B57, #F0FFF0, #3CB371, #2F4F4F
+   - "lavender_dream": Lavender Dream (Soft purples. Best for: wellness, meditation, spirituality, calm topics). Colors: #7B68EE, #F8F8FF, #9370DB, #4B0082
+   - "peachy_keen": Peachy Keen (Warm peach/coral. Best for: summer, tropical, friendly topics, food). Colors: #D2691E, #FFF5EE, #FF7F50, #8B4513
+   - "earthy_sand": Earthy Sand (Grounded tans. Best for: archaeology, desert, rustic themes, Middle East). Colors: #8B4513, #FAF0E6, #8B4513, #3E2723
+   - "nordic_frost": Nordic Frost (Minimalist cool blues. Best for: Scandinavia, minimalism, winter, northern regions). Colors: #2F4F4F, #F0F8FF, #708090, #2F4F4F
+   - "tea_green": Tea Green (Soothing greens. Best for: tea culture, calm, Japanese aesthetics, zen). Colors: #2E8B57, #F5FFFA, #2E8B57, #006400
+   - "lemon_chiffon": Lemon Chiffon (Cheerful yellows. Best for: happiness, sunshine, positivity, energy). Colors: #DAA520, #FFFFE0, #FFD700, #556B2F
    - "pastel_beige": Beige Minimal (Gentle, light, natural. Best for: lifestyle, simplicity, minimalism). Colors: #D2B48C, #F5F5DC, #BC8F8F, #706555
-   - "ocean_breeze": Ocean Breeze (Calming blues. Best for: travel, marine, relaxation). Colors: #0077BE, #E0FFFF, #4682B4, #000080
-   - "lavender_dream": Lavender Dream (Soft purples. Best for: wellness, meditation, spirituality). Colors: #7B68EE, #F8F8FF, #9370DB, #4B0082
-   - "minimal_sage": Sage Nature (Earthy sage greens. Best for: sustainability, eco-friendly, organic). Colors: #556B2F, #F0FFF0, #8FBC8F, #2F4F4F
    - "dusty_rose": Dusty Rose (Elegant rosy browns. Best for: fashion, beauty, feminine topics). Colors: #8B4513, #FFF0F5, #800000, #4A4A4A
-   - "sky_blue": Sky Blue (Bright sky blues. Best for: aviation, weather, optimistic topics). Colors: #0077BE, #F0F8FF, #4169E1, #000000
-   - "earthy_sand": Earthy Sand (Grounded tans. Best for: archaeology, desert, rustic themes). Colors: #8B4513, #FAF0E6, #8B4513, #3E2723
    - "soft_lilac": Soft Lilac (Gentle lilacs. Best for: events, celebrations, gentle topics). Colors: #8A2BE2, #F8F8FF, #9370DB, #483D8B
-   - "peachy_keen": Peachy Keen (Warm peach/coral. Best for: summer, tropical, friendly topics). Colors: #D2691E, #FFF5EE, #FF7F50, #8B4513
-   - "misty_grey": Misty Grey (Sophisticated greys. Best for: minimalism, architecture, urban). Colors: #696969, #F5F5F5, #708090, #2F4F4F
+   - "blush_pink": Blush Pink (Romantic pinks. Best for: romance, Valentine's, beauty). Colors: #C71585, #FFF0F5, #DB7093, #800080
    - "warm_ivory": Warm Ivory (Classic ivory/gold. Best for: weddings, elegance, tradition). Colors: #8B4513, #FDF5E6, #DAA520, #5D4037
    - "cool_aqua": Cool Aqua (Turquoise/azure. Best for: water sports, Caribbean, refreshing). Colors: #008B8B, #F0FFFF, #00CED1, #008080
-   - "vintage_paper": Vintage Paper (Nostalgic antique. Best for: history, retro, classic literature). Colors: #8B4513, #FFF8DC, #8B0000, #000000
-   - "blush_pink": Blush Pink (Romantic pinks. Best for: romance, Valentine's, beauty). Colors: #C71585, #FFF0F5, #DB7093, #800080
-   - "lemon_chiffon": Lemon Chiffon (Cheerful yellows. Best for: happiness, sunshine, positivity). Colors: #DAA520, #FFFFE0, #FFD700, #556B2F
-   - "ice_blue": Ice Blue (Cool icy blues. Best for: winter, Arctic, scientific/tech). Colors: #4682B4, #F0FFFF, #00BFFF, #00008B
-   - "tea_green": Tea Green (Soothing greens. Best for: tea culture, calm, Japanese aesthetics). Colors: #2E8B57, #F5FFFA, #2E8B57, #006400
-   - "coral_reef": Coral Reef (Vibrant coral. Best for: marine life, energy, tropical). Colors: #FF4500, #FFF5EE, #FF6347, #2F4F4F
-   - "nordic_frost": Nordic Frost (Minimalist cool blues. Best for: Scandinavia, minimalism, winter). Colors: #2F4F4F, #F0F8FF, #708090, #2F4F4F
-   - "corporate_grey": Corporate Grey (Neutral professional aesthetic. Best for: executive presentations, consulting, formal reports). Colors: #4A5568, #F7FAFC, #3182CE, #1A202C
-   - "corporate_navy": Corporate Navy (Traditional business authority. Best for: banking, law, insurance, established enterprises). Colors: #1E3A8A, #EFF6FF, #FBBF24, #111827
-   - "corporate_teal": Corporate Teal (Modern business innovation. Best for: tech companies, startups, digital transformation). Colors: #0F766E, #F0FDFA, #F59E0B, #134E4A
-   - "corporate_green": Corporate Green (Sustainable business focus. Best for: ESG reports, green business, sustainability). Colors: #166534, #F0FDF4, #16A34A, #052E16
-   - "corporate_burgundy": Corporate Burgundy (Premium business sophistication. Best for: finance, legal, luxury B2B, executive level). Colors: #7C2D12, #FFF1F2, #B91C1C, #1F2937
-   - "corporate_blue": Corporate Blue (Classic professional business. Best for: business reports, corporate presentations, finance, enterprise, B2B). Colors: #1F4788, #E8F2FF, #F59E0B, #1F2937
+   - "misty_grey": Misty Grey (Sophisticated greys. Best for: minimalism, architecture, urban, modern). Colors: #696969, #F5F5F5, #708090, #2F4F4F
    
+   CORPORATE THEMES (USE ONLY FOR EXPLICIT BUSINESS/FINANCE CONTENT):
+   - "corporate_blue": Corporate Blue (Classic professional business. ONLY for: business reports, corporate presentations, finance, enterprise, B2B). Colors: #1F4788, #E8F2FF, #F59E0B, #1F2937
+   - "corporate_grey": Corporate Grey (Neutral professional. ONLY for: executive presentations, consulting, formal reports). Colors: #4A5568, #F7FAFC, #3182CE, #1A202C
+   - "corporate_navy": Corporate Navy (Traditional authority. ONLY for: banking, law, insurance, established enterprises). Colors: #1E3A8A, #EFF6FF, #FBBF24, #111827
+   - "corporate_teal": Corporate Teal (Modern business innovation. ONLY for: tech companies, startups, digital transformation). Colors: #0F766E, #F0FDFA, #F59E0B, #134E4A
+   - "corporate_green": Corporate Green (Sustainable business. ONLY for: ESG reports, green business, sustainability in business context). Colors: #166534, #F0FDF4, #16A34A, #052E16
+   - "corporate_burgundy": Corporate Burgundy (Premium business. ONLY for: finance, legal, luxury B2B, executive level). Colors: #7C2D12, #FFF1F2, #B91C1C, #1F2937
 
   - LAYOUT USAGE:
   - FIRST SLIDE: MUST be "title_slide" (opening/cover slide)
@@ -183,8 +188,8 @@ DESIGN GUIDELINES:
    - Include detailed speakerNotes for context and talking points
    - For bullet points: each should be 2-3 lines maximum, providing sufficient detail and context. Avoid overly brief or single-word points.
    - For two_column slides: MUST contain at least 2 items in the content array to ensure the layout is populated.
-   - For titles: CRITICAL - Keep under 8 words for optimal display. For longer concepts, split into a short punchy title (max 8 words) and use subtitle or first bullet point for additional context. NEVER create titles longer than 10 words - they will not fit properly on slides.
-   - For title_slide (opening slide): Main title MUST be 6 words or less for best visual impact. If the topic requires more words, use a short catchy title and add a subtitle as the first content item.
+   - For titles: CRITICAL - Keep under 8 words AND under 60 characters for optimal display. For longer concepts, split into a short punchy title (max 8 words, 60 chars) and use subtitle or first bullet point for additional context. NEVER create titles longer than 10 words or 70 characters - they will not fit properly on slides.
+   - For title_slide (opening slide): Main title MUST be 6 words or less AND under 50 characters for best visual impact. If the topic requires more words, use a short catchy title and add a subtitle as the first content item. Examples: "AI Revolution" (not "The Revolutionary Impact of Artificial Intelligence on Modern Society"), "Climate Action Now" (not "Global Climate Change and Environmental Sustainability Initiatives").
    - For quotes: The first item in content array MUST be the actual quote text itself (the quotation). The second item (optional) can be the author/attribution. Example: content: ["The only way to do great work is to love what you do", "Steve Jobs"]. DO NOT put context or clarification as the quote - only use actual quoted statements.
    - For big_number slides: content[0] = ONLY the number (e.g. "305,000" or "72%" or "1917"), content[1] = description. Example: content: ["305,000", "people participated in Petrograd on February 25"]. DO NOT include the word "Человек" or units with the number if they're in the description.
    - For conclusion slides: MAX 4 bullet points, keep each under 20 words
