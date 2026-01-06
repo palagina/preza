@@ -1657,7 +1657,10 @@ app.post('/api/generate', async (req, res) => {
     const inputDetails = [];
     if (presentationData.textPreview) inputDetails.push(`Text: "${presentationData.textPreview}"`);
     if (presentationData.fileName) inputDetails.push(`Doc: ${presentationData.fileName}`);
-    if (presentationData.imageNames) inputDetails.push(`Images: ${presentationData.imageNames.join(', ')}`);
+    if (presentationData.imageNames) {
+      // imageNames is already a joined string, not an array
+      inputDetails.push(`Images: ${presentationData.imageNames}`);
+    }
     
     console.log(`\x1b[32m✅ SUCCESS\x1b[0m | User: ${installationId || 'untracked'} | Model: ${usedModel} | Theme: ${parsedResponse.themeId} | Slides: ${presentationData.slideCount} | Input: ${presentationData.types.join('+')}${inputDetails.length > 0 ? ' | ' + inputDetails.join(' | ') : ''}`);
     

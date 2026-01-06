@@ -96,19 +96,25 @@ app.get('/api/presentations/:id/download', async (req, res) => {
     // Decode base64 to binary
     const buffer = Buffer.from(presentation.fileData, 'base64');
     
-    // Sanitize filename: remove or replace invalid characters for headers
-    // Remove control characters, quotes, backslashes, and other problematic chars
+    // Aggressive filename sanitization to prevent header errors
+    // Replace problematic Unicode characters (fancy quotes, etc.)
     const sanitizedFileName = (presentation.fileName || 'presentation.pptx')
-      .replace(/[\x00-\x1F\x7F"\\]/g, '') // Remove control chars, quotes, backslashes
-      .replace(/[<>:"|?*]/g, '_') // Replace filesystem-unsafe chars with underscore
-      .trim();
+      .replace(/[\u201C\u201D\u201E\u201F\u2033\u2036]/g, '') // Remove fancy quotes (", ", „, ‟, ″, ‶)
+      .replace(/[\u2018\u2019\u201A\u201B]/g, '') // Remove fancy single quotes (', ', ‚, ‛)
+      .replace(/[\x00-\x1F\x7F]/g, '') // Remove control characters
+      .replace(/[<>:"|?*\\\/]/g, '_') // Replace unsafe filesystem chars
+      .replace(/["'`]/g, '') // Remove all regular quote characters
+      .replace(/\s+/g, ' ') // Normalize whitespace
+      .trim()
+      .substring(0, 200) || 'presentation.pptx'; // Fallback if empty after sanitization
     
-    // Encode filename properly for Content-Disposition (RFC 5987)
-    const encodedFileName = encodeURIComponent(sanitizedFileName);
+    // Properly encode for RFC 5987 (UTF-8 encoding in headers)
+    const encodedFileName = encodeURIComponent(sanitizedFileName)
+      .replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
     
-    // Set headers for file download
+    // Set headers for file download (use only filename* for UTF-8 support)
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
-    res.setHeader('Content-Disposition', `attachment; filename="${sanitizedFileName}"; filename*=UTF-8''${encodedFileName}`);
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodedFileName}`);
     res.setHeader('Content-Length', buffer.length);
     
     res.send(buffer);
