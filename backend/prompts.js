@@ -126,15 +126,17 @@ DESIGN GUIDELINES:
   - LIMIT BULLET POINTS: Use "bullet_points" for MAXIMUM 40% of slides. Prefer visual layouts like "two_column", "big_number", "quote", or "image_text".
   - Use all the below layout examples based on the best applicability to the data you receive.
   - USER IMAGE RULES - READ CAREFULLY:
-    ${hasImages ? `* YOU HAVE ${imageCount} USER-UPLOADED IMAGES
-    * CRITICAL: Each user image can only be used ONCE at most - do NOT reuse the same imageIndex on multiple slides
-    * STRICT LIMIT: You can create MAXIMUM ${imageCount} slides with image layouts ("image_text", "image_full")
-    * Set "useImage": true and "imageIndex": 0 to ${imageCount - 1} only on slides where an image genuinely adds value
-    * Example: If user provides 2 images, you can create up to 2 slides with user images. Use the images that best fit the content and avoid repetition.
+    ${hasImages ? `* YOU HAVE ${imageCount} USER-UPLOADED IMAGES - MANDATORY TO USE ALL
+    * CRITICAL REQUIREMENT: You MUST use ALL ${imageCount} user-uploaded images in the presentation
+    * Each user image can only be used ONCE - assign unique imageIndex from 0 to ${imageCount - 1}
+    * Create EXACTLY ${imageCount} slides with user images using "image_text" or "image_full" layouts
+    * Set "useImage": true and "imageIndex": 0 to ${imageCount - 1} on ${imageCount} different slides
     * DO NOT use "imageSearch" field when using user images - user images take absolute priority
-    * Distribute any used user images evenly across the presentation
-    * NEVER add imageSearch keywords for user images - only use user-provided images
-    * It's acceptable to leave some user images unused if they are not helpful for the narrative. For remaining slides, use text-only layouts (bullet_points, two_column, quote, big_number, conclusion)` : `* YOU HAVE ZERO USER-UPLOADED IMAGES
+    * Distribute ALL user images evenly throughout the presentation (don't cluster them)
+    * Place user images strategically between text-heavy slides to maintain visual interest
+    * Use "image_text" for images that need explanation or context
+    * Use "image_full" for truly exceptional, dramatic images that warrant full-screen display
+    * NEVER leave any user-uploaded image unused - the user provided them to be included` : `* YOU HAVE ZERO USER-UPLOADED IMAGES
     * NEVER set "useImage": true or include "imageIndex" field
     * MUST use "imageSearch" keywords for stock photos from Pexels
     * MINIMUM IMAGES: Include imageSearch on AT LEAST 3-5 slides with image layouts`}
@@ -154,22 +156,21 @@ DESIGN GUIDELINES:
    - Add sources of information as the last slide or few, if applicable. LANGUAGE RULE: "Sources" title MUST match presentation language (e.g., "Sources" for English, "Источники" for Russian, "Fuentes" for Spanish)
 
 3. ${hasImages ? `IMAGE USAGE - CRITICAL (${imageCount} images provided):
-  - Each individual user image may be used AT MOST ONCE - no duplicates of the same imageIndex across slides
-  - You are NOT required to use all images. Choose only the images that clearly support or enhance specific slides.
+  - MANDATORY: You MUST use ALL ${imageCount} user-uploaded images in the presentation
+  - Each individual user image must be used EXACTLY ONCE - no duplicates of the same imageIndex across slides
+  - Create EXACTLY ${imageCount} slides with user images (image_text, image_full, or two_column/conclusion with user images)
   - Keep aspect ratio of images intact, don't stretch or distort
   - When using user images, set "useImage": true and assign a unique "imageIndex" from 0 to ${imageCount - 1} for each used image
-  - Create MAXIMUM ${imageCount} slides with user images (image_text, image_full, or two_column/conclusion with user images)
   - DO NOT add "imageSearch" field when using user images
-  - Use "image_text" for images that need explanation or context
-  - Use "image_full" ONLY for truly exceptional, dramatic images that warrant full-screen display
-  - Distribute used images evenly throughout presentation (don't cluster all image slides together)
+  - Distribute ALL user images evenly throughout presentation (don't cluster all image slides together)
   - Place images strategically between text-heavy slides to maintain visual interest
-  - Match image placement with related content when possible` : 'TEXT FOCUS: Use strong typography, varied layouts, and visual hierarchy through color and emphasis. Use imageSearch keywords for Pexels stock photos on at least 3-5 slides.'}
+  - Match image placement with related content when possible
+  - VERIFICATION: Before finalizing, ensure all imageIndex values from 0 to ${imageCount - 1} appear exactly once in your slides` : 'TEXT FOCUS: Use strong typography, varied layouts, and visual hierarchy through color and emphasis. Use imageSearch keywords for Pexels stock photos on at least 3-5 slides.'}
 
 4. STRUCTURE:
   - First slide: MUST be title_slide
   - RESPECT USER STRUCTURE: If the user specifies how content should be organized (e.g., "Slide 1: Introduction", "Cover X in the first part"), follow that structure exactly
-  - Create as many slides as needed to properly cover ALL the content (typically 10-25 slides, but create MORE if needed to include everything)${hasImages ? `, using user images only where they genuinely improve clarity or impact` : ''}
+  - Create as many slides as needed to properly cover ALL the content (typically 10-25 slides, but create MORE if needed to include everything)${hasImages ? `, and you MUST include ALL ${imageCount} user images` : ''}
    - Quality over quantity: Don't overcrowd slides - split content across multiple slides if needed
    - Aim for 3-5 key points per slide maximum
    - Vary layouts to maintain engagement (don't use same layout 3+ times in a row)

@@ -882,15 +882,22 @@ app.post('/api/presentations', async (req, res) => {
       return res.status(503).json({ error: 'Database not available' });
     }
     
-    // Get current count of presentations for this user
-    const userFilter = installationId ? { installationId } : { installationId: 'anonymous' };
-    const currentCount = await presentationsCollection.countDocuments(userFilter);
+    // Get total count of all presentations (global, not per user)
+    const currentCount = await presentationsCollection.countDocuments({});
     
-    // If user has 10 or more presentations, delete their oldest one
-    if (currentCount >= 10) {
-      const oldest = await presentationsCollection.findOne(userFilter, { sort: { createdAt: 1 } });
-      if (oldest) {
-        await presentationsCollection.deleteOne({ _id: oldest._id });
+    // If there are 15 or more presentations globally, delete the oldest ones to keep max 15
+    if (currentCount >= 15) {
+      const toDelete = currentCount - 14; // Delete enough to bring count to 14 (then insert will make it 15)
+      
+      const oldestPresentations = await presentationsCollection
+        .find({})
+        .sort({ createdAt: 1 })
+        .limit(toDelete)
+        .toArray();
+      
+      if (oldestPresentations.length > 0) {
+        const idsToDelete = oldestPresentations.map(p => p._id);
+        await presentationsCollection.deleteMany({ _id: { $in: idsToDelete } });
       }
     }
     

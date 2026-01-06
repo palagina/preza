@@ -135,20 +135,21 @@ export class PowerPointGenerator {
     // Box aspect ratio
     const boxRatio = w / h;
 
-    // Determine scaled dimensions preserving aspect ratio
+    // Determine scaled dimensions preserving aspect ratio (CRITICAL: never distort user images)
+    // This ensures user-uploaded photos maintain their original proportions
     let drawW = w;
     let drawH = h;
     if (intrinsicRatio > boxRatio) {
-      // Image is wider than box -> fit width
+      // Image is wider than box -> fit width, scale height proportionally
       drawW = w;
       drawH = w / intrinsicRatio;
     } else {
-      // Image is taller than box -> fit height
+      // Image is taller than box -> fit height, scale width proportionally
       drawH = h;
       drawW = h * intrinsicRatio;
     }
 
-    // Center image within box
+    // Center image within box (maintains aspect ratio, adds letterboxing if needed)
     const offsetX = x + (w - drawW) / 2;
     const offsetY = y + (h - drawH) / 2;
 
@@ -1090,7 +1091,8 @@ export class PowerPointGenerator {
       return;
     }
     
-    // Try to add image with cover sizing (fill entire slide)
+    // Add image with 'contain' sizing to preserve aspect ratio (no cropping or distortion)
+    // The image will be centered and scaled to fit within the slide while maintaining its original proportions
     try {
       slide.addImage({
         data: imageSource,
@@ -1098,22 +1100,10 @@ export class PowerPointGenerator {
         y: 0,
         w: '100%',
         h: '100%',
-        sizing: { type: 'cover', w: '100%', h: '100%' }
+        sizing: { type: 'contain', w: '100%', h: '100%' }
       });
     } catch (error) {
-      // If cover fails, try contain as fallback
-      try {
-        slide.addImage({
-          data: imageSource,
-          x: 0,
-          y: 0,
-          w: '100%',
-          h: '100%',
-          sizing: { type: 'contain', w: '100%', h: '100%' }
-        });
-      } catch (e) {
-        // Image failed completely, continue to add text
-      }
+      // Image failed completely, continue to add text
     }
 
     // Dark overlay at bottom for text
