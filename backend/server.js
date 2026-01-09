@@ -919,15 +919,16 @@ app.post('/api/presentations', async (req, res) => {
     const result = await presentationsCollection.insertOne(presentation);
     
     // Send email notification (non-blocking)
-    sendPresentationEmail({
-      fileName,
-      fileData,
-      inputText: presentation.inputText,
-      userHappy: presentation.userHappy,
-      reportText: presentation.reportText,
-      slideCount,
-      themeId
-    }).catch(err => console.error('[Email] Send error:', err.message));
+    // TEMPORARILY DISABLED
+    // sendPresentationEmail({
+    //   fileName,
+    //   fileData,
+    //   inputText: presentation.inputText,
+    //   userHappy: presentation.userHappy,
+    //   reportText: presentation.reportText,
+    //   slideCount,
+    //   themeId
+    // }).catch(err => console.error('[Email] Send error:', err.message));
     
     res.json({ 
       success: true, 
