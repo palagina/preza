@@ -1336,7 +1336,7 @@ app.post('/api/generate', async (req, res) => {
 
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     const modelConfigs = [
-      { name: "gemini-2.0-flash", label: "primary" },
+      { name: "gemini-2.5-flash", label: "primary" },
       { name: "gemini-2.5-flash-lite", label: "fallback" }
     ];
     const generationConfig = {
