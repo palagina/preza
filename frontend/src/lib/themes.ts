@@ -29,12 +29,12 @@ export const THEMES: Record<string, ThemeDefinition> = {
     id: 'modern',
     name: 'Modern Minimal',
     colors: {
-      primary: '2D3748',
-      secondary: 'E2E8F0',
-      accent: '3182CE',
-      text: '1A202C',
+      primary: '1A1A2E',
+      secondary: 'F8F9FA',
+      accent: '4361EE',
+      text: '16213E',
       background: 'FFFFFF',
-      highlight: '63B3ED'
+      highlight: '7209B7'
     },
     fonts: {
       head: 'Helvetica Neue',
@@ -43,32 +43,55 @@ export const THEMES: Record<string, ThemeDefinition> = {
     masters: {
       title: (colors) => ({
         title: 'MASTER_TITLE',
-        background: { color: 'FFFFFF' },
+        background: { color: colors.primary },
         objects: [
-          { rect: { x: 0, y: 0, w: '30%', h: '100%', fill: { color: colors.primary } } },
-          { rect: { x: '28%', y: '40%', w: '4%', h: '60%', fill: { color: colors.accent } } },
-          { rect: { x: '16%', y: 0, w: '68%', h: 0.2, fill: { color: colors.secondary } } }
+          // Full dark background
+          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.primary } } },
+          // Large geometric accent - diagonal stripe
+          { rect: { x: 6.5, y: -1, w: 5, h: 10, rotate: 15, fill: { color: colors.accent, transparency: 85 } } },
+          // Secondary diagonal
+          { rect: { x: 7.5, y: -1, w: 2, h: 10, rotate: 15, fill: { color: colors.highlight, transparency: 90 } } },
+          // Bottom accent bar
+          { rect: { x: 0, y: 6.8, w: 4, h: 0.08, fill: { color: colors.accent } } },
+          // Small decorative element
+          { rect: { x: 0.5, y: 6.6, w: 0.15, h: 0.15, fill: { color: colors.highlight } } }
         ]
       }),
       content: (colors) => ({
         title: 'MASTER_CONTENT',
         background: { color: 'FFFFFF' },
         objects: [
-          { rect: { x: 0, y: 0, w: '100%', h: 1.2, fill: { color: colors.secondary, transparency: 80 } } },
-          { rect: { x: 0, y: 0, w: 0.2, h: '100%', fill: { color: colors.primary } } },
-          { rect: { x: 0.2, y: 1.15, w: '90%', h: 0.05, fill: { color: colors.accent } } }
+          // Subtle gradient wash in corner - more visible
+          { ellipse: { x: 7.5, y: 5.0, w: 4, h: 4, fill: { color: colors.accent, transparency: 92 } } },
+          // Small accent dot cluster - bottom right
+          { ellipse: { x: 9.2, y: 6.5, w: 0.5, h: 0.5, fill: { color: colors.accent, transparency: 50 } } },
+          { ellipse: { x: 8.8, y: 6.9, w: 0.3, h: 0.3, fill: { color: colors.highlight, transparency: 40 } } },
+          // Subtle top bar
+          { rect: { x: 0, y: 0, w: '100%', h: 0.05, fill: { color: colors.accent } } },
+          // Left accent line - thin and elegant
+          { rect: { x: 0, y: 0, w: 0.1, h: '100%', fill: { color: colors.primary } } },
+          // Title underline accent
+          { rect: { x: 0.5, y: 1.25, w: 2.5, h: 0.05, fill: { color: colors.accent } } }
         ],
-        slideNumber: { x: '95%', y: '92%', color: '718096', fontSize: 10 }
+        slideNumber: { x: '95%', y: '94%', color: '9CA3AF', fontSize: 9 }
       }),
       dark: (colors) => ({
         title: 'MASTER_DARK',
         background: { color: colors.primary },
         objects: [
+          // Base
           { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.primary } } },
-          { rect: { x: '90%', y: 0, w: '10%', h: '100%', fill: { color: colors.accent, transparency: 80 } } },
-          { rect: { x: 0, y: '90%', w: '90%', h: 0.1, fill: { color: 'FFFFFF', transparency: 80 } } }
+          // Gradient overlay for depth
+          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { type: 'gradient', gradientType: 'linear', stops: [{ color: colors.primary, position: 0 }, { color: '0F0F1A', position: 1 }] } } },
+          // Accent geometric shapes
+          { rect: { x: -1, y: 5, w: 4, h: 4, rotate: 45, fill: { color: colors.accent, transparency: 90 } } },
+          { rect: { x: 8, y: -1, w: 3, h: 3, rotate: 45, fill: { color: colors.highlight, transparency: 92 } } },
+          // Top accent line
+          { rect: { x: 0, y: 0, w: '100%', h: 0.04, fill: { color: colors.accent } } },
+          // Bottom decorative line
+          { rect: { x: 0.5, y: 7.2, w: 3, h: 0.02, fill: { color: 'FFFFFF', transparency: 70 } } }
         ],
-        slideNumber: { x: '95%', y: '92%', color: 'FFFFFF', fontSize: 10 }
+        slideNumber: { x: '95%', y: '94%', color: 'FFFFFF', fontSize: 9 }
       })
     }
   },
@@ -92,20 +115,35 @@ export const THEMES: Record<string, ThemeDefinition> = {
         title: 'MASTER_TITLE',
         background: { color: colors.primary },
         objects: [
-          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.primary } } },
-          { rect: { x: '70%', y: -1, w: '40%', h: 3, rotate: 45, fill: { color: colors.highlight, transparency: 80 } } },
-          { rect: { x: -1, y: '80%', w: '40%', h: 3, rotate: 45, fill: { color: colors.secondary, transparency: 90 } } },
-          { line: { x: 0.5, y: 2.2, w: 4, h: 0, line: { color: colors.accent, width: 3 } } }
+          // Base gradient background - deep blue
+          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { type: 'gradient', gradientType: 'linear', stops: [{ color: '2B5EA8', position: 0 }, { color: colors.primary, position: 1 }] } } },
+          // Large flowing curve - top right (clearly visible)
+          { ellipse: { x: 5, y: -4, w: 10, h: 10, fill: { color: colors.highlight, transparency: 50 } } },
+          // Accent curve - bottom left (visible)
+          { ellipse: { x: -3, y: 4, w: 8, h: 8, fill: { color: '4B7DC8', transparency: 40 } } },
+          // Small decorative circle
+          { ellipse: { x: 8.5, y: 5.5, w: 1.5, h: 1.5, fill: { color: colors.accent, transparency: 60 } } },
+          // Gold accent bar - bottom
+          { rect: { x: 0, y: 6.8, w: 5, h: 0.18, fill: { color: colors.accent } } },
+          // Thin gold line extension
+          { rect: { x: 5, y: 6.88, w: 2.5, h: 0.06, fill: { color: colors.accent, transparency: 40 } } }
         ]
       }),
       content: (colors) => ({
         title: 'MASTER_CONTENT',
         background: { color: 'FFFFFF' },
         objects: [
-          { rect: { x: 0, y: 0, w: '100%', h: 1.0, fill: { color: colors.secondary, transparency: 70 } } },
-          { rect: { x: 0, y: 0, w: '100%', h: 0.1, fill: { color: colors.primary } } },
-          { rect: { x: 9, y: 0, w: 1, h: 1.0, fill: { color: colors.primary } } },
-          { rect: { x: 9.2, y: 0.2, w: 0.6, h: 0.6, fill: { color: colors.accent } } }
+          // Top accent bar - bold
+          { rect: { x: 0, y: 0, w: '100%', h: 0.12, fill: { color: colors.primary } } },
+          // Left vertical accent bar
+          { rect: { x: 0, y: 0, w: 0.12, h: '100%', fill: { color: colors.primary } } },
+          // Large curve bottom right - clearly visible
+          { ellipse: { x: 6.5, y: 5, w: 6, h: 6, fill: { color: colors.highlight, transparency: 75 } } },
+          // Accent dot cluster - bottom right
+          { ellipse: { x: 9.0, y: 6.3, w: 0.7, h: 0.7, fill: { color: colors.highlight, transparency: 50 } } },
+          { ellipse: { x: 8.5, y: 6.8, w: 0.45, h: 0.45, fill: { color: colors.accent, transparency: 40 } } },
+          // Title underline accent - gold
+          { rect: { x: 0.5, y: 1.25, w: 3.5, h: 0.08, fill: { color: colors.accent } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: '6B7280', fontSize: 10 }
       }),
@@ -113,9 +151,19 @@ export const THEMES: Record<string, ThemeDefinition> = {
         title: 'MASTER_DARK',
         background: { color: colors.primary },
         objects: [
-          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.primary } } },
-          { rect: { x: 0, y: 0, w: '100%', h: 0.2, fill: { color: colors.accent } } },
-          { rect: { x: 0, y: 7, w: '100%', h: 0.5, fill: { color: colors.highlight, transparency: 80 } } }
+          // Gradient base
+          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { type: 'gradient', gradientType: 'linear', stops: [{ color: '2B5EA8', position: 0 }, { color: colors.primary, position: 1 }] } } },
+          // Top gold accent bar
+          { rect: { x: 0, y: 0, w: '100%', h: 0.15, fill: { color: colors.accent } } },
+          // Large flowing curve - bottom right (visible)
+          { ellipse: { x: 5, y: 4, w: 9, h: 9, fill: { color: colors.highlight, transparency: 60 } } },
+          // Accent curve - top left
+          { ellipse: { x: -2, y: -2, w: 6, h: 6, fill: { color: '4B7DC8', transparency: 50 } } },
+          // Small decorative circle
+          { ellipse: { x: 1, y: 5.5, w: 1.2, h: 1.2, fill: { color: colors.accent, transparency: 65 } } },
+          // Bottom decorative lines
+          { rect: { x: 0.5, y: 6.95, w: 4, h: 0.08, fill: { color: 'FFFFFF', transparency: 50 } } },
+          { rect: { x: 0.5, y: 7.12, w: 2.5, h: 0.04, fill: { color: colors.accent, transparency: 40 } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: 'FFFFFF', fontSize: 10 }
       })
@@ -191,18 +239,43 @@ export const THEMES: Record<string, ThemeDefinition> = {
         title: 'MASTER_TITLE',
         background: { color: colors.background },
         objects: [
+          // Base black background
           { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.background } } },
-          { rect: { x: 0.5, y: 0.5, w: '90%', h: '85%', line: { color: colors.accent, width: 2 } } },
-          { rect: { x: 0.7, y: 0.7, w: '86%', h: '79%', line: { color: colors.highlight, width: 1 } } }
+          // Subtle gradient overlay for depth
+          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { type: 'gradient', gradientType: 'linear', stops: [{ color: '0A0A0A', position: 0 }, { color: colors.background, position: 1 }] } } },
+          // Large elegant curve - top right (gold tint)
+          { ellipse: { x: 6, y: -4, w: 9, h: 9, fill: { color: colors.accent, transparency: 85 } } },
+          // Accent curve - bottom left
+          { ellipse: { x: -3, y: 5, w: 7, h: 7, fill: { color: colors.highlight, transparency: 60 } } },
+          // Elegant gold border frame
+          { rect: { x: 0.4, y: 0.4, w: 9.2, h: 6.7, line: { color: colors.accent, width: 1.5 } } },
+          // Inner subtle frame
+          { rect: { x: 0.55, y: 0.55, w: 8.9, h: 6.4, line: { color: colors.highlight, width: 0.5 } } },
+          // Gold accent bar - bottom
+          { rect: { x: 0, y: 6.9, w: 4, h: 0.12, fill: { color: colors.accent } } },
+          // Small decorative dot
+          { ellipse: { x: 4.2, y: 6.85, w: 0.2, h: 0.2, fill: { color: colors.accent } } }
         ]
       }),
       content: (colors) => ({
         title: 'MASTER_CONTENT',
         background: { color: colors.background },
         objects: [
+          // Base black background
           { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.background } } },
-          { line: { x: 0.5, y: 1.2, w: '90%', h: 0, line: { color: colors.accent, width: 1 } } },
-          { rect: { x: 0, y: 0, w: 0.1, h: '100%', fill: { color: colors.accent } } }
+          // Subtle curve - bottom right
+          { ellipse: { x: 7, y: 5.5, w: 5, h: 5, fill: { color: colors.highlight, transparency: 50 } } },
+          // Small gold accent curve - top right
+          { ellipse: { x: 8.5, y: -0.5, w: 2.5, h: 2.5, fill: { color: colors.accent, transparency: 80 } } },
+          // Left gold accent bar
+          { rect: { x: 0, y: 0, w: 0.12, h: '100%', fill: { color: colors.accent } } },
+          // Top subtle line
+          { rect: { x: 0, y: 0, w: '100%', h: 0.03, fill: { color: colors.highlight } } },
+          // Title underline - gold
+          { rect: { x: 0.5, y: 1.25, w: 3, h: 0.06, fill: { color: colors.accent } } },
+          // Small decorative dots - bottom right
+          { ellipse: { x: 9.0, y: 6.5, w: 0.5, h: 0.5, fill: { color: colors.accent, transparency: 50 } } },
+          { ellipse: { x: 8.6, y: 6.9, w: 0.3, h: 0.3, fill: { color: colors.highlight, transparency: 40 } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: colors.accent, fontSize: 10 }
       }),
@@ -210,9 +283,20 @@ export const THEMES: Record<string, ThemeDefinition> = {
         title: 'MASTER_DARK',
         background: { color: '000000' },
         objects: [
+          // Base black
           { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: '000000' } } },
-          { rect: { x: 0, y: 0, w: 0.2, h: '100%', fill: { color: colors.accent } } },
-          { rect: { x: 9.8, y: 0, w: 0.2, h: '100%', fill: { color: colors.accent } } }
+          // Gradient overlay for richness
+          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { type: 'gradient', gradientType: 'linear', stops: [{ color: '0D0D0D', position: 0 }, { color: '000000', position: 1 }] } } },
+          // Large elegant curve - bottom right
+          { ellipse: { x: 5, y: 4, w: 9, h: 9, fill: { color: colors.accent, transparency: 88 } } },
+          // Accent curve - top left
+          { ellipse: { x: -2, y: -2, w: 6, h: 6, fill: { color: colors.highlight, transparency: 55 } } },
+          // Left gold accent bar
+          { rect: { x: 0, y: 0, w: 0.15, h: '100%', fill: { color: colors.accent } } },
+          // Right gold accent bar
+          { rect: { x: 9.85, y: 0, w: 0.15, h: '100%', fill: { color: colors.accent } } },
+          // Bottom decorative line
+          { rect: { x: 0.5, y: 7.0, w: 3.5, h: 0.05, fill: { color: colors.accent, transparency: 50 } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: colors.accent, fontSize: 10 }
       })
@@ -601,12 +685,12 @@ export const THEMES: Record<string, ThemeDefinition> = {
     id: 'soft_lilac',
     name: 'Soft Lilac',
     colors: {
-      primary: '8A2BE2', // Blue Violet (Darker)
-      secondary: 'F8F8FF', // Ghost White
-      accent: '9370DB', // Medium Purple
-      text: '483D8B', // Dark Slate Blue
+      primary: '7B4FA1', // Rich Purple
+      secondary: 'F8F5FC', // Pale Lavender
+      accent: 'C77DFF', // Bright Lavender
+      text: '2D2441', // Deep Plum
       background: 'FFFFFF',
-      highlight: 'D8BFD8' // Thistle (Original Primary)
+      highlight: 'E0BBE4' // Light Orchid
     },
     fonts: {
       head: 'Century Gothic',
@@ -617,18 +701,36 @@ export const THEMES: Record<string, ThemeDefinition> = {
         title: 'MASTER_TITLE',
         background: { color: colors.primary },
         objects: [
-          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.primary } } },
-          { ellipse: { x: 8, y: 5, w: 3, h: 3, fill: { color: colors.highlight, transparency: 40 } } },
-          { ellipse: { x: 7, y: 4, w: 2, h: 2, fill: { color: colors.highlight, transparency: 50 } } },
-          { rect: { x: 0, y: 0, w: '100%', h: 0.2, fill: { color: colors.accent } } }
+          // Gradient overlay
+          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { type: 'gradient', gradientType: 'linear', stops: [{ color: colors.primary, position: 0 }, { color: '6A3D8C', position: 100 }] } } },
+          // Flowing wave shapes - left side
+          { ellipse: { x: -1.5, y: 2, w: 4, h: 4, fill: { color: colors.accent, transparency: 60 } } },
+          { ellipse: { x: -0.5, y: 3.5, w: 3, h: 3, fill: { color: colors.highlight, transparency: 70 } } },
+          // Elegant curves - right side
+          { ellipse: { x: 8.5, y: -1, w: 3.5, h: 4, fill: { color: colors.highlight, transparency: 55 } } },
+          { ellipse: { x: 7.5, y: 0.5, w: 2.5, h: 3, fill: { color: colors.accent, transparency: 65 } } },
+          // Bottom accent wave
+          { ellipse: { x: 3, y: 6, w: 5, h: 3, fill: { color: colors.highlight, transparency: 50 } } },
+          // Decorative circles
+          { ellipse: { x: 9.2, y: 6.8, w: 0.4, h: 0.4, fill: { color: 'FFFFFF', transparency: 30 } } },
+          { ellipse: { x: 8.8, y: 6.5, w: 0.3, h: 0.3, fill: { color: 'FFFFFF', transparency: 40 } } },
+          { ellipse: { x: 9.5, y: 6.3, w: 0.25, h: 0.25, fill: { color: 'FFFFFF', transparency: 50 } } }
         ]
       }),
       content: (colors) => ({
         title: 'MASTER_CONTENT',
         background: { color: 'FFFFFF' },
         objects: [
-          { line: { x: 0.5, y: 1.0, w: '90%', h: 0, line: { color: colors.primary, width: 2 } } },
-          { ellipse: { x: 9.5, y: 0.5, w: 1, h: 1, fill: { color: colors.highlight, transparency: 60 } } }
+          // Curved header accent
+          { ellipse: { x: -1, y: -1.5, w: 4, h: 3, fill: { color: colors.secondary, transparency: 0 } } },
+          // Sophisticated corner elements
+          { ellipse: { x: 9.3, y: 0.2, w: 1.2, h: 1.2, fill: { color: colors.highlight, transparency: 70 } } },
+          { ellipse: { x: 9.5, y: 0.4, w: 0.8, h: 0.8, fill: { color: colors.accent, transparency: 60 } } },
+          // Subtle decorative curve bottom-left
+          { ellipse: { x: -0.8, y: 6.5, w: 2.5, h: 2.5, fill: { color: colors.secondary, transparency: 30 } } },
+          // Accent line with gradient feel
+          { rect: { x: 0.5, y: 0.95, w: 2, h: 0.05, fill: { color: colors.accent } } },
+          { rect: { x: 2.5, y: 0.95, w: 1, h: 0.05, fill: { color: colors.primary, transparency: 50 } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: colors.text, fontSize: 10 }
       }),
@@ -636,8 +738,15 @@ export const THEMES: Record<string, ThemeDefinition> = {
         title: 'MASTER_DARK',
         background: { color: colors.text },
         objects: [
-          { rect: { x: 0, y: 0, w: '100%', h: '100%', fill: { color: colors.text } } },
-          { ellipse: { x: 0, y: 0, w: 10, h: 5.625, fill: { type: 'gradient', gradientType: 'radial', stops: [{ color: colors.accent, position: 0 }, { color: colors.text, position: 1 }] } } }
+          // Radial gradient overlay
+          { ellipse: { x: 0, y: 0, w: '100%', h: '100%', fill: { type: 'gradient', gradientType: 'radial', stops: [{ color: '4A2C5E', position: 0 }, { color: colors.text, position: 100 }] } } },
+          // Soft glowing circles
+          { ellipse: { x: 1, y: 1, w: 4, h: 4, fill: { color: colors.primary, transparency: 80 } } },
+          { ellipse: { x: 7, y: 4, w: 5, h: 5, fill: { color: colors.accent, transparency: 85 } } },
+          { ellipse: { x: 3.5, y: 5, w: 3, h: 3, fill: { color: colors.highlight, transparency: 90 } } },
+          // Light accent spots
+          { ellipse: { x: 8.5, y: 1.5, w: 1, h: 1, fill: { color: colors.highlight, transparency: 70 } } },
+          { ellipse: { x: 2, y: 6, w: 0.8, h: 0.8, fill: { color: colors.accent, transparency: 75 } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: 'FFFFFF', fontSize: 10 }
       })
@@ -952,7 +1061,7 @@ export const THEMES: Record<string, ThemeDefinition> = {
         title: 'MASTER_CONTENT',
         background: { color: 'FFFFFF' },
         objects: [
-          { line: { x: 0.5, y: 1.0, w: '90%', h: 0, line: { color: colors.accent, width: 1 } } },
+          { line: { x: 0.5, y: 1.3, w: '90%', h: 0, line: { color: colors.accent, width: 1 } } },
           { rect: { x: 0, y: 0, w: '100%', h: 0.15, fill: { color: colors.highlight } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: colors.text, fontSize: 10 }
@@ -1045,7 +1154,6 @@ export const THEMES: Record<string, ThemeDefinition> = {
         title: 'MASTER_CONTENT',
         background: { color: 'FFFFFF' },
         objects: [
-          { line: { x: 0.5, y: 1.0, w: '90%', h: 0, line: { color: colors.accent, width: 1 } } },
           { rect: { x: 0, y: 0, w: 0.2, h: '100%', fill: { color: colors.highlight } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: colors.text, fontSize: 10 }
@@ -1137,7 +1245,7 @@ export const THEMES: Record<string, ThemeDefinition> = {
         title: 'MASTER_CONTENT',
         background: { color: 'FFFFFF' },
         objects: [
-          { line: { x: 0.5, y: 1.0, w: '90%', h: 0, line: { color: colors.accent, width: 0.5 } } },
+          { line: { x: 0.5, y: 1.35, w: '90%', h: 0, line: { color: colors.accent, width: 0.5 } } },
           { rect: { x: 0, y: 0, w: '100%', h: 0.1, fill: { color: colors.highlight } } }
         ],
         slideNumber: { x: '95%', y: '94%', color: colors.text, fontSize: 10 }

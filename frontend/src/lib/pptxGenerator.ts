@@ -218,21 +218,41 @@ export class PowerPointGenerator {
   async generatePresentation(
     data: PresentationData,
     theme: PresentationTheme,
-    images: string[] = []
+    images: string[] = [],
+    isDevelopment: boolean = false
   ): Promise<{ fileName: string; blob: Blob }> {
+    // Store dev mode flag for use in slide creation
+    (this as any).isDevelopment = isDevelopment;
+    console.log(`[PptxGenerator] isDevelopment: ${isDevelopment}`);
+    
     // Select theme definition
     const requestedThemeId = data.metadata?.theme?.toLowerCase();
+    console.log(`[PptxGenerator] Requested theme: "${requestedThemeId}" from metadata.theme: "${data.metadata?.theme}"`);
+    console.log(`[PptxGenerator] Available themes: ${Object.keys(THEMES).join(', ')}`);
+    
     if (requestedThemeId && THEMES[requestedThemeId]) {
       this.activeThemeDef = THEMES[requestedThemeId];
+      console.log(`[PptxGenerator] ✅ Using requested theme: ${this.activeThemeDef.name} (${this.activeThemeDef.id})`);
     } else {
       // Select random theme if not specified or invalid
       const themeKeys = Object.keys(THEMES);
       const randomKey = themeKeys[Math.floor(Math.random() * themeKeys.length)];
       this.activeThemeDef = THEMES[randomKey];
+      console.log(`[PptxGenerator] ⚠️ Theme "${requestedThemeId}" not found, using random theme: ${this.activeThemeDef.name} (${this.activeThemeDef.id})`);
     }
 
     this.setupDefaults();
-    this.theme = theme;
+    
+    // Override theme colors with THEMES definition for consistency
+    // This ensures text colors contrast properly with backgrounds
+    this.theme = {
+      primaryColor: `#${this.activeThemeDef.colors.primary}`,
+      secondaryColor: `#${this.activeThemeDef.colors.secondary}`,
+      accentColor: `#${this.activeThemeDef.colors.accent}`,
+      textColor: `#${this.activeThemeDef.colors.text}`
+    };
+    console.log(`[PptxGenerator] Using theme colors - text: ${this.theme.textColor}, bg: ${this.activeThemeDef.colors.background}`);
+    
     this.images = images;
     if (data.title) this.pptx.title = data.title;
 
@@ -268,15 +288,23 @@ export class PowerPointGenerator {
     // Generate the PPTX as a blob (only call write once)
     const blob = await this.pptx.write({ outputType: 'blob' }) as Blob;
     
+    if (!blob || blob.size === 0) {
+      throw new Error('Failed to generate presentation file');
+    }
+    
     // Trigger browser download using the blob
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (downloadError) {
+      throw new Error('Failed to download presentation. Please try again.');
+    }
     
     // Return both filename and blob (same blob for consistency)
     return { fileName, blob };
@@ -384,13 +412,66 @@ export class PowerPointGenerator {
     } else {
       this.renderMinimalTitle(slide, data, titleColor);
     }
+
+    // Add theme name label in development mode
+    if ((this as any).isDevelopment && this.activeThemeDef) {
+      slide.addText(`Theme: ${this.activeThemeDef.name}`, {
+        x: 0.3,
+        y: 7.0,
+        w: 3,
+        h: 0.3,
+        fontSize: 10,
+        color: titleColor === 'FFFFFF' ? 'FFFFFF' : '666666',
+        align: 'left',
+        valign: 'bottom',
+        italic: true
+      });
+    }
   }
 
   private getTitleTextColor(): string {
-    if (this.activeThemeDef.id === 'pastel_beige') {
-      return this.activeThemeDef.colors.text;
-    }
+    // Title slides have dark backgrounds - always use white/light text for contrast
     return 'FFFFFF';
+  }
+
+  /**
+   * Get appropriate title color for content slides based on background brightness
+   * Dark backgrounds (elegant, etc.) need light text, light backgrounds need dark text
+   */
+  private getContentTitleColor(): string {
+    const bgColor = this.activeThemeDef.colors.background;
+    // Check if background is dark (simple heuristic: if hex value is below threshold)
+    const isDarkBg = this.isColorDark(bgColor);
+    if (isDarkBg) {
+      // Use white or accent color for dark backgrounds
+      return 'FFFFFF';
+    }
+    return this.theme.primaryColor.replace('#', '');
+  }
+
+  /**
+   * Get appropriate text color for content based on background brightness
+   */
+  private getContentTextColor(): string {
+    const bgColor = this.activeThemeDef.colors.background;
+    const isDarkBg = this.isColorDark(bgColor);
+    if (isDarkBg) {
+      return 'FFFFFF';
+    }
+    return this.theme.textColor.replace('#', '');
+  }
+
+  /**
+   * Check if a hex color is dark (low luminance)
+   */
+  private isColorDark(hexColor: string): boolean {
+    const hex = hexColor.replace('#', '');
+    const r = parseInt(hex.substring(0, 2), 16);
+    const g = parseInt(hex.substring(2, 4), 16);
+    const b = parseInt(hex.substring(4, 6), 16);
+    // Calculate relative luminance
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance < 0.5;
   }
 
   private renderFrameTitle(slide: any, data: Slide, titleColor: string): void {
@@ -435,7 +516,6 @@ export class PowerPointGenerator {
         align: 'left',
         valign: 'bottom',
         fontFace: this.activeThemeDef.fonts.head,
-        outline: { size: 2, color: '2D3748' },
         shadow: { type: 'outer', blur: 6, offset: 3, color: '000000', opacity: 0.3 }
       });
     }
@@ -460,8 +540,7 @@ export class PowerPointGenerator {
         color: this.theme.secondaryColor.replace('#', ''),
         align: 'left',
         valign: 'top',
-        italic: true,
-        outline: { size: 1.5, color: '2D3748' }
+        italic: true
       });
     }
   }
@@ -493,16 +572,15 @@ export class PowerPointGenerator {
     if (data.title) {
       slide.addText(data.title, {
         x: 1.7,
-        y: 1.7,
+        y: 2.2,
         w: 6.6,
-        h: 2.5,
+        h: 2.0,
         fontSize: 48,
         bold: true,
         color: titleColor,
         align: 'center',
         valign: 'middle',
         fontFace: this.activeThemeDef.fonts.head,
-        outline: { size: 2, color: '2D3748' }
       });
     }
 
@@ -524,8 +602,7 @@ export class PowerPointGenerator {
         fontSize: 20,
         color: this.theme.secondaryColor.replace('#', ''),
         align: 'center',
-        valign: 'top',
-        outline: { size: 1.5, color: '2D3748' }
+        valign: 'top'
       });
     }
   }
@@ -557,7 +634,6 @@ export class PowerPointGenerator {
         align: 'left',
         valign: 'bottom',
         fontFace: this.activeThemeDef.fonts.head,
-        outline: { size: 2, color: '2D3748' },
         shadow: { type: 'outer', blur: 4, offset: 2, color: '000000', opacity: 0.4 }
       });
     }
@@ -571,8 +647,7 @@ export class PowerPointGenerator {
         fontSize: 24,
         color: this.theme.secondaryColor.replace('#', ''),
         align: 'left',
-        valign: 'top',
-        outline: { size: 1.5, color: '2D3748' }
+        valign: 'top'
       });
     }
   }
@@ -606,15 +681,24 @@ export class PowerPointGenerator {
     // Title (only if provided)
     if (data.title) {
       slide.addText(data.title, {
-        x: 1.2,
+        x: 0.5,
         y: 0.5, 
-        w: 8.0,
-        h: 0.6, 
+        w: 9.0,
+        h: 0.7, 
         fontSize: 32,
         bold: true,
-        color: this.theme.primaryColor.replace('#', ''),
+        color: this.getContentTitleColor(),
         fontFace: this.activeThemeDef.fonts.head,
         valign: 'middle'
+      });
+      
+      // Divider line under title
+      slide.addShape(this.pptx.ShapeType.line, {
+        x: 0.5,
+        y: 1.3,
+        w: 3.0,
+        h: 0,
+        line: { color: this.theme.accentColor.replace('#', ''), width: 2 }
       });
     }
 
@@ -627,12 +711,12 @@ export class PowerPointGenerator {
       slide.addText(
         data.content.map(item => ({ text: item, options: { bullet: true } })),
         {
-          x: 1.2,
-          y: 2.1,
-          w: 8.0,
+          x: 0.5,
+          y: 1.8,
+          w: 9.0,
           h: 4.5,
           fontSize,
-          color: this.theme.textColor.replace('#', ''),
+          color: this.getContentTextColor(),
           bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
           lineSpacing,
           valign: 'top'
@@ -673,7 +757,7 @@ export class PowerPointGenerator {
         x: 0.4,
         y: 1.5,
         w: 3.0,
-        h: 4.0,
+        h: 5.0,
         fontSize: titleFontSize,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
@@ -703,7 +787,7 @@ export class PowerPointGenerator {
           x: 4.0,
           y: 1.0,
           w: 5.5,
-          h: 4.5,
+          h: 5.0,
           fontSize,
           color: this.theme.textColor.replace('#', ''),
           bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
@@ -720,7 +804,7 @@ export class PowerPointGenerator {
       x: 0.5,
       y: 0.5,
       w: 9.0,
-      h: 4.6,
+      h: 4.5,
       fill: { color: this.activeThemeDef.colors.background || 'FFFFFF' },
       line: { color: this.theme.secondaryColor.replace('#', ''), width: 1 },
       rectRadius: 0.2,
@@ -730,10 +814,10 @@ export class PowerPointGenerator {
     // Title centered at top
     if (data.title) {
       slide.addText(data.title, {
-        x: 1.0,
+        x: 0.5,
         y: 0.8,
-        w: 8.0,
-        h: 0.6,
+        w: 9.0,
+        h: 0.7,
         fontSize: 32,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
@@ -761,9 +845,9 @@ export class PowerPointGenerator {
         data.content.map(item => ({ text: item, options: { bullet: true } })),
         {
           x: 1.5,
-          y: 1.8,
+          y: 1.6,
           w: 7.0,
-          h: 3.0,
+          h: 3.2,
           fontSize,
           color: this.theme.textColor.replace('#', ''),
           bullet: { indent: 20, color: this.theme.accentColor.replace('#', '') },
@@ -781,7 +865,7 @@ export class PowerPointGenerator {
         x: 0.5,
         y: 0.5,
         w: 9.0,
-        h: 0.6,
+        h: 0.7,
         fontSize: 32,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
@@ -791,27 +875,85 @@ export class PowerPointGenerator {
       });
     }
 
-    const midpoint = Math.ceil(data.content.length / 2);
-    const leftContent = data.content.slice(0, midpoint);
-    const rightContent = data.content.slice(midpoint);
+    // Check if content is in column1/column2 format
+    const hasColumnStructure = data.content.some(item => 
+      typeof item === 'object' && item !== null && 'column1' in item && 'column2' in item
+    );
+
+    let leftContent: string[] = [];
+    let rightContent: string[] = [];
+
+    if (hasColumnStructure) {
+      // Extract column1 and column2 values separately
+      data.content.forEach(item => {
+        if (typeof item === 'object' && item !== null) {
+          const obj = item as Record<string, any>;
+          if ('column1' in obj) {
+            const col1Text = String(obj.column1 || '').trim();
+            if (col1Text) leftContent.push(col1Text);
+          }
+          if ('column2' in obj) {
+            const col2Text = String(obj.column2 || '').trim();
+            if (col2Text) rightContent.push(col2Text);
+          }
+        }
+      });
+    } else {
+      // Defensive: ensure content array contains only strings, not objects
+      const sanitizedContent = data.content.map(item => {
+        if (typeof item === 'string') {
+          return item;
+        } else if (typeof item === 'object' && item !== null) {
+          const obj = item as Record<string, any>;
+          // Handle structured objects with title and points
+          if ('title' in obj && 'points' in obj && Array.isArray(obj.points)) {
+            const title = obj.title || '';
+            const points = obj.points.join('\n');
+            return title ? `${title}\n${points}` : points;
+          } else if ('points' in obj && Array.isArray(obj.points)) {
+            return obj.points.join('\n');
+          }
+          // Extract any text values from object
+          const values = Object.values(obj).filter(v => typeof v === 'string' || typeof v === 'number');
+          if (values.length > 0) {
+            return values.join('\n');
+          }
+          // Last resort fallback
+          return JSON.stringify(item, null, 2);
+        } else {
+          return String(item);
+        }
+      });
+
+      const midpoint = Math.ceil(sanitizedContent.length / 2);
+      leftContent = sanitizedContent.slice(0, midpoint);
+      rightContent = sanitizedContent.slice(midpoint);
+    }
 
     // Calculate consistent font size for both columns
     const leftLen = leftContent.join(' ').length;
     const rightLen = rightContent.join(' ').length;
+    const totalLen = leftLen + rightLen;
     
     // Determine font size based on the denser column to ensure everything fits
-    const leftFont = this.adaptFontSizeByCharCount(leftLen, 18, 10);
-    const rightFont = this.adaptFontSizeByCharCount(rightLen, 18, 10);
-    const sharedFontSize = Math.min(leftFont, rightFont);
-    const lineSpacing = sharedFontSize >= 18 ? 28 : 24;
+    // More aggressive sizing for two-column layout due to limited space
+    const leftFont = this.adaptFontSizeByCharCount(leftLen, 16, 9);
+    const rightFont = this.adaptFontSizeByCharCount(rightLen, 16, 9);
+    let sharedFontSize = Math.min(leftFont, rightFont);
+    
+    // Further reduce if total content is very long
+    if (totalLen > 800) sharedFontSize = Math.min(sharedFontSize, 10);
+    else if (totalLen > 600) sharedFontSize = Math.min(sharedFontSize, 12);
+    
+    const lineSpacing = sharedFontSize >= 14 ? 24 : 20;
 
     // Left Column
     if (leftContent.length > 0) {
       slide.addText(leftContent.join('\n\n'), {
         x: 0.8,
-        y: 2.1, // Adjusted start position
+        y: 1.5,
         w: 4.0,
-        h: 3.5,
+        h: 4.5,
         fontSize: sharedFontSize,
         color: this.theme.textColor.replace('#', ''),
         lineSpacing: lineSpacing,
@@ -823,9 +965,9 @@ export class PowerPointGenerator {
     if (rightContent.length > 0) {
       slide.addText(rightContent.join('\n\n'), {
         x: 5.2,
-        y: 2.1, // Adjusted start position
+        y: 1.5,
         w: 4.0,
-        h: 3.5,
+        h: 4.5,
         fontSize: sharedFontSize,
         color: this.theme.textColor.replace('#', ''),
         lineSpacing: lineSpacing,
@@ -836,9 +978,9 @@ export class PowerPointGenerator {
     // Vertical Divider Line
     slide.addShape(this.pptx.ShapeType.line, {
       x: 5.0,
-      y: 2.0, // Adjusted start position
+      y: 1.5,
       w: 0,
-      h: 3.5,
+      h: 4.5,
       line: { color: 'E0E0E0', width: 1, dashType: 'dash' }
     });
   }
@@ -863,9 +1005,9 @@ export class PowerPointGenerator {
     // Quote
     slide.addText(quoteText, {
       x: 1.5,
-      y: 1.5,
+      y: 2.0,
       w: 7.0,
-      h: 3.0,
+      h: 3.5,
       fontSize: 36,
       bold: true,
       color: 'FFFFFF',
@@ -896,7 +1038,7 @@ export class PowerPointGenerator {
         x: 0.5,
         y: 0.8,
         w: 9.0,
-        h: 0.6,
+        h: 0.5,
         fontSize: 32,
         bold: true,
         color: 'FFFFFF', // Ensure contrast on dark master
@@ -908,15 +1050,18 @@ export class PowerPointGenerator {
       // If we have a numeric value and a separate unit/label, render unit larger and number smaller
       const valueText = data.content[0] ?? '';
       const unitText = data.content[1] ?? '';
-      const isNumeric = /^[-+]?\d[\d,\.\s%]*$/.test(valueText.trim());
+      // Check if text contains a number and is short enough for 120pt font (max ~15 chars)
+      const containsNumber = /\d/.test(valueText);
+      const isShortEnough = valueText.trim().length <= 15;
+      const canUseBigFont = containsNumber && isShortEnough;
 
-      if (isNumeric && unitText) {
+      if (canUseBigFont && unitText) {
         // Big number (the actual metric) - large and prominent
         slide.addText(valueText, {
           x: 0.5,
-          y: 1.8,
+          y: 1.5,
           w: 9.0,
-          h: 2.0,
+          h: 2.5,
           fontSize: 120,
           bold: true,
           color: 'FFFFFF', // Ensure contrast on dark master
@@ -924,24 +1069,27 @@ export class PowerPointGenerator {
           valign: 'middle'
         });
 
-        // Label/unit text - smaller, below the number
-        slide.addText(unitText, {
-          x: 0.5,
-          y: 4.0,
-          w: 9.0,
-          h: 0.8,
-          fontSize: 32,
-          bold: false,
-          color: 'FFFFFF',
-          align: 'center',
-          valign: 'top'
-        });
+        // Label/unit text - smaller, below the number (if provided)
+        if (unitText) {
+          slide.addText(unitText, {
+            x: 0.5,
+            y: 4.5,
+            w: 9.0,
+            h: 0.8,
+            fontSize: 32,
+            bold: false,
+            color: 'FFFFFF',
+            align: 'center',
+            valign: 'top'
+          });
+        }
 
-        // Optional description only from content[2]
-        if (data.content.length > 2 && data.content[2]) {
-          slide.addText(data.content[2], {
+        // Optional description from content[1] (if no unitText) or content[2]
+        const descIndex = unitText ? 2 : 1;
+        if (data.content.length > descIndex && data.content[descIndex]) {
+          slide.addText(data.content[descIndex], {
             x: 2.0,
-            y: 4.0,
+            y: unitText ? 5.2 : 4.0,
             w: 6.0,
             h: 1.0,
             fontSize: 24,
@@ -950,29 +1098,33 @@ export class PowerPointGenerator {
           });
         }
       } else {
-        // The Number (fallback: big number) — only the provided number is shown
-        slide.addText(data.content[0], {
-          x: 0.5,
-          y: 1.8,
-          w: 9.0,
-          h: 2.5,
-          fontSize: 120,
+        // Text doesn't contain a number or is too long for big font - use adaptive sizing
+        const textLength = valueText.length;
+        let fontSize = 48;
+        if (textLength > 50) fontSize = 32;
+        else if (textLength > 30) fontSize = 40;
+        
+        slide.addText(valueText, {
+          x: 1.0,
+          y: 2.5,
+          w: 8.0,
+          h: 2.0,
+          fontSize,
           bold: true,
           color: 'FFFFFF',
           align: 'center',
-          valign: 'middle',
-          shadow: { type: 'outer', blur: 10, offset: 5, color: '000000', opacity: 0.3 }
+          valign: 'middle'
         });
 
         // Optional description (content[1])
         if (data.content.length > 1 && data.content[1]) {
           slide.addText(data.content[1], {
             x: 2.0,
-            y: 4.0,
+            y: 4.5,
             w: 6.0,
             h: 1.0,
             fontSize: 24,
-            color: 'FFFFFF', // Ensure contrast on dark master
+            color: 'FFFFFF',
             align: 'center'
           });
         }
@@ -1035,10 +1187,10 @@ export class PowerPointGenerator {
     // Title (only if provided) - positioned higher to avoid overlap with header decorations
     if (data.title) {
       slide.addText(data.title, {
-        x: 1.2,
+        x: 0.5,
         y: 0.3,
-        w: 8.0,
-        h: 0.6,
+        w: 9.0,
+        h: 0.7,
         fontSize: 32,
         bold: true,
         color: this.theme.primaryColor.replace('#', ''),
@@ -1119,9 +1271,9 @@ export class PowerPointGenerator {
     if (data.title) {
       slide.addText(data.title, {
         x: 0.5,
-        y: 4.2,
+        y: 4.5,
         w: 9.0,
-        h: 1.2,
+        h: 1.0,
         fontSize: 36,
         bold: true,
         color: 'FFFFFF',
@@ -1133,15 +1285,6 @@ export class PowerPointGenerator {
   }
 
   private createQuestionsSlide(slide: any, data: Slide): void {
-    // Use Content Master (Light) instead of Dark for Questions to be friendly
-    // But we need to override the background if we want it to stand out
-    // Let's stick to the logic: Questions usually end the presentation, so maybe Dark Master is better for "The End" feel
-    // But user might want to show Q&A while lights are on. Let's use a clean centered layout.
-    
-    // We already assigned MASTER_CONTENT in the switch, but let's override for this specific slide if needed
-    // Actually, let's use a custom layout here
-    
-    // Title only if provided; do not insert fallback text like 'Questions?'
     if (data.title) {
       slide.addText(data.title, {
         x: 0.5,

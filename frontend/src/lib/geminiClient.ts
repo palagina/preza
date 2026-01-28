@@ -30,13 +30,19 @@ export class GeminiClient {
     images?: string[], 
     fileName?: string, 
     imageNames?: string[],
-    language?: string
+    language?: string,
+    themeId?: string
   ): Promise<GeminiResponse> {
     const hasImages = !!(images && images.length > 0);
     const imageCount = hasImages ? images!.length : 0;
     
     try {
       const installationId = await getOrCreateInstallationId();
+      
+      // Log theme in development
+      if (themeId) {
+        console.log(`[GeminiClient] Sending themeId to backend: "${themeId}"`);
+      }
       
       // Prepare request body
       const requestBody = {
@@ -47,6 +53,7 @@ export class GeminiClient {
         fileName: fileName || undefined,
         imageNames: imageNames || undefined,
         language: language || 'en',
+        themeId: themeId || undefined,
       };
       
       // Calculate payload size (rough estimate)

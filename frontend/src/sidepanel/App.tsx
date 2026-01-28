@@ -9,6 +9,7 @@ import { GeminiClient } from '../lib/geminiClient';
 import { PowerPointGenerator } from '../lib/pptxGenerator';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
+import DevelopmentTestPanel from './components/DevelopmentTestPanel';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
 import { fetchLimitsFromBackend } from '../lib/limitsUtil';
 
@@ -30,6 +31,10 @@ function App() {
   const [bonusMessage, setBonusMessage] = useState<string>('');
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
+  const [selectedTheme, setSelectedTheme] = useState<string>('modern');
+  
+  // Check if running in development mode (for conditional theme passing)
+  const isDevelopment = import.meta.env.MODE === 'development' || window.location.hostname === 'localhost';
 
   // Fetch limits using limitsUtil
   const fetchLimits = async () => {
@@ -135,6 +140,18 @@ function App() {
         statusKey: 'idle',
         progress: 0,
       });
+    }
+    
+    // Check for PDF files and reject them
+    const pdfFiles = newFiles.filter(file => {
+      const extension = file.name.split('.').pop()?.toLowerCase();
+      return extension === 'pdf';
+    });
+    
+    if (pdfFiles.length > 0) {
+      const fileList = pdfFiles.map(f => `"${f.name}"`).join(', ');
+      alert(`PDF files are not supported. Please use Word documents (.docx) instead: ${fileList}`);
+      return;
     }
     
     // Check if adding these files would exceed the 10 file limit
@@ -310,25 +327,41 @@ function App() {
     const fileName = documentFiles.length > 0 ? documentFiles.join(', ') : undefined;
     const imageNames = imageFiles.length > 0 ? imageFiles : undefined;
 
+    // Log theme selection in development mode
+    if (isDevelopment) {
+      console.log(`[Dev Mode] Selected theme: "${selectedTheme}"`);
+    }
+
     const geminiPromise = geminiClient.generateSlidesFromText(
       combinedText,
       allImages.length > 0 ? allImages : undefined,
       fileName,
       imageNames,
-      i18n.language
+      i18n.language,
+      isDevelopment ? selectedTheme : undefined
     );
 
-    // Simulate slow progress during AI generation
-    for (let p = 38; p <= 78; p += 5) {
-      setStatus({
-        stage: 'generating',
-        statusKey: 'generating',
-        progress: p,
-      });
-      await new Promise(resolve => setTimeout(resolve, 600));
-    }
+    // Continue updating progress while waiting for AI response
+    let progressValue = 38;
+    const progressInterval = setInterval(() => {
+      if (progressValue < 85) {
+        progressValue += 2;
+        setStatus({
+          stage: 'generating',
+          statusKey: 'generating',
+          progress: progressValue,
+        });
+      }
+    }, 800);
 
-    return await geminiPromise;
+    try {
+      const result = await geminiPromise;
+      clearInterval(progressInterval);
+      return result;
+    } catch (error) {
+      clearInterval(progressInterval);
+      throw error;
+    }
   };
 
   // Create PPTX file
@@ -363,6 +396,9 @@ function App() {
       ? inputText.split('\n')[0].substring(0, 50)
       : (files.length > 0 ? files[0].name.replace(/\.[^/.]+$/, '') : 'Presentation');
 
+    console.log(`[App] Generating presentation with themeId: "${geminiResponse.themeId}"`);
+    console.log(`[App] isDevelopment: ${isDevelopment}`);
+    
     return await pptxGenerator.generatePresentation(
       {
         title: presentationTitle,
@@ -372,7 +408,8 @@ function App() {
         }
       },
       geminiResponse.theme,
-      allImages
+      allImages,
+      isDevelopment
     );
   };
 
@@ -463,9 +500,20 @@ function App() {
   };
 
   const handleGenerate = async () => {
+    // Set a timeout to catch stuck generation
+    const timeoutId = setTimeout(() => {
+      setStatus({
+        stage: 'idle',
+        statusKey: 'error',
+        errorMessage: 'Presentation generation timed out. Please try again.',
+        progress: 0,
+      });
+    }, 60000); // 1 minute timeout
+
     try {
       // Validate inputs
       if (!validateInputs()) {
+        clearTimeout(timeoutId);
         return;
       }
 
@@ -525,306 +573,32 @@ function App() {
         setShowFeedbackPopup(true);
       }, 1500);
 
+      // Clear timeout on success
+      clearTimeout(timeoutId);
+
     } catch (error) {
+      clearTimeout(timeoutId);
+      const errorMessage = error instanceof Error ? error.message : 'An error occurred';
       setStatus({
         stage: 'idle',
         statusKey: 'error',
-        errorMessage: error instanceof Error ? error.message : undefined,
+        errorMessage: errorMessage.includes('download') 
+          ? 'Failed to download presentation. Please try again.' 
+          : errorMessage,
         progress: 0,
       });
     }
   };
 
-  // Original code continues below (this part will be replaced)
-  // const handleGenerate_OLD = async () => {
-  //   try {
-  //     // Clear previous download info
-      
-  //     if (files.length === 0 && !inputText.trim()) {
-  //       setStatus({
-  //         stage: 'idle',
-  //         statusKey: 'error',
-  //         errorMessage: t('alerts.noContent'),
-  //         progress: 0,
-  //       });
-  //       return;
-  //     }
-
-  //     // Require text input - users cannot generate from files alone
-  //     if (!inputText.trim()) {
-  //       setStatus({
-  //         stage: 'idle',
-  //         statusKey: 'error',
-  //         errorMessage: 'Please enter some text to describe what you want in your presentation. Files alone are not enough - add instructions or a topic.',
-  //         progress: 0,
-  //       });
-  //       return;
-  //     }
-
-  //     if (status.stage === 'downloaded' || status.stage === 'error') {
-  //       setStatus({
-  //         stage: 'idle',
-  //         statusKey: 'idle',
-  //         progress: 0,
-  //       });
-  //     }
-
-  //     // Start progress at 0
-  //     setStatus({
-  //       stage: 'parsing',
-  //       statusKey: 'parsing',
-  //       progress: 0,
-  //     });
-
-
-  //     // Small delay to show 0%
-  //     await new Promise(resolve => setTimeout(resolve, 300));
-
-  //     let combinedText = '';
-  //     const allImages = [];
-  //     const documentFiles: string[] = [];
-  //     const imageFiles: string[] = [];
-  //     const hasUserTextInput = inputText.trim().length > 0;
-
-  //     // Add user's text input first
-  //     if (hasUserTextInput) {
-  //       combinedText += inputText.trim() + '\n\n';
-  //     }
-
-  //     // Parse all uploaded files
-  //     const skippedFiles: string[] = [];
-  //     const failedFiles: string[] = [];
-      
-  //     for (let i = 0; i < files.length; i++) {
-  //       const file = files[i];
-  //       const fileExtension = file.name.split('.').pop()?.toLowerCase();
-
-  //       setStatus({
-  //         stage: 'parsing',
-  //         statusKey: 'extractingContent',
-  //         fileName: file.name,
-  //         fileIndex: i + 1,
-  //         fileCount: files.length,
-  //         progress: Math.round((i / files.length) * 15),
-  //       });
-  //       await new Promise(resolve => setTimeout(resolve, 350));
-
-  //       let parsedDocument;
-
-  //       try {
-  //         if (fileExtension === 'pdf') {
-  //           parsedDocument = await parsePDF(file);
-  //           documentFiles.push(file.name);
-  //         } else if (fileExtension === 'docx') {
-  //           parsedDocument = await parseDOCXWithImages(file);
-  //           documentFiles.push(file.name);
-  //         } else if (fileExtension === 'doc') {
-  //           // Old .doc format not supported by mammoth, notify user
-  //           skippedFiles.push(`${file.name} (old .doc format - please convert to .docx)`);
-  //           console.warn(`Skipped .doc file (not supported): ${file.name}. Please convert to .docx format.`);
-  //           continue;
-  //         } else if (fileExtension && ["jpg", "jpeg", "png", "gif", "webp"].includes(fileExtension)) {
-  //           parsedDocument = await parseImage(file);
-  //           imageFiles.push(file.name);
-  //         } else {
-  //           // Skip unsupported file types
-  //           skippedFiles.push(file.name);
-  //           console.warn(`Skipped unsupported file type: ${file.name}`);
-  //           continue;
-  //         }
-
-  //         // Combine text - only include document content, not image placeholders
-  //         if (parsedDocument.text) {
-  //           // Only add text from documents (PDF, DOCX), not from images
-  //           if (documentFiles.includes(file.name)) {
-  //             combinedText += `\n\n--- From ${file.name} ---\n${parsedDocument.text}`;
-  //           }
-  //         }
-
-  //         // Collect images
-  //         if (parsedDocument.images) {
-  //           console.log(`Extracted ${parsedDocument.images.length} image(s) from ${file.name}`);
-  //           allImages.push(...parsedDocument.images);
-  //         }
-  //       } catch (parseError) {
-  //         console.error(`Failed to parse ${file.name}:`, parseError);
-  //         failedFiles.push(file.name);
-  //         // Continue with other files instead of failing completely
-  //       }
-  //     }
-
-  //     // Show warnings for skipped/failed files
-  //     if (skippedFiles.length > 0) {
-  //       const skippedMessage = `Skipped files: ${skippedFiles.join(', ')}`;
-  //       console.warn(skippedMessage);
-  //       // Show a non-blocking alert to user
-  //       if (skippedFiles.some(f => f.includes('.doc'))) {
-  //         alert(t('alerts.docNotSupported') || 'Note: Old .doc files are not supported. Please convert to .docx format. Other files will still be processed.');
-  //       }
-  //     }
-  //     if (failedFiles.length > 0) {
-  //       const failMessage = `Failed to process: ${failedFiles.join(', ')}`;
-  //       console.error(failMessage);
-  //       // Only fail if ALL files failed
-  //       if (failedFiles.length === files.length && !hasUserTextInput) {
-  //         throw new Error(failMessage);
-  //       } else {
-  //         // Show warning but continue
-  //         alert(`Warning: Could not process some files: ${failedFiles.join(', ')}. Continuing with remaining content.`);
-  //       }
-  //     }
-
-  //     if (!combinedText.trim()) {
-  //       throw new Error(t('errors.noContent'));
-  //     }
-
-  //     // Slow progress for analysis
-  //     setStatus({
-  //       stage: 'analyzing',
-  //       statusKey: 'analyzingStructure',
-  //       progress: 18,
-  //     });
-  //     await new Promise(resolve => setTimeout(resolve, 1200));
-
-  //     setStatus({
-  //       stage: 'analyzing',
-  //       statusKey: 'analyzing',
-  //       progress: 32,
-  //     });
-  //     await new Promise(resolve => setTimeout(resolve, 1800));
-
-  //     // Generate presentation using backend
-  //     const geminiClient = new GeminiClient();
-  //     // Pass fileName and imageNames for backend tracking
-  //     const sourceFileName = documentFiles.length > 0 ? documentFiles.join(', ') : undefined;
-  //     const imageNames = imageFiles.length > 0 ? imageFiles : undefined;
-      
-  //     const geminiPromise = geminiClient.generateSlidesFromText(
-  //       combinedText,
-  //       allImages.length > 0 ? allImages : undefined,
-  //       sourceFileName,
-  //       imageNames,
-  //       i18n.language
-  //     );
-
-  //     // Simulate slow progress during AI generation
-  //     for (let p = 38; p <= 78; p += 5) {
-  //       setStatus({
-  //         stage: 'generating',
-  //         statusKey: 'generating',
-  //         progress: p,
-  //       });
-  //       await new Promise(resolve => setTimeout(resolve, 600));
-  //     }
-
-  //     const geminiResponse = await geminiPromise;
-
-  //     setStatus({
-  //       stage: 'generating',
-  //       statusKey: 'finalizingPresentation',
-  //       progress: 90,
-  //     });
-  //     await new Promise(resolve => setTimeout(resolve, 500));
-
-  //     const pptxGenerator = new PowerPointGenerator();
-      
-  //     // Extract Pexels images from slides and add to allImages array
-  //     const processedSlides = geminiResponse.slides.map(slide => {
-  //       if (slide.imageData && !slide.imageIndex) {
-  //         // Add Pexels image to allImages array
-  //         const imageIndex = allImages.length;
-  //         allImages.push(slide.imageData);
-          
-  //         // Update slide to reference the image by index
-  //         return {
-  //           ...slide,
-  //           useImage: true,
-  //           imageIndex: imageIndex
-  //         };
-  //       }
-  //       return slide;
-  //     });
-      
-  //     const { fileName, blob } = await pptxGenerator.generatePresentation(
-  //       {
-  //         title: inputText.trim() ? 
-  //           inputText.split('\n')[0].substring(0, 50) : 
-  //           (files.length > 0 ? files[0].name.replace(/\.[^/.]+$/, '') : 'Presentation'),
-  //         slides: processedSlides,
-  //         metadata: {
-  //           theme: geminiResponse.themeId
-  //         }
-  //       },
-  //       geminiResponse.theme,
-  //       allImages
-  //     );
-
-  //     // Upload the presentation to backend for storage
-  //     try {
-  //       const installationId = await (await import('../lib/limitsUtil')).getOrCreateInstallationId();
-  //       const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
-        
-  //       // Convert blob to base64 for JSON upload
-  //       const reader = new FileReader();
-  //       const base64Data = await new Promise<string>((resolve, reject) => {
-  //         reader.onloadend = () => {
-  //           const result = reader.result as string;
-  //           // Extract base64 part (remove data:application/... prefix)
-  //           const base64 = result.split(',')[1] || result;
-  //           resolve(base64);
-  //         };
-  //         reader.onerror = reject;
-  //         reader.readAsDataURL(blob);
-  //       });
-        
-  //       await fetch(`${BACKEND_URL}/api/presentations`, {
-  //         method: 'POST',
-  //         headers: {
-  //           'Content-Type': 'application/json',
-  //           'x-installation-id': installationId
-  //         },
-  //         body: JSON.stringify({
-  //           fileName,
-  //           fileData: base64Data,
-  //           fileSize: blob.size,
-  //           themeId: geminiResponse.themeId,
-  //           slideCount: processedSlides.length
-  //         })
-  //       });
-  //     } catch (uploadError) {
-  //       // Don't fail the whole generation if upload fails
-  //       console.warn('Failed to upload presentation to backend:', uploadError);
-  //     }
-
-  //     // Update remaining presentations count
-  //     if (geminiResponse.remaining) {
-  //       setRemaining(geminiResponse.remaining);
-  //     }
-  //     if (geminiResponse.used) {
-  //       setUsed(geminiResponse.used);
-  //     }
-  //     if (geminiResponse.nextReset) {
-  //       setNextReset(geminiResponse.nextReset);
-  //     }
-
-  //     // Clear files and text after successful generation
-  //     setFiles([]);
-  //     setInputText('');
-
-  //     setStatus({
-  //       stage: 'downloaded',
-  //       statusKey: 'downloaded',
-  //       progress: 100,
-  //     });
-  //   } catch (error) {
-  //     setStatus({
-  //       stage: 'error',
-  //       statusKey: 'error',
-  //       errorMessage: error instanceof Error ? error.message : undefined,
-  //       progress: 0,
-  //     });
-  //   }
-  // };
+  // Quick test function for development
+  const handleQuickTest = async () => {
+    const testText = 'Make a presentation about IT industry in Nordic countries';
+    setInputText(testText);
+    setFiles([]);
+    
+    // Trigger generation immediately
+    await handleGenerate();
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 flex justify-center p-6">
@@ -841,8 +615,17 @@ function App() {
           </div>
         </div>
 
+        {/* Development Testing Panel - Only visible in dev mode */}
+        <DevelopmentTestPanel
+          selectedTheme={selectedTheme}
+          setSelectedTheme={setSelectedTheme}
+          onQuickTest={handleQuickTest}
+          disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
+        />
+
         {/* Status Display */}
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
+
         {/* Presentation Limit Notification */}
         {status.stage === 'idle' && remaining && (
           (remaining.hourly === 0 || remaining.monthly === 0) && (
@@ -889,7 +672,7 @@ function App() {
                 id="file-upload"
                 type="file"
                 multiple
-                accept=".pdf,.docx,.doc,.jpg,.jpeg,.png,.gif,.webp"
+                accept=".docx,.doc,.jpg,.jpeg,.png,.gif,.webp"
                 onChange={(e) => {
                   if (e.target.files) {
                     handleFilesAdded(Array.from(e.target.files));
