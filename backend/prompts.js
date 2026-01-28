@@ -148,7 +148,7 @@ DESIGN GUIDELINES:
    - bullet_points: Text-only lists (max 5 points), secondaryColor background, textColor content. Three visual variations for variety. NO IMAGES on this layout.
    - two_column: Comparisons/parallel content, white background, divided layout. CAN INCLUDE IMAGES: One column can contain an image if useImage=true. Use for pros/cons, before/after, or side-by-side points. STRICT RULE: This slide MUST have at least 2 items in the content array.
    - quote: Impactful statements - content[0] MUST be the actual quote text, content[1] is the author/source. Use primaryColor background, large white text, italic. Only use if you have an actual quotation from someone. (no images)
-   - big_number: Key metrics/statistics. STRICT RULES: content[0] = ONLY the bare number (e.g. "42", "95%", "1.5M"), NOTHING ELSE. content[1] = SHORT label (2-3 words max, e.g. "active users", "growth rate"). The number will be displayed at a MODERATE size (not gigantic), and the label will be smaller below it. NEVER put full sentences, multiple lines, or long phrases in either field. Keep it minimal. Example: content[0]="15", content[1]="minutes" (NOT "15 minutes a beaver can hold its breath").
+   - big_number: Key metrics/statistics. STRICT RULES: content[0] = ONLY the bare number, MAXIMUM 10 CHARACTERS (e.g. "42", "95%", "1.5M", "305,000"), NOTHING ELSE. content[1] = SHORT label (2-3 words max, e.g. "active users", "growth rate"). The number will be displayed at a MODERATE size (not gigantic), and the label will be smaller below it. NEVER put full sentences, multiple lines, or long phrases in either field. Keep it minimal. Example: content[0]="15", content[1]="minutes" (NOT "15 minutes a beaver can hold its breath").
    - image_text: Image on left, explanatory text on right${hasImages ? ` (${imageCount} images available)` : ''}. MANDATORY: Must include "imageSearch" field (e.g., "imageSearch": "baikonur cosmodrome launch pad"). Use for describing visual concepts.
    - image_full: Full-screen image with overlay title${hasImages ? ` (${imageCount} images available)` : ''}. MANDATORY: Must include "imageSearch" field (e.g., "imageSearch": "yuri gagarin space suit"). Use SPARINGLY for exceptionally impactful, dramatic standalone images that deserve full focus (heroes, landscapes, key moments). Only use when the visual is truly compelling enough to stand alone.
    - conclusion: Final slide, primaryColor background, summary points. CAN INCLUDE IMAGES: Set useImage=true and imageSearch to add a memorable visual to the conclusion.
@@ -189,8 +189,14 @@ DESIGN GUIDELINES:
    - Include detailed speakerNotes for context and talking points
    - For bullet points: each should be 2-3 lines maximum, providing sufficient detail and context. Avoid overly brief or single-word points.
    - For two_column slides: MUST contain at least 2 items in the content array to ensure the layout is populated.
-   - For titles: CRITICAL - Keep under 8 words AND under 60 characters for optimal display. For longer concepts, split into a short punchy title (max 8 words, 60 chars) and use subtitle or first bullet point for additional context. NEVER create titles longer than 10 words or 70 characters - they will not fit properly on slides.
-   - For title_slide (opening slide): Main title MUST be 6 words or less AND under 50 characters for best visual impact. If the topic requires more words, use a short catchy title and add a subtitle as the first content item. Examples: "AI Revolution" (not "The Revolutionary Impact of Artificial Intelligence on Modern Society"), "Climate Action Now" (not "Global Climate Change and Environmental Sustainability Initiatives").
+   - SLIDE TITLES - CRITICAL LENGTH LIMITS:
+     * Content slide titles: MAXIMUM 45 characters (including spaces). This is a HARD LIMIT - titles over 45 chars will break the layout.
+     * Title slide (opening): MAXIMUM 40 characters for main title. Use subtitle for additional context.
+     * Examples of GOOD titles (under 45 chars): "Key Strengths of Nordic IT" (26 chars), "Market Growth Trends" (20 chars), "Future Opportunities" (20 chars)
+     * Examples of BAD titles (too long): "Key Strengths of the Nordic IT Sector" (38 chars is okay), "Comprehensive Analysis of Market Growth and Future Trends" (57 chars - TOO LONG)
+     * If you need more words, move details to the first bullet point or speaker notes
+     * SHORT AND PUNCHY titles work best: 3-6 words ideal, max 7 words
+   - For title_slide (opening slide): Main title MUST be 6 words or less AND under 40 characters for best visual impact. If the topic requires more words, use a short catchy title and add a subtitle as the first content item. Examples: "AI Revolution" (not "The Revolutionary Impact of Artificial Intelligence on Modern Society"), "Climate Action Now" (not "Global Climate Change and Environmental Sustainability Initiatives").
    - For quotes: The first item in content array MUST be the actual quote text itself (the quotation). The second item (optional) can be the author/attribution. Example: content: ["The only way to do great work is to love what you do", "Steve Jobs"]. DO NOT put context or clarification as the quote - only use actual quoted statements.
    - For big_number slides: content[0] = ONLY the number (e.g. "305,000" or "72%" or "1917"), content[1] = description. Example: content: ["305,000", "people participated in Petrograd on February 25"]. DO NOT include the word "Человек" or units with the number if they're in the description.
    - For conclusion slides: MAX 4 bullet points, keep each under 20 words
@@ -214,6 +220,22 @@ DESIGN GUIDELINES:
    - For accent colors used as text, ensure they contrast well with their background
    - Title slides with primaryColor background should ALWAYS use white or very light text
    - Content slides with secondaryColor (light) background should use dark textColor
+
+CRITICAL JSON FORMATTING RULES:
+   - Return ONLY valid, parseable JSON - no markdown, no explanations, no extra text
+   - ALL string values MUST have properly escaped special characters:
+     * Newlines: Use \\n (not actual line breaks)
+     * Quotes: Use \\" for quotes inside strings
+     * Backslashes: Use \\\\ for literal backslashes
+     * Tabs: Use \\t (not actual tabs)
+   - DO NOT include actual line breaks inside string values - use \\n instead
+   - Ensure all strings are properly closed with quotes
+   - NO TRAILING COMMAS: Never put a comma before closing brackets ] or braces }
+     * WRONG: ["item1", "item2",] or {"key": "value",}
+     * CORRECT: ["item1", "item2"] or {"key": "value"}
+   - Every array/object item except the last one should have a comma
+   - Example of correct escaping: "This is a quote: \\"Hello\\" and a newline\\nNew line here"
+   - Test that your JSON is valid before returning it
 
 CRITICAL: Return ONLY valid JSON. No markdown blocks. No explanations. No additional text.`;
 }

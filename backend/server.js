@@ -292,6 +292,103 @@ app.use((req, res, next) => {
   next();
 });
 
+// JSON repair utility - fixes common AI-generated JSON errors
+function attemptJSONRepair(jsonString) {
+  try {
+    // Step 1: Remove any non-JSON text before/after
+    const start = jsonString.indexOf('{');
+    const end = jsonString.lastIndexOf('}');
+    if (start === -1 || end === -1 || start >= end) {
+      throw new Error('No valid JSON object found');
+    }
+    jsonString = jsonString.substring(start, end + 1);
+
+    // Step 2: Fix common escape issues - replace unescaped quotes and newlines
+    // Find string values and escape problematic characters
+    let repaired = '';
+    let inString = false;
+    let escapeNext = false;
+    
+    for (let i = 0; i < jsonString.length; i++) {
+      const char = jsonString[i];
+      const prevChar = i > 0 ? jsonString[i - 1] : '';
+      
+      if (escapeNext) {
+        repaired += char;
+        escapeNext = false;
+        continue;
+      }
+      
+      if (char === '\\') {
+        repaired += char;
+        escapeNext = true;
+        continue;
+      }
+      
+      if (char === '"' && prevChar !== '\\') {
+        inString = !inString;
+        repaired += char;
+        continue;
+      }
+      
+      if (inString) {
+        // Inside a string - escape problematic characters
+        if (char === '\n') {
+          repaired += '\\n';
+        } else if (char === '\r') {
+          repaired += '\\r';
+        } else if (char === '\t') {
+          repaired += '\\t';
+        } else {
+          repaired += char;
+        }
+      } else {
+        repaired += char;
+      }
+    }
+    
+    jsonString = repaired;
+
+    // Step 3: If still in a string at the end (unterminated), close it
+    if (inString) {
+      console.log('[JSON Repair] Detected unterminated string, closing it');
+      jsonString += '"';
+    }
+
+    // Step 4: Remove trailing commas BEFORE adding closing brackets
+    // This is critical - must happen before we add brackets/braces
+    jsonString = jsonString.replace(/,(\s*[}\]])/g, '$1');
+    
+    // Step 5: Add missing closing brackets/braces
+    const openBraces = (jsonString.match(/{/g) || []).length;
+    const closeBraces = (jsonString.match(/}/g) || []).length;
+    const openBrackets = (jsonString.match(/\[/g) || []).length;
+    const closeBrackets = (jsonString.match(/]/g) || []).length;
+    
+    if (openBrackets > closeBrackets) {
+      console.log(`[JSON Repair] Adding ${openBrackets - closeBrackets} closing brackets`);
+    }
+    if (openBraces > closeBraces) {
+      console.log(`[JSON Repair] Adding ${openBraces - closeBraces} closing braces`);
+    }
+    
+    for (let i = 0; i < openBrackets - closeBrackets; i++) {
+      jsonString += ']';
+    }
+    for (let i = 0; i < openBraces - closeBraces; i++) {
+      jsonString += '}';
+    }
+
+    // Step 6: Final pass - remove any remaining trailing commas
+    jsonString = jsonString.replace(/,(\s*[}\]])/g, '$1');
+
+    return jsonString;
+  } catch (error) {
+    console.error('[JSON Repair] Failed to repair JSON:', error.message);
+    return jsonString; // Return original if repair fails
+  }
+}
+
 // Rate limit configuration
 const isProduction = process.env.NODE_ENV === 'production';
 const LIMITS = {
@@ -1336,8 +1433,8 @@ app.post('/api/generate', async (req, res) => {
 
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
     const modelConfigs = [
-      { name: "gemini-2.5-flash", label: "primary" },
-      { name: "gemini-2.5-flash-lite", label: "fallback" }
+      { name: "gemini-2.5-flash-lite", label: "primary" },
+      { name: "gemini-2.5-flash", label: "fallback" }
     ];
     const generationConfig = {
       temperature: 0.9,
@@ -1345,6 +1442,15 @@ app.post('/api/generate', async (req, res) => {
       topP: 0.95,
       maxOutputTokens: 8192,
     };
+
+    // Extract themeId from request if provided (for development mode)
+    const requestedThemeId = req.body.themeId && typeof req.body.themeId === 'string' 
+      ? sanitizeString(req.body.themeId, 50) 
+      : undefined;
+
+    if (requestedThemeId) {
+      console.log(`[Dev Mode] Client requested theme: "${requestedThemeId}"`);
+    }
 
     const config = { hasImages: hasImages || false, imageCount: imageCount || 0 };
     const systemPrompt = getSystemPrompt(config);
@@ -1371,27 +1477,46 @@ app.post('/api/generate', async (req, res) => {
           const response = await result.response;
           let generatedText = response.text();
 
+          // Remove markdown code blocks
           generatedText = generatedText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
 
-          if (!generatedText.endsWith('}')) {
-            const openBraces = (generatedText.match(/{/g) || []).length;
-            const closeBraces = (generatedText.match(/}/g) || []).length;
-            const openBrackets = (generatedText.match(/\[/g) || []).length;
-            const closeBrackets = (generatedText.match(/]/g) || []).length;
-            
-            for (let i = 0; i < openBrackets - closeBrackets; i++) {
-              generatedText += ']';
-            }
-            for (let i = 0; i < openBraces - closeBraces; i++) {
-              generatedText += '}';
-            }
-          }
+          // Attempt to repair common JSON errors
+          generatedText = attemptJSONRepair(generatedText);
 
           parsedResponse = JSON.parse(generatedText);
 
           if (!parsedResponse.themeId) {
             console.warn('[AI] Warning: themeId missing in response, defaulting to "modern"');
             parsedResponse.themeId = 'modern';
+          }
+
+          // Override themeId if explicitly requested (development mode)
+          if (requestedThemeId) {
+            console.log(`[Dev Mode] Overriding AI-selected theme "${parsedResponse.themeId}" with requested theme "${requestedThemeId}"`);
+            parsedResponse.themeId = requestedThemeId;
+          }
+
+          // CRITICAL: Validate and sanitize content arrays to ensure they contain only strings
+          if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
+            parsedResponse.slides.forEach((slide, idx) => {
+              if (slide.content && Array.isArray(slide.content)) {
+                slide.content = slide.content.map((item, itemIdx) => {
+                  if (typeof item === 'string') {
+                    return item;
+                  } else if (typeof item === 'object' && item !== null) {
+                    // AI generated an object instead of a string - log and convert
+                    console.warn(`[AI] ⚠️  Slide ${idx + 1} ("${slide.title || 'untitled'}"): content[${itemIdx}] is an object, converting to string`);
+                    // Try to extract meaningful text from the object
+                    if (item.text) return item.text;
+                    if (item.content) return item.content;
+                    if (item.value) return item.value;
+                    return JSON.stringify(item);
+                  } else {
+                    return String(item);
+                  }
+                });
+              }
+            });
           }
 
           break;
