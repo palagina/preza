@@ -9,11 +9,15 @@ interface ProcessingStatusProps {
 function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
   const { t } = useTranslation();
   
-  if (status.stage === 'idle') {
+  // Only hide if truly idle (no error message to show)
+  if (status.stage === 'idle' && status.statusKey !== 'error') {
     return null;
   }
 
   const getStatusColor = () => {
+    if (status.stage === 'idle' && status.statusKey === 'error') {
+      return 'bg-red-600';
+    }
     switch (status.stage) {
       case 'parsing':
       case 'analyzing':
@@ -30,6 +34,9 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
   };
 
   const getStatusBgColor = () => {
+    if (status.stage === 'idle' && status.statusKey === 'error') {
+      return 'bg-red-50 border-red-200';
+    }
     switch (status.stage) {
       case 'parsing':
       case 'analyzing':
@@ -46,6 +53,9 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
   };
 
   const getStatusTextColor = () => {
+    if (status.stage === 'idle' && status.statusKey === 'error') {
+      return 'text-red-900';
+    }
     switch (status.stage) {
       case 'parsing':
       case 'analyzing':
@@ -62,6 +72,13 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
   };
 
   const getStatusIcon = () => {
+    if (status.stage === 'idle' && status.statusKey === 'error') {
+      return (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      );
+    }
     switch (status.stage) {
       case 'parsing':
         return (
@@ -103,7 +120,7 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
     }
   };
 
-  const isDismissable = status.stage === 'error' || status.stage === 'downloaded';
+  const isDismissable = status.stage === 'error' || status.stage === 'downloaded' || (status.stage === 'idle' && status.statusKey === 'error');
 
   return (
     <div className={`rounded-xl border ${getStatusBgColor()} p-6 mb-6 transition-all duration-300`}>
@@ -124,7 +141,7 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
               }
             </p>
           )}
-          {status.stage !== 'complete' && status.stage !== 'downloaded' && status.stage !== 'error' && (
+          {status.stage !== 'complete' && status.stage !== 'downloaded' && status.stage !== 'error' && !(status.stage === 'idle' && status.statusKey === 'error') && (
             <p className="text-xs text-gray-600 mt-1">{t('pleaseWait')}</p>
           )}
           {status.stage === 'downloaded' && (
@@ -145,9 +162,9 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
               {t('showInDownloads')}
             </button>
           )}
-          {status.stage === 'error' && (
+          {status.stage === 'error' || (status.stage === 'idle' && status.statusKey === 'error') ? (
             <p className="text-xs text-red-700 mt-1.5 font-medium">You can modify your input and try again</p>
-          )}
+          ) : null}
         </div>
         {isDismissable && onDismiss && (
           <button
@@ -171,7 +188,7 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
         </div>
       )}
 
-      {status.stage !== 'complete' && status.stage !== 'downloaded' && status.stage !== 'error' && (
+      {status.stage !== 'complete' && status.stage !== 'downloaded' && status.stage !== 'error' && !(status.stage === 'idle' && status.statusKey === 'error') && (
         <div className="mt-4 flex items-center gap-2">
           <div className="animate-spin rounded-full h-4 w-4 border-2 border-emerald-200 border-t-emerald-600" />
           <span className="text-xs text-gray-600 font-medium">{t('buttons.processing')}</span>

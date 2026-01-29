@@ -116,6 +116,12 @@ export class GeminiClient {
       throw new Error(message + details);
     }
 
+    // Handle service unavailable (503)
+    if (response.status === 503) {
+      const message = data.error || data.message || i18n.t('errors.serviceUnavailable');
+      throw new Error(message);
+    }
+
     // Handle server errors (500+)
     if (response.status >= 500) {
       const message = data.error || data.message || i18n.t('errors.serverError');

@@ -46,8 +46,7 @@
     "noConnection": "无法连接到服务器。请检查您的互联网连接并重试。",
     "sslError": "安全连接失败。请重试或联系支持。",
     "accessDenied": "服务器访问被拒绝。请联系支持。",
-    "timeoutRetry": "请求超时。服务器可能过载。请稍后重试。",
-    "genericError": "生成演示文稿失败：{{details}}"
+    "timeoutRetry": "请求超时。服务器可能过载。请稍后重试。",    "serviceUnavailable": "AI服务暂时过载。请稍后重试。",    "genericError": "生成演示文稿失败：{{details}}"
   },
   "language": {
     "select": "语言"
@@ -76,5 +75,6 @@
     "placeholder": "请描述您不喜欢的地方...",
     "pleaseRateUs": "请给我们评分）",
     "back": "返回"
-  }
+  },
+  "appCredit": "使用 AI Presentation Maker 创建（免费 Chrome 扩展程序）"
 }

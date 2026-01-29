@@ -47,6 +47,7 @@
     "sslError": "Sichere Verbindung fehlgeschlagen. Bitte versuchen Sie es erneut oder kontaktieren Sie den Support.",
     "accessDenied": "Serverzugriff verweigert. Bitte kontaktieren Sie den Support.",
     "timeoutRetry": "Anfrage abgelaufen. Der Server ist möglicherweise überlastet. Bitte versuchen Sie es in einem Moment erneut.",
+    "serviceUnavailable": "Der KI-Service ist vorübergehend überlastet. Bitte versuchen Sie es in einigen Momenten erneut.",
     "genericError": "Fehler beim Erstellen der Präsentation: {{details}}"
   },
   "language": {
@@ -76,5 +77,6 @@
     "placeholder": "Bitte beschreiben Sie, was Ihnen nicht gefallen hat...",
     "pleaseRateUs": "Bitte bewerten Sie uns",
     "back": "Zurück"
-  }
+  },
+  "appCredit": "Erstellt mit AI Presentation Maker (kostenlose Chrome-Erweiterung)"
 }

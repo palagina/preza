@@ -47,6 +47,7 @@
     "sslError": "Échec de la connexion sécurisée. Veuillez réessayer ou contacter le support.",
     "accessDenied": "Accès au serveur refusé. Veuillez contacter le support.",
     "timeoutRetry": "La requête a expiré. Le serveur peut être surchargé. Veuillez réessayer dans un moment.",
+    "serviceUnavailable": "Le service IA est temporairement surchargé. Veuillez réessayer en quelques instants.",
     "genericError": "Échec de la génération de présentation : {{details}}"
   },
   "language": {
@@ -74,5 +75,6 @@
     "placeholder": "Veuillez décrire ce que vous n'avez pas aimé...",
     "pleaseRateUs": "Veuillez nous évaluer",
     "back": "Retour"
-  }
+  },
+  "appCredit": "Créé avec AI Presentation Maker (Extension Chrome gratuite)"
 }

@@ -50,6 +50,7 @@
     "sslError": "安全な接続に失敗しました。再試行するか、サポートに連絡してください。",
     "accessDenied": "サーバーアクセスが拒否されました。サポートに連絡してください。",
     "timeoutRetry": "リクエストがタイムアウトしました。サーバーが過負荷の可能性があります。しばらくしてから再試行してください。",
+    "serviceUnavailable": "AIサービスは一時的に過負荷状態です。しばらくしてから再試行してください。",
     "genericError": "プレゼンテーション生成に失敗しました：{{details}}"
   },
   "language": {
@@ -77,5 +78,6 @@
     "placeholder": "気に入らなかった点を説明してください...",
     "pleaseRateUs": "評価してください",
     "back": "戻る"
-  }
+  },
+  "appCredit": "AI Presentation Maker で作成（無料の Chrome 拡張機能）"
 }

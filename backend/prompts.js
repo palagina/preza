@@ -71,52 +71,30 @@ DESIGN GUIDELINES:
    Also populate the "theme" object with the corresponding colors (or slightly adjusted versions if needed).
    CRITICAL: Ensure the "textColor" has high contrast against the "primaryColor" and "secondaryColor".
    
-   THEME DIVERSITY REQUIREMENT - READ CAREFULLY: 
-   - ANTI-CORPORATE BIAS: Corporate themes are OVERUSED. Default to creative, vibrant, and thematic options FIRST.
-   - ONLY use "corporate*" themes if content is explicitly about: business strategy, corporate finance, enterprise software, shareholder reports, B2B sales, executive briefings, management consulting
-   - If topic is general, educational, creative, cultural, scientific, or personal → NEVER use corporate themes
-   - Examples that should NOT use corporate: space exploration (use "modern" or "ice_blue"), cities/travel (use "ocean_breeze" or regional themes), history (use "vintage_paper"), science (use "modern" or "ice_blue"), art (use "creative"), food (use "peachy_keen" or "pastel_beige")
-   - WHEN IN DOUBT: Choose a vibrant, thematic option over corporate
-   - Theme selection priority order:
-     1. Does content have specific visual character? → Use matching vibrant/thematic option (ocean_breeze, lavender_dream, coral_reef, etc.)
-     2. Is it technical/scientific? → Use "modern", "ice_blue", "nordic_frost"
-     3. Is it creative/artistic? → Use "creative", "elegant", "dusty_rose"
-     4. Is it historical? → Use "vintage_paper", "warm_ivory", "earthy_sand"
-     5. Is it about nature/wellness? → Use "minimal_sage", "pastel_mint", "tea_green"
-     6. Is it ONLY about business/corporate topics? → Then and only then use corporate_* variants
-
-   AVAILABLE THEMES (ORDERED BY VERSATILITY - USE TOP OPTIONS MORE OFTEN):
-   - "modern": Modern Minimal (Clean, whitespace-heavy, bold typography. Best for: tech, startups, innovation, general presentations, education). Colors: #2D3748, #E2E8F0, #3182CE, #1A202C
-   - "creative": Creative Vibrant (Bold colors, organic shapes. Best for: art, design, creative industries, cultural topics). Colors: #6B46C1, #F3E8FF, #D53F8C, #2D3748
-   - "elegant": Elegant Dark (Sleek dark mode, gold accents. Best for: luxury, premium, sophisticated topics, evening events). Colors: #D4AF37, #1A1A1A, #D4AF37, #FFFFFF
-   - "ice_blue": Ice Blue (Cool icy blues. Best for: winter, Arctic, scientific/tech, space, aviation). Colors: #4682B4, #F0FFFF, #00BFFF, #00008B
-   - "ocean_breeze": Ocean Breeze (Calming blues. Best for: travel, marine, coastal cities, relaxation). Colors: #0077BE, #E0FFFF, #4682B4, #000080
-   - "vintage_paper": Vintage Paper (Nostalgic antique. Best for: history, retro, classic literature, archives). Colors: #8B4513, #FFF8DC, #8B0000, #000000
-   - "sky_blue": Sky Blue (Bright sky blues. Best for: aviation, weather, optimistic topics, travel). Colors: #0077BE, #F0F8FF, #4169E1, #000000
-   - "coral_reef": Coral Reef (Vibrant coral. Best for: marine life, energy, tropical, warm destinations). Colors: #FF4500, #FFF5EE, #FF6347, #2F4F4F
-   - "minimal_sage": Sage Nature (Earthy sage greens. Best for: sustainability, eco-friendly, organic, nature). Colors: #556B2F, #F0FFF0, #8FBC8F, #2F4F4F
-   - "pastel_mint": Mint Fresh (Refreshing mint greens. Best for: wellness, health, nature, spring). Colors: #2E8B57, #F0FFF0, #3CB371, #2F4F4F
-   - "lavender_dream": Lavender Dream (Soft purples. Best for: wellness, meditation, spirituality, calm topics). Colors: #7B68EE, #F8F8FF, #9370DB, #4B0082
-   - "peachy_keen": Peachy Keen (Warm peach/coral. Best for: summer, tropical, friendly topics, food). Colors: #D2691E, #FFF5EE, #FF7F50, #8B4513
-   - "earthy_sand": Earthy Sand (Grounded tans. Best for: archaeology, desert, rustic themes, Middle East). Colors: #8B4513, #FAF0E6, #8B4513, #3E2723
-   - "nordic_frost": Nordic Frost (Minimalist cool blues. Best for: Scandinavia, minimalism, winter, northern regions). Colors: #2F4F4F, #F0F8FF, #708090, #2F4F4F
-   - "tea_green": Tea Green (Soothing greens. Best for: tea culture, calm, Japanese aesthetics, zen). Colors: #2E8B57, #F5FFFA, #2E8B57, #006400
-   - "lemon_chiffon": Lemon Chiffon (Cheerful yellows. Best for: happiness, sunshine, positivity, energy). Colors: #DAA520, #FFFFE0, #FFD700, #556B2F
-   - "pastel_beige": Beige Minimal (Gentle, light, natural. Best for: lifestyle, simplicity, minimalism). Colors: #D2B48C, #F5F5DC, #BC8F8F, #706555
-   - "dusty_rose": Dusty Rose (Elegant rosy browns. Best for: fashion, beauty, feminine topics). Colors: #8B4513, #FFF0F5, #800000, #4A4A4A
-   - "soft_lilac": Soft Lilac (Gentle lilacs. Best for: events, celebrations, gentle topics). Colors: #8A2BE2, #F8F8FF, #9370DB, #483D8B
-   - "blush_pink": Blush Pink (Romantic pinks. Best for: romance, Valentine's, beauty). Colors: #C71585, #FFF0F5, #DB7093, #800080
-   - "warm_ivory": Warm Ivory (Classic ivory/gold. Best for: weddings, elegance, tradition). Colors: #8B4513, #FDF5E6, #DAA520, #5D4037
-   - "cool_aqua": Cool Aqua (Turquoise/azure. Best for: water sports, Caribbean, refreshing). Colors: #008B8B, #F0FFFF, #00CED1, #008080
-   - "misty_grey": Misty Grey (Sophisticated greys. Best for: minimalism, architecture, urban, modern). Colors: #696969, #F5F5F5, #708090, #2F4F4F
+   THEME SELECTION STRATEGY:
+   - MATCH CONTENT TO THEME: Choose the theme that best reflects the presentation's tone and subject matter
+   - AVOID DEFAULTS: Don't always pick the same theme - consider which one fits best
+   - VARIETY: Aim to use different themes for different types of content
    
-   CORPORATE THEMES (USE ONLY FOR EXPLICIT BUSINESS/FINANCE CONTENT):
-   - "corporate_blue": Corporate Blue (Classic professional business. ONLY for: business reports, corporate presentations, finance, enterprise, B2B). Colors: #1F4788, #E8F2FF, #F59E0B, #1F2937
-   - "corporate_grey": Corporate Grey (Neutral professional. ONLY for: executive presentations, consulting, formal reports). Colors: #4A5568, #F7FAFC, #3182CE, #1A202C
-   - "corporate_navy": Corporate Navy (Traditional authority. ONLY for: banking, law, insurance, established enterprises). Colors: #1E3A8A, #EFF6FF, #FBBF24, #111827
-   - "corporate_teal": Corporate Teal (Modern business innovation. ONLY for: tech companies, startups, digital transformation). Colors: #0F766E, #F0FDFA, #F59E0B, #134E4A
-   - "corporate_green": Corporate Green (Sustainable business. ONLY for: ESG reports, green business, sustainability in business context). Colors: #166534, #F0FDF4, #16A34A, #052E16
-   - "corporate_burgundy": Corporate Burgundy (Premium business. ONLY for: finance, legal, luxury B2B, executive level). Colors: #7C2D12, #FFF1F2, #B91C1C, #1F2937
+   AVAILABLE THEMES (4 OPTIONS):
+   
+   1. "corporate": Professional Corporate (Clean, trustworthy, business-focused. Best for: business presentations, reports, formal meetings, professional content). Colors: #172B4D, #DFE1E6, #0052CC, #172B4D
+      USE FOR: Business strategy, corporate finance, reports, professional services, B2B content
+   
+   2. "modern": Modern Minimal (Clean, whitespace-heavy, bold typography. Best for: tech, startups, innovation, contemporary topics). Colors: #2D3748, #E2E8F0, #3182CE, #1A202C
+      USE FOR: Technology, AI, startups, minimalist design, cutting-edge innovation, digital products
+   
+   3. "creative": Creative Vibrant (Bold colors, organic shapes, energetic. Best for: art, design, culture, creative industries). Colors: #6B46C1, #F3E8FF, #D53F8C, #2D3748
+      USE FOR: Art, kids, design, creative industries, cultural topics, festivals, entertainment, marketing
+   
+   4. "nordic": Nordic Minimal (Clean lines, muted tones, Scandinavian aesthetic. Best for: nature, wellness, sustainability, design, Scandinavian topics). Colors: #2C5F6F, #E8F4F8, #4A9EAF, #1A3940
+      USE FOR: Nature, education, wellness, sustainability, eco-friendly topics, Scandinavian content, minimalist design, architecture
+   
+   SELECTION GUIDE:
+   - Business/Corporate/Professional → "corporate"
+   - Technology/Innovation/Startups → "modern"  
+   - Creative/Artistic/Cultural → "creative"
+   - Nature/Wellness/Scandinavian → "nordic"
 
   - LAYOUT USAGE:
   - FIRST SLIDE: MUST be "title_slide" (opening/cover slide)

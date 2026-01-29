@@ -1532,6 +1532,20 @@ app.post('/api/generate', async (req, res) => {
             break;
           }
           
+          // Handle 503 Service Unavailable (model overloaded)
+          const isServiceUnavailable = genError.status === 503 || 
+            genError.message?.includes('503') ||
+            genError.message?.includes('overloaded') ||
+            genError.message?.includes('Service Unavailable');
+          
+          if (isServiceUnavailable) {
+            console.error(`❌ Model overloaded (503): ${genError.message}`);
+            return res.status(503).json({ 
+              error: 'The AI service is temporarily overloaded',
+              message: 'Please try again in a few moments.'
+            });
+          }
+          
           if (genError instanceof SyntaxError) {
             retries++;
             console.error(`JSON parse error (attempt ${retries}/${maxRetries + 1}):`, genError.message);

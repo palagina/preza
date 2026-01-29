@@ -47,6 +47,7 @@
     "sslError": "Falló la conexión segura. Por favor intenta de nuevo o contacta soporte.",
     "accessDenied": "Acceso al servidor denegado. Por favor contacta soporte.",
     "timeoutRetry": "La solicitud expiró. El servidor puede estar sobrecargado. Por favor intenta de nuevo en un momento.",
+    "serviceUnavailable": "El servicio de IA está temporalmente sobrecargado. Por favor intenta de nuevo en unos momentos.",
     "genericError": "Error al generar presentación: {{details}}"
   },
   "language": {
@@ -75,5 +76,6 @@
     "placeholder": "Por favor describa lo que no le gustó...",
     "pleaseRateUs": "Por favor califíquenos",
     "back": "Atrás"
-  }
+  },
+  "appCredit": "Creado con AI Presentation Maker (Extensión gratuita de Chrome)"
 }

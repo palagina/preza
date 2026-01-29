@@ -1,5 +1,3 @@
-import { useRef } from 'react';
-
 interface DevelopmentTestPanelProps {
   selectedTheme: string;
   setSelectedTheme: (theme: string) => void;
@@ -8,30 +6,31 @@ interface DevelopmentTestPanelProps {
 }
 
 const THEMES = [
-  { id: 'modern', name: 'Modern Minimal' },
-  { id: 'corporate', name: 'Corporate Blue' },
-  { id: 'creative', name: 'Creative Vibrant' },
-  { id: 'elegant', name: 'Elegant Dark' },
-  { id: 'pastel_mint', name: 'Mint Fresh' },
-  { id: 'pastel_beige', name: 'Beige Minimal' },
-  { id: 'ocean_breeze', name: 'Ocean Breeze' },
-  { id: 'lavender_dream', name: 'Lavender Dream' },
-  { id: 'minimal_sage', name: 'Sage Nature' },
-  { id: 'dusty_rose', name: 'Dusty Rose' },
-  { id: 'sky_blue', name: 'Sky Blue' },
-  { id: 'earthy_sand', name: 'Earthy Sand' },
-  { id: 'soft_lilac', name: 'Soft Lilac' },
-  { id: 'peachy_keen', name: 'Peachy Keen' },
-  { id: 'misty_grey', name: 'Misty Grey' },
-  { id: 'warm_ivory', name: 'Warm Ivory' },
-  { id: 'cool_aqua', name: 'Cool Aqua' },
-  { id: 'vintage_paper', name: 'Vintage Paper' },
-  { id: 'blush_pink', name: 'Blush Pink' },
-  { id: 'lemon_chiffon', name: 'Lemon Chiffon' },
-  { id: 'ice_blue', name: 'Ice Blue' },
-  { id: 'tea_green', name: 'Tea Green' },
-  { id: 'coral_reef', name: 'Coral Reef' },
-  { id: 'nordic_frost', name: 'Nordic Frost' }
+  { id: 'modern', name: 'Modern' },
+  { id: 'corporate', name: 'Corporate' },
+  { id: 'creative', name: 'Creative' },
+  { id: 'nordic', name: 'Nordic' }
+  //{ id: 'elegant', name: 'Elegant Dark' },
+  // { id: 'pastel_mint', name: 'Mint Fresh' },
+  // { id: 'pastel_beige', name: 'Beige Minimal' },
+  // { id: 'ocean_breeze', name: 'Ocean Breeze' },
+  // { id: 'lavender_dream', name: 'Lavender Dream' },
+  // { id: 'minimal_sage', name: 'Sage Nature' },
+  // { id: 'dusty_rose', name: 'Dusty Rose' },
+  // { id: 'sky_blue', name: 'Sky Blue' },
+  // { id: 'earthy_sand', name: 'Earthy Sand' },
+  // { id: 'soft_lilac', name: 'Soft Lilac' },
+  // { id: 'peachy_keen', name: 'Peachy Keen' },
+  // { id: 'misty_grey', name: 'Misty Grey' },
+  // { id: 'warm_ivory', name: 'Warm Ivory' },
+  // { id: 'cool_aqua', name: 'Cool Aqua' },
+  // { id: 'vintage_paper', name: 'Vintage Paper' },
+  // { id: 'blush_pink', name: 'Blush Pink' },
+  // { id: 'lemon_chiffon', name: 'Lemon Chiffon' },
+  // { id: 'ice_blue', name: 'Ice Blue' },
+  // { id: 'tea_green', name: 'Tea Green' },
+  // { id: 'coral_reef', name: 'Coral Reef' },
+  // { id: 'nordic_frost', name: 'Nordic Frost' }
 ];
 
 export default function DevelopmentTestPanel({

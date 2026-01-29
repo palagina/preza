@@ -49,6 +49,7 @@
     "sslError": "Secure connection failed. Please try again or contact support.",
     "accessDenied": "Server access denied. Please contact support.",
     "timeoutRetry": "Request timed out. The server may be overloaded. Please try again in a moment.",
+    "serviceUnavailable": "The AI service is temporarily overloaded. Please try again in a few moments.",
     "genericError": "Failed to generate presentation: {{details}}"
   },
   "language": {
@@ -79,5 +80,6 @@
     "placeholder": "Please describe what you didn't like...",
     "pleaseRateUs": "Please rate us",
     "back": "Back"
-  }
+  },
+  "appCredit": "Created with AI Presentation Maker (Free Chrome Extension)"
 }

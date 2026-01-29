@@ -568,10 +568,12 @@ function App() {
       // Update UI
       updateUIAfterGeneration(geminiResponse);
 
-      // Show feedback popup after a short delay
-      setTimeout(() => {
-        setShowFeedbackPopup(true);
-      }, 1500);
+      // Show feedback popup after a short delay (only in production)
+      if (!import.meta.env.DEV) {
+        setTimeout(() => {
+          setShowFeedbackPopup(true);
+        }, 1500);
+      }
 
       // Clear timeout on success
       clearTimeout(timeoutId);
@@ -592,7 +594,7 @@ function App() {
 
   // Quick test function for development
   const handleQuickTest = async () => {
-    const testText = 'Make a presentation about IT industry in Nordic countries';
+    const testText = 'Make a presentation about round the world cruises';
     setInputText(testText);
     setFiles([]);
     
