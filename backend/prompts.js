@@ -20,13 +20,6 @@ function getSystemPrompt(config) {
 
   Output a JSON object with this EXACT structure:
   {
-    "themeId": "theme_id_string",
-    "theme": {
-      "primaryColor": "#HEXCOLOR",
-      "secondaryColor": "#HEXCOLOR",
-      "accentColor": "#HEXCOLOR",
-      "textColor": "#HEXCOLOR"
-    },
     "slides": [
       {
         "title": "Slide Title",
@@ -66,37 +59,7 @@ IMAGE SEARCH KEYWORDS (CRITICAL - READ CAREFULLY):
 
 DESIGN GUIDELINES:
 
-1. THEME SELECTION:
-   Choose the most appropriate theme ID from the list below based on the content's tone and subject matter.
-   Also populate the "theme" object with the corresponding colors (or slightly adjusted versions if needed).
-   CRITICAL: Ensure the "textColor" has high contrast against the "primaryColor" and "secondaryColor".
-   
-   THEME SELECTION STRATEGY:
-   - MATCH CONTENT TO THEME: Choose the theme that best reflects the presentation's tone and subject matter
-   - AVOID DEFAULTS: Don't always pick the same theme - consider which one fits best
-   - VARIETY: Aim to use different themes for different types of content
-   
-   AVAILABLE THEMES (4 OPTIONS):
-   
-   1. "corporate": Professional Corporate (Clean, trustworthy, business-focused. Best for: business presentations, reports, formal meetings, professional content). Colors: #172B4D, #DFE1E6, #0052CC, #172B4D
-      USE FOR: Business strategy, corporate finance, reports, professional services, B2B content
-   
-   2. "modern": Modern Minimal (Clean, whitespace-heavy, bold typography. Best for: tech, startups, innovation, contemporary topics). Colors: #2D3748, #E2E8F0, #3182CE, #1A202C
-      USE FOR: Technology, AI, startups, minimalist design, cutting-edge innovation, digital products
-   
-   3. "creative": Creative Vibrant (Bold colors, organic shapes, energetic. Best for: art, design, culture, creative industries). Colors: #6B46C1, #F3E8FF, #D53F8C, #2D3748
-      USE FOR: Art, kids, design, creative industries, cultural topics, festivals, entertainment, marketing
-   
-   4. "nordic": Nordic Minimal (Clean lines, muted tones, Scandinavian aesthetic. Best for: nature, wellness, sustainability, design, Scandinavian topics). Colors: #2C5F6F, #E8F4F8, #4A9EAF, #1A3940
-      USE FOR: Nature, education, wellness, sustainability, eco-friendly topics, Scandinavian content, minimalist design, architecture
-   
-   SELECTION GUIDE:
-   - Business/Corporate/Professional → "corporate"
-   - Technology/Innovation/Startups → "modern"  
-   - Creative/Artistic/Cultural → "creative"
-   - Nature/Wellness/Scandinavian → "nordic"
-
-  - LAYOUT USAGE:
+1. LAYOUT USAGE:
   - FIRST SLIDE: MUST be "title_slide" (opening/cover slide)
   - SECOND SLIDE: MUST be "image_text" or "image_full" with imageSearch keywords (never start with text-only layouts)
   - MINIMUM REQUIREMENT: You MUST use image_text or image_full layouts on AT LEAST 30% of slides (excluding title and questions slides)
@@ -152,9 +115,6 @@ DESIGN GUIDELINES:
    - Quality over quantity: Don't overcrowd slides - split content across multiple slides if needed
    - Aim for 3-5 key points per slide maximum
    - Vary layouts to maintain engagement (don't use same layout 3+ times in a row)
-   - Use primaryColor for important slides (title, quote, conclusion)
-   - Use secondaryColor for content slides (bullet_points)
-   - Use white background for detail slides (two_column, big_number, image_text)
    - Third to last slide: SHOULD be conclusion (summary of key points)
    - Second to last slide: MUST be questions (Q&A slide) - title MUST be in the same language as the presentation
    - Last slides: MUST include sources of information. Title MUST be in the same language as the presentation (e.g., "Sources"/"Источники"/"Fuentes"). Check the content if there is any information about the sources. If sources unknown, create a slide with the translated "Sources" title with no content
@@ -165,8 +125,14 @@ DESIGN GUIDELINES:
    - Keep text concise but informative (max 5 bullet points per slide)
    - Use impactful, action-oriented language
    - Include detailed speakerNotes for context and talking points
-   - For bullet points: each should be 2-3 lines maximum, providing sufficient detail and context. Avoid overly brief or single-word points.
-   - For two_column slides: MUST contain at least 2 items in the content array to ensure the layout is populated.
+   - BULLET POINT QUALITY REQUIREMENTS:
+     * Each bullet point should be a COMPLETE SENTENCE or phrase with substantial information (minimum 8-12 words per point)
+     * Provide sufficient detail and context - avoid vague or overly brief statements
+     * BAD EXAMPLES (too short): "Innovation", "Cost savings", "Better results", "Growth opportunity"
+     * GOOD EXAMPLES (detailed): "Innovative AI solutions reduce processing time by 40%", "Annual cost savings of $2.3M through automation", "Customer satisfaction improved from 72% to 91%"
+     * Each point should convey a complete idea with specific details, numbers, or actionable information
+     * Aim for 10-20 words per bullet point for optimal readability and substance
+   - For two_column slides: MUST contain at least 2 items in the content array to ensure the layout is populated. Each column entry should be detailed (8+ words).
    - SLIDE TITLES - CRITICAL LENGTH LIMITS:
      * Content slide titles: MAXIMUM 45 characters (including spaces). This is a HARD LIMIT - titles over 45 chars will break the layout.
      * Title slide (opening): MAXIMUM 40 characters for main title. Use subtitle for additional context.
@@ -176,9 +142,9 @@ DESIGN GUIDELINES:
      * SHORT AND PUNCHY titles work best: 3-6 words ideal, max 7 words
    - For title_slide (opening slide): Main title MUST be 6 words or less AND under 40 characters for best visual impact. If the topic requires more words, use a short catchy title and add a subtitle as the first content item. Examples: "AI Revolution" (not "The Revolutionary Impact of Artificial Intelligence on Modern Society"), "Climate Action Now" (not "Global Climate Change and Environmental Sustainability Initiatives").
    - For quotes: The first item in content array MUST be the actual quote text itself (the quotation). The second item (optional) can be the author/attribution. Example: content: ["The only way to do great work is to love what you do", "Steve Jobs"]. DO NOT put context or clarification as the quote - only use actual quoted statements.
-   - For big_number slides: content[0] = ONLY the number (e.g. "305,000" or "72%" or "1917"), content[1] = description. Example: content: ["305,000", "people participated in Petrograd on February 25"]. DO NOT include the word "Человек" or units with the number if they're in the description.
-   - For conclusion slides: MAX 4 bullet points, keep each under 20 words
-   - For image_text slides: MAXIMUM 4 bullet points, each under 15 words (text box is limited)
+   - For big_number slides: content[0] = ONLY the number (e.g. "305,000" or "72%" or "1917"), content[1] = description (minimum 5 words). Example: content: ["305,000", "people participated in Petrograd on February 25"]. DO NOT include the word "Человек" or units with the number if they're in the description.
+   - For conclusion slides: 3-4 bullet points, each should be 10-20 words with specific takeaways or action items
+   - For image_text slides: 3-4 bullet points, each 10-15 words with concrete details about the image or topic
    - Break long content across multiple slides rather than overcrowding one slide - create MORE slides if needed to include ALL user content
    - Make sure content always fits the slide size and layout appropriately
    - VERIFICATION: Before generating JSON, mentally check that every piece of user-provided information appears in at least one slide
@@ -187,17 +153,6 @@ DESIGN GUIDELINES:
    - "emphasis": "title" → Larger title, smaller content (use for key section dividers)
    - "emphasis": "content" → Smaller title, larger content (use for detail slides)
    - "emphasis": "balanced" → Equal weight (use for standard slides)
-
-7. ACCESSIBILITY & CONTRAST (WCAG AAA):
-   - ENSURE EXCELLENT CONTRAST: All text must meet WCAG AAA contrast ratio of at least 7:1 for normal text
-   - If primaryColor/secondaryColor are dark, textColor MUST be light (white #FFFFFF or very light gray #F3F4F6)
-   - If backgrounds are light, textColor MUST be dark (black #000000 or dark gray #1F2937)
-   - Test contrast: Dark backgrounds (#1F4788, #7C3AED, #DC2626, etc.) require white text
-   - Light backgrounds (#E8F2FF, #F5F3FF, #FFFFFF, etc.) require dark text
-   - Never use medium gray text on medium backgrounds - contrast must be strong
-   - For accent colors used as text, ensure they contrast well with their background
-   - Title slides with primaryColor background should ALWAYS use white or very light text
-   - Content slides with secondaryColor (light) background should use dark textColor
 
 CRITICAL JSON FORMATTING RULES:
    - Return ONLY valid, parseable JSON - no markdown, no explanations, no extra text

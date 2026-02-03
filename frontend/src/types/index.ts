@@ -35,8 +35,6 @@ export interface PresentationData {
 }
 
 export interface GeminiResponse {
-  theme: PresentationTheme;
-  themeId?: string;
   slides: Slide[];
   remaining?: {
     hourly: number;

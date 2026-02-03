@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import ProcessingStatus from './components/ProcessingStatus';
 import LanguageSelector from './components/LanguageSelector';
 import FeedbackPopup from './components/FeedbackPopup';
+import { ThemeSelector } from './components/ThemeSelector';
 import { parseDOCXWithImages } from '../lib/docxParser';
 import { parseImage } from '../lib/imageParser';
 import { GeminiClient } from '../lib/geminiClient';
 import { PowerPointGenerator } from '../lib/pptxGenerator';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
-import DevelopmentTestPanel from './components/DevelopmentTestPanel';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
 import { fetchLimitsFromBackend } from '../lib/limitsUtil';
 
@@ -31,10 +31,7 @@ function App() {
   const [bonusMessage, setBonusMessage] = useState<string>('');
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
-  const [selectedTheme, setSelectedTheme] = useState<string>('modern');
-  
-  // Check if running in development mode (for conditional theme passing)
-  const isDevelopment = import.meta.env.MODE === 'development' || window.location.hostname === 'localhost';
+  const [selectedTheme, setSelectedTheme] = useState<string>('botanical');
 
   // Fetch limits using limitsUtil
   const fetchLimits = async () => {
@@ -327,18 +324,12 @@ function App() {
     const fileName = documentFiles.length > 0 ? documentFiles.join(', ') : undefined;
     const imageNames = imageFiles.length > 0 ? imageFiles : undefined;
 
-    // Log theme selection in development mode
-    if (isDevelopment) {
-      console.log(`[Dev Mode] Selected theme: "${selectedTheme}"`);
-    }
-
     const geminiPromise = geminiClient.generateSlidesFromText(
       combinedText,
       allImages.length > 0 ? allImages : undefined,
       fileName,
       imageNames,
-      i18n.language,
-      isDevelopment ? selectedTheme : undefined
+      i18n.language
     );
 
     // Continue updating progress while waiting for AI response
@@ -395,21 +386,17 @@ function App() {
     const presentationTitle = inputText.trim()
       ? inputText.split('\n')[0].substring(0, 50)
       : (files.length > 0 ? files[0].name.replace(/\.[^/.]+$/, '') : 'Presentation');
-
-    console.log(`[App] Generating presentation with themeId: "${geminiResponse.themeId}"`);
-    console.log(`[App] isDevelopment: ${isDevelopment}`);
     
     return await pptxGenerator.generatePresentation(
       {
         title: presentationTitle,
         slides: processedSlides,
         metadata: {
-          theme: geminiResponse.themeId
+          theme: selectedTheme
         }
       },
-      geminiResponse.theme,
-      allImages,
-      isDevelopment
+      selectedTheme,
+      allImages
     );
   };
 
@@ -552,7 +539,7 @@ function App() {
       const presentationId = await uploadPresentationToBackend(
         fileName,
         blob,
-        geminiResponse.themeId || 'default',
+        selectedTheme,
         geminiResponse.slides.length,
         documentFiles,
         imageFiles,
@@ -617,12 +604,10 @@ function App() {
           </div>
         </div>
 
-        {/* Development Testing Panel - Only visible in dev mode */}
-        <DevelopmentTestPanel
-          selectedTheme={selectedTheme}
-          setSelectedTheme={setSelectedTheme}
-          onQuickTest={handleQuickTest}
-          disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
+        {/* Theme Selector - Available to all users */}
+        <ThemeSelector
+          selectedThemeId={selectedTheme}
+          onThemeChange={setSelectedTheme}
         />
 
         {/* Status Display */}

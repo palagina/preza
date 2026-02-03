@@ -30,19 +30,13 @@ export class GeminiClient {
     images?: string[], 
     fileName?: string, 
     imageNames?: string[],
-    language?: string,
-    themeId?: string
+    language?: string
   ): Promise<GeminiResponse> {
     const hasImages = !!(images && images.length > 0);
     const imageCount = hasImages ? images!.length : 0;
     
     try {
       const installationId = await getOrCreateInstallationId();
-      
-      // Log theme in development
-      if (themeId) {
-        console.log(`[GeminiClient] Sending themeId to backend: "${themeId}"`);
-      }
       
       // Prepare request body
       const requestBody = {
@@ -52,8 +46,7 @@ export class GeminiClient {
         imageCount,
         fileName: fileName || undefined,
         imageNames: imageNames || undefined,
-        language: language || 'en',
-        themeId: themeId || undefined,
+        language: language || 'en'
       };
       
       // Calculate payload size (rough estimate)
@@ -129,15 +122,13 @@ export class GeminiClient {
       throw new Error(message + errorCode);
     }
 
-    if (!data.slides || !data.theme) {
+    if (!data.slides) {
       const received = `Received: ${JSON.stringify(Object.keys(data)).substring(0, 100)}`;
       throw new Error(i18n.t('errors.invalidResponse', { received }));
     }
 
     return {
       slides: data.slides,
-      theme: data.theme,
-      themeId: data.themeId,
       remaining: data.remaining ? {
         hourly: data.remaining.hourlyLeft ?? 10,
         monthly: data.remaining.monthlyLeft ?? 15

@@ -1,0 +1,134 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { getAllThemes } from '../../themes';
+import type { ThemeConfig } from '../../themes';
+
+interface ThemeSelectorProps {
+  selectedThemeId: string;
+  onThemeChange: (themeId: string) => void;
+}
+
+export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, onThemeChange }) => {
+  const themes = getAllThemes();
+  const selectedTheme = themes.find(t => t.id === selectedThemeId) || themes[0];
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleThemeSelect = (themeId: string) => {
+    onThemeChange(themeId);
+    setIsOpen(false);
+  };
+
+  return (
+    <div className="mb-4" ref={dropdownRef}>
+      <label className="block text-sm font-medium text-gray-700 mb-2">
+        Presentation Theme
+      </label>
+      
+      {/* Dropdown button - shows selected theme */}
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full border-2 border-gray-300 rounded-lg p-3 bg-white hover:border-gray-400 transition-all flex items-center justify-between"
+      >
+        <div className="flex items-center gap-3 flex-1">
+          {/* Selected theme thumbnails */}
+          <div className="flex gap-2 flex-shrink-0">
+            {selectedTheme.thumbnails.map((thumbnail, idx) => (
+              <div
+                key={idx}
+                className="w-20 h-14 rounded border border-gray-200 overflow-hidden bg-gray-100"
+              >
+                <img
+                  src={thumbnail}
+                  alt={`${selectedTheme.name} preview ${idx + 1}`}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
+          
+          {/* Selected theme name */}
+          <div className="text-left">
+            <h3 className="font-semibold text-gray-900">{selectedTheme.name}</h3>
+          </div>
+        </div>
+        
+        {/* Dropdown arrow */}
+        <svg
+          className={`w-5 h-5 text-gray-500 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      {/* Dropdown menu */}
+      {isOpen && (
+        <div className="absolute z-50 mt-2 w-[calc(100%-2rem)] bg-white border-2 border-gray-300 rounded-lg shadow-lg max-h-96 overflow-y-auto">
+          {themes.map((theme: ThemeConfig) => (
+            <div
+              key={theme.id}
+              onClick={() => handleThemeSelect(theme.id)}
+              className={`cursor-pointer border-b border-gray-200 p-3 transition-all last:border-b-0 ${
+                selectedThemeId === theme.id
+                  ? 'bg-blue-50'
+                  : 'hover:bg-gray-50'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                {/* Theme thumbnails - bigger */}
+                <div className="flex gap-2 flex-shrink-0">
+                  {theme.thumbnails.map((thumbnail, idx) => (
+                    <div
+                      key={idx}
+                      className="w-20 h-14 rounded border border-gray-200 overflow-hidden bg-gray-100"
+                    >
+                      <img
+                        src={thumbnail}
+                        alt={`${theme.name} preview ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          const target = e.target as HTMLImageElement;
+                          target.style.display = 'none';
+                          const parent = target.parentElement;
+                          if (parent) {
+                            parent.style.backgroundColor = `#${theme.colors.primary}`;
+                          }
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Theme info - narrower */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h3 className="font-semibold text-gray-900">{theme.name}</h3>
+                    {selectedThemeId === theme.id && (
+                      <span className="text-xs text-blue-600 font-medium">✓</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-600 line-clamp-1">{theme.description}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
