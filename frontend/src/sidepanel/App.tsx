@@ -31,7 +31,7 @@ function App() {
   const [bonusMessage, setBonusMessage] = useState<string>('');
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
-  const [selectedTheme, setSelectedTheme] = useState<string>('notes');
+  const [selectedTheme, setSelectedTheme] = useState<string>('coffeeBreak');
 
   // Fetch limits using limitsUtil
   const fetchLimits = async () => {

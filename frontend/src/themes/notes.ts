@@ -2,15 +2,17 @@ import type { ThemeConfig } from './types';
 
 // Constants for Notes theme
 const HEADER_COLOR_LIGHT = '5e6031';      // Green for light backgrounds
-const HEADER_COLOR_DARK = 'eb7b3b';       // Orange for dark backgrounds
+const HEADER_COLOR_DARK = 'eb7b3b';       // orange for better contrast on green backgrounds
+const COLOR_WHITE = 'FFFFFF'; 
 const TEXT_COLOR = '000000';              // Black for all text
 const TITLE_SIZE = 36;                    // Title font size
-const HEADER_SIZE = 28;                   // Header font size
-const CONTENT_SIZE = 16;                  // Body content size
+const HEADER_SIZE = 32;                   // Header font size
+const CONTENT_SIZE = 16;                  // Body content size (default)
+const CONTENT_SIZE_SMALL = 12;            // Small content size (for longer text)
 
 export const notes: ThemeConfig = {
   id: 'notes',
-  name: 'Handwritten Notes',
+  name: 'Notes',
   description: 'Casual handwritten style with playful fonts',
   
   thumbnails: [
@@ -40,7 +42,7 @@ export const notes: ThemeConfig = {
       contentW: 6.0,
       contentH: 1.0,
       contentSize: 18,
-      contentColor: TEXT_COLOR,
+      contentColor: HEADER_COLOR_DARK,
       contentAlign: 'center'
     },
     
@@ -51,7 +53,7 @@ export const notes: ThemeConfig = {
       titleW: 8.0,
       titleH: 1.0,
       titleSize: HEADER_SIZE,
-      titleBold: false,
+      titleBold: true,
       titleColor: HEADER_COLOR_DARK,
       titleAlign: 'left',
       contentX: 1.0,
@@ -60,7 +62,10 @@ export const notes: ThemeConfig = {
       contentH: 3.0,
       contentSize: CONTENT_SIZE,
       contentColor: TEXT_COLOR,
-      contentAlign: 'left'
+      contentAlign: 'left',
+      // Notes theme: smaller font for longer content
+      contentSizeSmall: CONTENT_SIZE_SMALL,
+      contentLengthThreshold: 400
     },
 
     bullet_points_half: {
@@ -70,7 +75,7 @@ export const notes: ThemeConfig = {
       titleW: 8.0,
       titleH: 1.0,
       titleSize: HEADER_SIZE,
-      titleBold: false,
+      titleBold: true,
       titleColor: HEADER_COLOR_DARK,  // Will be overridden dynamically based on actual background
       titleAlign: 'left',
       contentX: 1.0,
@@ -79,17 +84,20 @@ export const notes: ThemeConfig = {
       contentH: 3.0,
       contentSize: CONTENT_SIZE,
       contentColor: TEXT_COLOR,  // Will be overridden dynamically based on actual background
-      contentAlign: 'left'
+      contentAlign: 'left',
+      // Notes theme: smaller font for longer content
+      contentSizeSmall: CONTENT_SIZE_SMALL,
+      contentLengthThreshold: 400
     },
     
     two_column: {
       background: '/themes/notes/basic.png',
-      titleX: 2.0,
+      titleX: 1.0,
       titleY: 0.8,
-      titleW: 6.0,
+      titleW: 8.0,
       titleH: 1.0,
       titleSize: HEADER_SIZE,
-      titleBold: false,
+      titleBold: true,
       titleColor: HEADER_COLOR_DARK,
       titleAlign: 'left',
       contentX: 0.5,       // Fallback for other layouts
@@ -99,31 +107,34 @@ export const notes: ThemeConfig = {
       contentSize: CONTENT_SIZE,
       contentColor: TEXT_COLOR,
       contentAlign: 'left',
-      leftColumnX: 0.5,    // Left column position
+      leftColumnX: 0.8,    // Left column position
       leftColumnY: 2.0,
       leftColumnW: 4.3,    // Left column width
       leftColumnH: 3.0,
       rightColumnX: 5.2,   // Right column position
-      rightColumnW: 4.3,   // Right column width
-      dividerX: 5.0        // Divider at center
+      rightColumnW: 4,   // Right column width
+      dividerX: 5.0,       // Divider at center
+      // Notes theme: smaller font if any column has over 200 chars
+      contentSizeSmall: CONTENT_SIZE_SMALL,
+      contentLengthThreshold: 200
     },
     
     quote: {
       background: '/themes/notes/basic_dark.png',
       titleX: 2.0,
-      titleY: 1.0,
+      titleY: 2.0,
       titleW: 6.0,
       titleH: 1.0,
       titleSize: HEADER_SIZE,
-      titleBold: false,
+      titleBold: true,
       titleColor: HEADER_COLOR_DARK,
       titleAlign: 'center',
       contentX: 2.0,
-      contentY: 2.0,
+      contentY: 4.5,
       contentW: 6.0,
       contentH: 2.0,
       contentSize: CONTENT_SIZE,
-      contentColor: 'FFFFFF',
+      contentColor: COLOR_WHITE,
       contentAlign: 'center'
     },
     
@@ -134,7 +145,7 @@ export const notes: ThemeConfig = {
       titleW: 8.0,
       titleH: 0.8,
       titleSize: HEADER_SIZE,
-      titleBold: false,
+      titleBold: true,
       titleColor: HEADER_COLOR_DARK,
       titleAlign: 'center',
       contentX: 2.0,
@@ -151,19 +162,19 @@ export const notes: ThemeConfig = {
     conclusion: {
       background: '/themes/notes/basic_dark.png',
       titleX: 1.0,
-      titleY: 0.8,
+      titleY: 0.5,
       titleW: 8.0,
       titleH: 1.0,
       titleSize: HEADER_SIZE,
-      titleBold: false,
+      titleBold: true,
       titleColor: HEADER_COLOR_DARK,
       titleAlign: 'left',
       contentX: 1.0,
-      contentY: 2.0,
+      contentY: 1.6,
       contentW: 8.0,
       contentH: 3.0,
       contentSize: CONTENT_SIZE,
-      contentColor: 'FFFFFF',
+      contentColor: COLOR_WHITE,
       contentAlign: 'left'
     },
     
@@ -174,7 +185,7 @@ export const notes: ThemeConfig = {
       titleW: 5.0,
       titleH: 0.8,
       titleSize: HEADER_SIZE,
-      titleBold: false,
+      titleBold: true,
       titleColor: HEADER_COLOR_LIGHT,
       titleAlign: 'left',
       imageX: 6.2,
@@ -193,12 +204,12 @@ export const notes: ThemeConfig = {
     image_full: {
       background: '/themes/notes/basic.png',
       titleX: 0.5,
-      titleY: 1.0,
+      titleY: 2.3,
       titleW: 9.0,
       titleH: 1.0,
       titleSize: TITLE_SIZE,
-      titleBold: false,
-      titleColor: HEADER_COLOR_DARK,
+      titleBold: true,
+      titleColor: COLOR_WHITE,
       titleAlign: 'center',
       imageX: 0,
       imageY: 0,
@@ -215,19 +226,19 @@ export const notes: ThemeConfig = {
     questions: {
       background: '/themes/notes/basic_dark.png',
       titleX: 1.0,
-      titleY: 1.0,
+      titleY: 2.0,
       titleW: 8.0,
       titleH: 1.0,
       titleSize: HEADER_SIZE,
-      titleBold: false,
+      titleBold: true,
       titleColor: HEADER_COLOR_DARK,
       titleAlign: 'center',
       contentX: 1.5,
-      contentY: 2.0,
+      contentY: 4.5,
       contentW: 7.0,
       contentH: 2.0,
       contentSize: CONTENT_SIZE,
-      contentColor: 'FFFFFF',
+      contentColor: COLOR_WHITE,
       contentAlign: 'center'
     }
   }

@@ -7,6 +7,7 @@ import i18n from '../i18n/config';
 import { BotanicalBackgroundManager } from './backgrounds/BotanicalBackgroundManager';
 import { CorporateBackgroundManager } from './backgrounds/CorporateBackgroundManager';
 import { NotesBackgroundManager } from './backgrounds/NotesBackgroundManager';
+import { CoffeeBreakBackgroundManager } from './backgrounds/CoffeeBreakBackgroundManager';
 import { getRotatedBackground } from './backgrounds/ThemeBackgroundRouter';
 import { NotesThemeHelper } from './themes/NotesThemeHelper';
 
@@ -19,6 +20,7 @@ export class PowerPointGenerator {
   private botanicalBgManager: BotanicalBackgroundManager;
   private corporateBgManager: CorporateBackgroundManager;
   private notesBgManager: NotesBackgroundManager;
+  private coffeeBreakBgManager: CoffeeBreakBackgroundManager;
 
   constructor() {
     this.pptx = new PptxGenJS();
@@ -27,6 +29,7 @@ export class PowerPointGenerator {
     this.botanicalBgManager = new BotanicalBackgroundManager();
     this.corporateBgManager = new CorporateBackgroundManager();
     this.notesBgManager = new NotesBackgroundManager();
+    this.coffeeBreakBgManager = new CoffeeBreakBackgroundManager();
   }
 
 
@@ -136,6 +139,8 @@ export class PowerPointGenerator {
       this.corporateBgManager.reset();
     } else if (this.themeConfig.id === 'notes') {
       this.notesBgManager.reset();
+    } else if (this.themeConfig.id === 'coffeeBreak') {
+      this.coffeeBreakBgManager.reset();
     }
     
     this.setupDefaults();
@@ -258,7 +263,8 @@ export class PowerPointGenerator {
       slideData.layout,
       this.botanicalBgManager,
       this.corporateBgManager,
-      this.notesBgManager
+      this.notesBgManager,
+      this.coffeeBreakBgManager
     );
     
     if (rotatedBackground) {
@@ -570,10 +576,16 @@ export class PowerPointGenerator {
     }
 
     // Calculate consistent font size for both columns
-    // Use smaller font if item count exceeds threshold
+    // Use smaller font if item count exceeds threshold OR if any column character count exceeds threshold
     const totalItems = leftContent.length + rightContent.length;
+    const leftCharCount = leftContent.reduce((sum, text) => sum + text.length, 0);
+    const rightCharCount = rightContent.reduce((sum, text) => sum + text.length, 0);
+    const maxColumnCharCount = Math.max(leftCharCount, rightCharCount);
+    
     let sharedFontSize = layout.contentSize;
     if (layout.contentSizeSmall && layout.contentCountThreshold && totalItems > layout.contentCountThreshold) {
+      sharedFontSize = layout.contentSizeSmall;
+    } else if (layout.contentSizeSmall && layout.contentLengthThreshold && maxColumnCharCount > layout.contentLengthThreshold) {
       sharedFontSize = layout.contentSizeSmall;
     }
     const lineSpacing = sharedFontSize >= 18 ? 24 : 20;
@@ -839,17 +851,16 @@ export class PowerPointGenerator {
       return;
     }
     
-    // Add full-screen image with centering
+    // Add full-screen image with cover sizing (fills slide, preserves aspect ratio, may crop)
     try {
-      await this.addStyledImage(
-        slide,
-        imageSource,
-        layout.imageX || 0,
-        layout.imageY || 0,
-        layout.imageW || 10,
-        layout.imageH || 5.625,
-        { rounded: false }
-      );
+      slide.addImage({
+        data: imageSource,
+        x: 0,
+        y: 0,
+        w: '100%',
+        h: '100%',
+        sizing: { type: 'cover', w: '100%', h: '100%' }
+      });
     } catch (error) {
       // Image failed, continue to add text
     }
@@ -873,7 +884,7 @@ export class PowerPointGenerator {
         h: layout.titleH,
         fontSize: layout.titleSize,
         bold: true,
-        color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
+        color: layout.titleColor,  // Use layout color directly since background is covered by image
         align: layout.titleAlign || 'center',
         valign: 'middle',
         fontFace: this.themeConfig.fonts.head

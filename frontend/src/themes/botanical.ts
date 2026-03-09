@@ -61,16 +61,16 @@ export const botanical: ThemeConfig = {
 
     bullet_points_half: {
       background: '/themes/botanical/half_1.png',
-      titleX: 5.0,
+      titleX: 4.2,
       titleY: 0.5,
-      titleW: 4.0,
+      titleW: 4.8,
       titleH: 0.8,
       titleSize: TITLE_SIZE,
       titleColor: TITLE_COLOR,
       titleAlign: 'left',
-      contentX: 5.0,
+      contentX: 4.2,
       contentY: 2.5,
-      contentW: 4.0,
+      contentW: 4.8,
       contentH: 3.0,
       contentSize: CONTENT_SIZE,
       contentColor: TEXT_COLOR,
@@ -97,7 +97,7 @@ export const botanical: ThemeConfig = {
       leftColumnY: 2.0,
       leftColumnW: 3.5,      // Left column width
       leftColumnH: 3.6,
-      rightColumnX: 5.5,     // Right column position (default)
+      rightColumnX: 5.7,     // Right column position (default)
       rightColumnW: 3.5,     // Right column width (default)
       dividerX: 5.0          // Divider at center (default, no visible divider for botanical)
     },

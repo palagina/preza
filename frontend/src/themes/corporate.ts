@@ -6,6 +6,7 @@ const TEXT_COLOR = 'FFFFFF';       // White for body text
 const TITLE_SIZE = 36;             // Title font size
 const HEADER_SIZE = 28;            // Header font size (smaller than title)
 const CONTENT_SIZE = 16;           // Body content size
+const CONTENT_SIZE_SMALL = 12;     // Smaller body content size
 
 export const corporate: ThemeConfig = {
   id: 'corporate',
@@ -61,8 +62,8 @@ export const corporate: ThemeConfig = {
       contentColor: TEXT_COLOR,
       contentAlign: 'left',
       // Corporate theme: smaller font for long content
-      contentSizeSmall: 12,
-      contentLengthThreshold: 600,
+      contentSizeSmall: CONTENT_SIZE_SMALL,
+      contentLengthThreshold: 500,
       lineSpacingTight: 20,
       lineSpacingNormal: 18
     },
@@ -86,8 +87,8 @@ export const corporate: ThemeConfig = {
       contentColor: TEXT_COLOR,
       contentAlign: 'left',
       // Corporate theme: smaller font for long content
-      contentSizeSmall: 12,
-      contentLengthThreshold: 600,
+      contentSizeSmall: CONTENT_SIZE_SMALL,
+      contentLengthThreshold: 500,
       lineSpacingTight: 20,
       lineSpacingNormal: 18
     },

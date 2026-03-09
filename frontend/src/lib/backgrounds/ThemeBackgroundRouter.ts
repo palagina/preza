@@ -1,6 +1,7 @@
 import type { BotanicalBackgroundManager } from './BotanicalBackgroundManager';
 import type { CorporateBackgroundManager } from './CorporateBackgroundManager';
 import type { NotesBackgroundManager } from './NotesBackgroundManager';
+import type { CoffeeBreakBackgroundManager } from './CoffeeBreakBackgroundManager';
 
 /**
  * Routes slide layouts to appropriate background images for each theme.
@@ -11,7 +12,8 @@ export function getRotatedBackground(
   slideLayout: string,
   botanicalBgManager: BotanicalBackgroundManager,
   corporateBgManager: CorporateBackgroundManager,
-  notesBgManager: NotesBackgroundManager
+  notesBgManager: NotesBackgroundManager,
+  coffeeBreakBgManager: CoffeeBreakBackgroundManager
 ): string | null {
   // Botanical theme background rotation
   if (themeId === 'botanical') {
@@ -48,6 +50,17 @@ export function getRotatedBackground(
     } else if (slideLayout === 'image_text') {
       return notesBgManager.getNextImageTextBackground();
     }
+  }
+  
+  // Coffee Break theme background rotation
+  if (themeId === 'coffeeBreak') {
+    if (slideLayout === 'bullet_points' || slideLayout === 'bullet_points_half' || 
+        slideLayout === 'conclusion' || slideLayout === 'image_full') {
+      return coffeeBreakBgManager.getNextBasicBackground();
+    }
+    // quote, big_number, questions use centered.png (no rotation)
+    // two_column uses two-columns.png (no rotation)
+    // image_text uses image_text.png (no rotation)
   }
   
   // Add more themes here as needed

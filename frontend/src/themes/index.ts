@@ -1,13 +1,15 @@
 import { botanical } from './botanical';
 import { corporate } from './corporate';
 import { notes } from './notes';
+import { coffeeBreak } from './coffeeBreak';
 import type { ThemeConfig } from './types';
 
 // Export all theme configurations
 export const THEME_CONFIGS: Record<string, ThemeConfig> = {
   botanical,
   corporate,
-  notes
+  notes,
+  coffeeBreak
   // modern, creative, nordic can be added here when ready
 };
 
