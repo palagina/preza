@@ -7,6 +7,8 @@ export class BotanicalBackgroundManager {
   private basicIndex = 0;
   private halfBackgrounds: string[] = [];
   private halfIndex = 0;
+  private twoColumnBackgrounds: string[] = [];
+  private twoColumnIndex = 0;
 
   constructor() {
     this.initialize();
@@ -20,7 +22,7 @@ export class BotanicalBackgroundManager {
     this.basicBackgrounds = [
       '/themes/botanical/basic_1.png',
       '/themes/botanical/basic_2.png',
-      '/themes/botanical/basic_4.png'
+      '/themes/botanical/basic_3.png'
     ];
     this.shuffleArray(this.basicBackgrounds);
     this.basicIndex = 0;
@@ -33,6 +35,14 @@ export class BotanicalBackgroundManager {
     ];
     this.shuffleArray(this.halfBackgrounds);
     this.halfIndex = 0;
+
+    // Initialize two_column_* backgrounds (1-2) for two_column slides
+    this.twoColumnBackgrounds = [
+      '/themes/botanical/two_column_2.png',
+      '/themes/botanical/two_column_1.png'
+    ];
+    this.shuffleArray(this.twoColumnBackgrounds);
+    this.twoColumnIndex = 0;
   }
 
   /**
@@ -58,7 +68,7 @@ export class BotanicalBackgroundManager {
       this.basicBackgrounds = [
         '/themes/botanical/basic_1.png',
         '/themes/botanical/basic_2.png',
-        '/themes/botanical/basic_4.png'
+        '/themes/botanical/basic_3.png'
       ];
       this.shuffleArray(this.basicBackgrounds);
       this.basicIndex = 0;
@@ -68,7 +78,7 @@ export class BotanicalBackgroundManager {
   }
 
   /**
-   * Get next half_* background (for quote/image_text slides)
+   * Get next half_* background (for quote/bullet_points_half slides)
    * Reshuffles pool when all backgrounds have been used
    */
   getNextHalfBackground(): string {
@@ -84,6 +94,27 @@ export class BotanicalBackgroundManager {
       ];
       this.shuffleArray(this.halfBackgrounds);
       this.halfIndex = 0;
+    }
+    
+    return background;
+  }
+
+  /**
+   * Get next two_column_* background (for two_column slides)
+   * Reshuffles pool when all backgrounds have been used
+   */
+  getNextTwoColumnBackground(): string {
+    const background = this.twoColumnBackgrounds[this.twoColumnIndex];
+    this.twoColumnIndex++;
+    
+    // Reset and reshuffle when we've used all backgrounds
+    if (this.twoColumnIndex >= this.twoColumnBackgrounds.length) {
+      this.twoColumnBackgrounds = [
+        '/themes/botanical/two_column_1.png',
+        '/themes/botanical/two_column_2.png'
+      ];
+      this.shuffleArray(this.twoColumnBackgrounds);
+      this.twoColumnIndex = 0;
     }
     
     return background;

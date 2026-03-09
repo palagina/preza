@@ -5,6 +5,10 @@ import { getTheme } from '../themes';
 import type { ThemeConfig, LayoutDefinition } from '../themes';
 import i18n from '../i18n/config';
 import { BotanicalBackgroundManager } from './backgrounds/BotanicalBackgroundManager';
+import { CorporateBackgroundManager } from './backgrounds/CorporateBackgroundManager';
+import { NotesBackgroundManager } from './backgrounds/NotesBackgroundManager';
+import { getRotatedBackground } from './backgrounds/ThemeBackgroundRouter';
+import { NotesThemeHelper } from './themes/NotesThemeHelper';
 
 export class PowerPointGenerator {
   private pptx: PptxGenJS;
@@ -13,12 +17,16 @@ export class PowerPointGenerator {
   private slideIndex = 0;
   private totalSlides = 0;
   private botanicalBgManager: BotanicalBackgroundManager;
+  private corporateBgManager: CorporateBackgroundManager;
+  private notesBgManager: NotesBackgroundManager;
 
   constructor() {
     this.pptx = new PptxGenJS();
     // Default theme - will be overridden in generatePresentation
-    this.themeConfig = getTheme('botanical');
+    this.themeConfig = getTheme('notes');
     this.botanicalBgManager = new BotanicalBackgroundManager();
+    this.corporateBgManager = new CorporateBackgroundManager();
+    this.notesBgManager = new NotesBackgroundManager();
   }
 
 
@@ -37,6 +45,8 @@ export class PowerPointGenerator {
       bodyFontFace: this.themeConfig.fonts.body 
     };
   }
+
+
 
   /**
    * Add an image with aspect ratio preservation
@@ -119,9 +129,13 @@ export class PowerPointGenerator {
     this.themeConfig = getTheme(themeId);
     console.log(`[PptxGenerator] Using theme: ${this.themeConfig.name} (${this.themeConfig.id})`);
     
-    // Reset botanical backgrounds for new presentation
+    // Reset background managers for new presentation
     if (this.themeConfig.id === 'botanical') {
       this.botanicalBgManager.reset();
+    } else if (this.themeConfig.id === 'corporate') {
+      this.corporateBgManager.reset();
+    } else if (this.themeConfig.id === 'notes') {
+      this.notesBgManager.reset();
     }
     
     this.setupDefaults();
@@ -238,13 +252,17 @@ export class PowerPointGenerator {
     const slide = this.pptx.addSlide();
     let layout = this.themeConfig.layouts[slideData.layout];
     
-    // For botanical theme, rotate through appropriate backgrounds
-    if (this.themeConfig.id === 'botanical') {
-      if (slideData.layout === 'bullet_points' || slideData.layout === 'image_text' || slideData.layout === 'image_full') {
-        layout = { ...layout, background: this.botanicalBgManager.getNextBasicBackground() };
-      } else if (slideData.layout === 'quote') {
-        layout = { ...layout, background: this.botanicalBgManager.getNextHalfBackground() };
-      }
+    // Rotate backgrounds based on theme and layout
+    const rotatedBackground = getRotatedBackground(
+      this.themeConfig.id,
+      slideData.layout,
+      this.botanicalBgManager,
+      this.corporateBgManager,
+      this.notesBgManager
+    );
+    
+    if (rotatedBackground) {
+      layout = { ...layout, background: rotatedBackground };
     }
     
     // Apply background (PNG image or solid color)
@@ -261,7 +279,7 @@ export class PowerPointGenerator {
         });
       } catch (error) {
         // Fallback to solid color if image fails
-        slide.background = { color: this.themeConfig.colors.background };
+        slide.background = { color: 'FFFFFF' };
       }
     } else {
       // Background is a hex color
@@ -274,6 +292,9 @@ export class PowerPointGenerator {
         this.createTitleSlide(slide, slideData, layout);
         break;
       case 'bullet_points':
+        this.createBulletPointsSlide(slide, slideData, layout);
+        break;
+      case 'bullet_points_half':
         this.createBulletPointsSlide(slide, slideData, layout);
         break;
       case 'two_column':
@@ -343,7 +364,7 @@ export class PowerPointGenerator {
         h: layout.titleH,
         fontSize: layout.titleSize,
         bold: layout.titleBold !== false,
-        color: layout.titleColor,
+        color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
         align: layout.titleAlign || 'center',
         valign: 'middle',
         fontFace: this.themeConfig.fonts.head
@@ -358,7 +379,7 @@ export class PowerPointGenerator {
         w: layout.contentW,
         h: layout.contentH,
         fontSize: layout.contentSize,
-        color: layout.contentColor,
+        color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
         align: layout.contentAlign || 'center',
         valign: 'top',
         fontFace: this.themeConfig.fonts.body
@@ -376,33 +397,75 @@ export class PowerPointGenerator {
         h: layout.titleH,
         fontSize: layout.titleSize,
         bold: layout.titleBold !== false,
-        color: layout.titleColor,
+        color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
         align: layout.titleAlign || 'left',
         fontFace: this.themeConfig.fonts.head,
         valign: 'middle'
       });
     }
 
-    // Content - bullet points
+    // Content - bullet points or paragraphs
     if (data.content.length > 0) {
-      const fontSize = layout.contentSize;
-      const lineSpacing = fontSize >= 18 ? 28 : fontSize >= 14 ? 24 : 20;
+      // Calculate total character count for dynamic font sizing
+      const totalChars = data.content.reduce((acc, item) => acc + item.length, 0);
+      
+      // Use theme-defined smaller font if content exceeds threshold
+      let fontSize = layout.contentSize;
+      if (layout.contentSizeSmall && layout.contentLengthThreshold && totalChars > layout.contentLengthThreshold) {
+        fontSize = layout.contentSizeSmall;
+      }
+      
+      // Use theme-defined line spacing if available, otherwise use default
+      let lineSpacing: number;
+      if (layout.lineSpacingTight !== undefined && layout.lineSpacingNormal !== undefined) {
+        lineSpacing = fontSize >= 14 ? layout.lineSpacingTight : layout.lineSpacingNormal;
+      } else {
+        // Default line spacing for themes without custom values
+        lineSpacing = fontSize >= 18 ? 28 : fontSize >= 14 ? 26 : 24;
+      }
 
-      slide.addText(
-        data.content.map(item => ({ text: item, options: { bullet: true } })),
-        {
-          x: layout.contentX,
-          y: layout.contentY,
-          w: layout.contentW,
-          h: layout.contentH,
-          fontSize,
-          color: layout.contentColor,
-          bullet: { indent: 20, color: this.themeConfig.colors.accent },
-          lineSpacing,
-          valign: 'top',
-          fontFace: this.themeConfig.fonts.body
-        }
-      );
+      // Decide whether to use bullets or paragraphs based on content characteristics
+      const avgLength = data.content.reduce((acc, item) => acc + item.length, 0) / data.content.length;
+      const useParagraphs = data.content.length <= 2 && avgLength > 100;
+
+      if (useParagraphs) {
+        // Paragraph style (no bullets)
+        slide.addText(
+          data.content.join('\n\n'),
+          {
+            x: layout.contentX,
+            y: layout.contentY,
+            w: layout.contentW,
+            h: layout.contentH,
+            fontSize,
+            color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
+            lineSpacing,
+            valign: 'top',
+            fontFace: this.themeConfig.fonts.body
+          }
+        );
+      } else {
+        // Bullet style with creative bullet character
+        // Rotate through botanical symbols: ✿ (flower), ❀ (blossom), ◆ (diamond), → (arrow)
+        const bulletSymbols = ['273F', '2740', '25C6', '2192']; // Unicode codes
+        const bulletCode = bulletSymbols[this.slideIndex % bulletSymbols.length];
+        
+        slide.addText(
+          data.content.map(item => ({ text: item, options: { bullet: { code: bulletCode } } })),
+          {
+            x: layout.contentX,
+            y: layout.contentY,
+            w: layout.contentW,
+            h: layout.contentH,
+            fontSize,
+            color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
+            bullet: { indent: 20, color: '6D7738' },
+            lineSpacing,
+            valign: 'top',
+            fontFace: this.themeConfig.fonts.body
+          }
+        );
+      }
     }
   }
 
@@ -415,7 +478,7 @@ export class PowerPointGenerator {
         w: layout.titleW,
         h: layout.titleH,
         fontSize: layout.titleSize,
-        bold: true,
+        bold: layout.titleBold !== false,
         color: layout.titleColor,
         fontFace: this.themeConfig.fonts.head,
         valign: 'middle',
@@ -453,12 +516,24 @@ export class PowerPointGenerator {
         if (typeof item === 'object' && item !== null) {
           const obj = item as Record<string, any>;
           if ('column1' in obj) {
-            const col1Text = String(obj.column1 || '').trim();
-            if (col1Text) leftContent.push(col1Text);
+            const col1Value = obj.column1;
+            // Handle arrays in column1
+            if (Array.isArray(col1Value)) {
+              leftContent.push(...col1Value.map(v => String(v).trim()).filter(v => v));
+            } else {
+              const col1Text = String(col1Value || '').trim();
+              if (col1Text) leftContent.push(col1Text);
+            }
           }
           if ('column2' in obj) {
-            const col2Text = String(obj.column2 || '').trim();
-            if (col2Text) rightContent.push(col2Text);
+            const col2Value = obj.column2;
+            // Handle arrays in column2
+            if (Array.isArray(col2Value)) {
+              rightContent.push(...col2Value.map(v => String(v).trim()).filter(v => v));
+            } else {
+              const col2Text = String(col2Value || '').trim();
+              if (col2Text) rightContent.push(col2Text);
+            }
           }
         }
       });
@@ -495,34 +570,74 @@ export class PowerPointGenerator {
     }
 
     // Calculate consistent font size for both columns
-    const sharedFontSize = layout.contentSize;
+    // Use smaller font if item count exceeds threshold
+    const totalItems = leftContent.length + rightContent.length;
+    let sharedFontSize = layout.contentSize;
+    if (layout.contentSizeSmall && layout.contentCountThreshold && totalItems > layout.contentCountThreshold) {
+      sharedFontSize = layout.contentSizeSmall;
+    }
     const lineSpacing = sharedFontSize >= 18 ? 24 : 20;
+
+    // Calculate column positioning from layout config with defaults
+    // Prefer leftColumn* properties for two-column layouts, fall back to content*
+    const leftColumnX = layout.leftColumnX ?? layout.contentX;
+    const leftColumnY = layout.leftColumnY ?? layout.contentY;
+    const leftColumnWidth = layout.leftColumnW ?? layout.contentW;
+    const leftColumnHeight = layout.leftColumnH ?? layout.contentH;
+    const rightColumnX = layout.rightColumnX ?? 5.5;  // Default: right side
+    const rightColumnWidth = layout.rightColumnW ?? 3.5;  // Default: narrower
+    const dividerX = layout.dividerX ?? 5.0;  // Default: center
+    const isCorporate = this.themeConfig.id === 'corporate';
+    const isNotes = this.themeConfig.id === 'notes';
 
     // Left Column
     if (leftContent.length > 0) {
       slide.addText(leftContent.join('\n\n'), {
-        x: layout.contentX,
-        y: layout.contentY,
-        w: 3.0,
-        h: layout.contentH,
+        x: leftColumnX,
+        y: leftColumnY,
+        w: leftColumnWidth,
+        h: leftColumnHeight,
         fontSize: sharedFontSize,
-        color: layout.contentColor,
+        color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
         lineSpacing: lineSpacing,
-        valign: 'top'
+        valign: 'top',
+        fontFace: this.themeConfig.fonts.body
+      });
+    }
+
+    // Add divider line for corporate and notes themes
+    if (isCorporate) {
+      slide.addShape('line', {
+        x: dividerX,
+        y: leftColumnY,
+        w: 0,
+        h: leftColumnHeight,
+        line: { color: 'FFFFFF', width: 1, dashType: 'solid' }
+      });
+    } else if (isNotes) {
+      // Notes theme: green divider for light bg, white for dark bg
+      const dividerColor = layout.background.includes('_dark') ? 'FFFFFF' : '557d47';
+      slide.addShape('line', {
+        x: dividerX,
+        y: leftColumnY,
+        w: 0,
+        h: leftColumnHeight,
+        line: { color: dividerColor, width: 2, dashType: 'solid' }
       });
     }
 
     // Right Column
     if (rightContent.length > 0) {
       slide.addText(rightContent.join('\n\n'), {
-        x: layout.contentX + 5.5,
-        y: layout.contentY,
-        w: 3.0,
-        h: layout.contentH,
+        x: rightColumnX,
+        y: leftColumnY,
+        w: rightColumnWidth,
+        h: leftColumnHeight,
         fontSize: sharedFontSize,
-        color: layout.contentColor,
+        color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
         lineSpacing: lineSpacing,
-        valign: 'top'
+        valign: 'top',
+        fontFace: this.themeConfig.fonts.body
       });
     }
   }
@@ -539,7 +654,7 @@ export class PowerPointGenerator {
       w: 1.0,
       h: 1.0,
       fontSize: 120,
-      color: layout.titleColor,
+      color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
       fontFace: this.themeConfig.fonts.head,
       transparency: 70
     });
@@ -552,7 +667,7 @@ export class PowerPointGenerator {
       h: layout.titleH,
       fontSize: layout.titleSize,
       bold: true,
-      color: layout.titleColor,
+      color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
       align: 'center',
       valign: 'middle',
       italic: true,
@@ -567,108 +682,55 @@ export class PowerPointGenerator {
         w: layout.titleW,
         h: 0.6,
         fontSize: 20,
-        color: layout.titleColor,
+        color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
         align: 'right'
       });
     }
   }
 
   private createBigNumberSlide(slide: any, data: Slide, layout: LayoutDefinition): void {
-    // Title (only if provided)
-    if (data.title) {
-      slide.addText(data.title.toUpperCase(), {
+    // Big number at top (white) - content[0]
+    if (data.content.length > 0) {
+      const numberText = data.content[0] ?? '';
+      slide.addText(numberText, {
+        x: layout.contentX,
+        y: layout.contentY,
+        w: layout.contentW,
+        h: layout.contentH,
+        fontSize: layout.bignumberSize || 88,
+        bold: true,
+        color: layout.bignumberColor || 'FFFFFF',
+        align: 'center',
+        valign: 'middle'
+      });
+    }
+
+    // Title in the middle - content[1]
+    if (data.content.length > 1 && data.content[1]) {
+      slide.addText(data.content[1], {
         x: layout.titleX,
         y: layout.titleY,
         w: layout.titleW,
         h: layout.titleH,
         fontSize: layout.titleSize,
-        bold: true,
-        color: layout.titleColor,
-        align: layout.titleAlign || 'center'
+        color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
+        align: layout.titleAlign || 'center',
+        valign: 'top'
       });
     }
 
-    if (data.content.length > 0) {
-      const valueText = data.content[0] ?? '';
-      const unitText = data.content[1] ?? '';
-      const containsNumber = /\d/.test(valueText);
-      const isShortEnough = valueText.trim().length <= 15;
-      const canUseBigFont = containsNumber && isShortEnough;
-
-      if (canUseBigFont && unitText) {
-        // Big number (the actual metric) - large and prominent
-        slide.addText(valueText, {
-          x: layout.contentX,
-          y: layout.contentY,
-          w: layout.contentW,
-          h: layout.contentH * 0.6,
-          fontSize: layout.contentSize || 120,
-          bold: true,
-          color: layout.contentColor,
-          align: 'center',
-          valign: 'middle'
-        });
-
-        // Label/unit text - smaller, below the number
-        if (unitText) {
-          slide.addText(unitText, {
-            x: layout.contentX,
-            y: layout.contentY + (layout.contentH * 0.6),
-            w: layout.contentW,
-            h: 0.8,
-            fontSize: 32,
-            bold: false,
-            color: layout.contentColor,
-            align: 'center',
-            valign: 'top'
-          });
-        }
-
-        // Optional description
-        const descIndex = unitText ? 2 : 1;
-        if (data.content.length > descIndex && data.content[descIndex]) {
-          slide.addText(data.content[descIndex], {
-            x: layout.contentX,
-            y: layout.contentY + (layout.contentH * 0.75),
-            w: layout.contentW,
-            h: 1.0,
-            fontSize: 24,
-            color: layout.contentColor,
-            align: 'center'
-          });
-        }
-      } else {
-        // Text doesn't contain a number or is too long - use adaptive sizing
-        const textLength = valueText.length;
-        let fontSize = 48;
-        if (textLength > 50) fontSize = 32;
-        else if (textLength > 30) fontSize = 40;
-        
-        slide.addText(valueText, {
-          x: layout.contentX,
-          y: layout.contentY,
-          w: layout.contentW,
-          h: layout.contentH * 0.6,
-          fontSize,
-          bold: true,
-          color: layout.contentColor,
-          align: 'center',
-          valign: 'middle'
-        });
-
-        // Optional description
-        if (data.content.length > 1 && data.content[1]) {
-          slide.addText(data.content[1], {
-            x: layout.contentX,
-            y: layout.contentY + (layout.contentH * 0.6),
-            w: layout.contentW,
-            h: 1.0,
-            fontSize: 24,
-            color: layout.contentColor,
-            align: 'center'
-          });
-        }
-      }
+    // Subtitle below title - content[2]
+    if (data.content.length > 2 && data.content[2]) {
+      slide.addText(data.content[2], {
+        x: layout.titleX,
+        y: layout.titleY + (layout.titleH || 0.6) + 0.1,
+        w: layout.titleW,
+        h: 0.5,
+        fontSize: layout.contentSize,
+        color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
+        align: 'center',
+        valign: 'top'
+      });
     }
   }
 
@@ -681,8 +743,8 @@ export class PowerPointGenerator {
         w: layout.titleW,
         h: layout.titleH,
         fontSize: layout.titleSize,
-        bold: true,
-        color: layout.titleColor,
+        bold: layout.titleBold !== false,
+        color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
         align: layout.titleAlign || 'center',
         fontFace: this.themeConfig.fonts.head
       });
@@ -691,18 +753,20 @@ export class PowerPointGenerator {
     // Summary Points
     if (data.content.length > 0) {
       const fontSize = layout.contentSize;
-      const lineSpacing = fontSize >= 18 ? 30 : fontSize >= 14 ? 24 : 20;
+      // Moderate line spacing
+      const lineSpacing = fontSize >= 18 ? 30 : fontSize >= 14 ? 28 : 26;
 
+      // Use check marks for conclusion slides
       slide.addText(
-        data.content.map(item => ({ text: item, options: { bullet: true } })),
+        data.content.map(item => ({ text: item, options: { bullet: { code: '2713' } } })),
         {
           x: layout.contentX,
           y: layout.contentY,
           w: layout.contentW,
           h: layout.contentH,
           fontSize,
-          color: layout.contentColor,
-          bullet: { indent: 20, color: layout.contentColor },
+          color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
+          bullet: { indent: 20, color: '6D7738' },
           lineSpacing,
           valign: 'top'
         }
@@ -721,8 +785,8 @@ export class PowerPointGenerator {
         w: layout.titleW,
         h: layout.titleH,
         fontSize: layout.titleSize,
-        bold: true,
-        color: layout.titleColor,
+        bold: layout.titleBold !== false,
+        color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
         fontFace: this.themeConfig.fonts.head
       });
     }
@@ -733,10 +797,10 @@ export class PowerPointGenerator {
         await this.addStyledImage(
           slide,
           imageSource,
-          layout.imageX || 0.8,
-          layout.imageY || 1.7,
-          layout.imageW || 4.5,
-          layout.imageH || 3.5,
+          layout.imageX || 1,
+          layout.imageY || 1.5,
+          layout.imageW || 4.0,
+          layout.imageH || 3.0,
           { shadow: true, rounded: false }
         );
       } catch (error) {
@@ -747,18 +811,20 @@ export class PowerPointGenerator {
     // Text Content
     if (data.content.length > 0) {
       const fontSize = layout.contentSize;
-      const lineSpacing = fontSize >= 16 ? 24 : 20;
+      // Moderate line spacing
+      const lineSpacing = fontSize >= 16 ? 26 : 24;
 
+      // Use arrows for image_text slides (points to image)
       slide.addText(
-        data.content.map(item => ({ text: item, options: { bullet: true } })),
+        data.content.map(item => ({ text: item, options: { bullet: { code: '2022' } } })),
         {
           x: layout.contentX,
           y: layout.contentY,
           w: layout.contentW,
           h: layout.contentH,
           fontSize,
-          color: layout.contentColor,
-          bullet: { indent: 15, color: this.themeConfig.colors.accent },
+          color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
+          bullet: { indent: 15, color: '6D7738' },
           lineSpacing,
           valign: 'top'
         }
@@ -773,16 +839,17 @@ export class PowerPointGenerator {
       return;
     }
     
-    // Add full-screen image
+    // Add full-screen image with centering
     try {
-      slide.addImage({
-        data: imageSource,
-        x: layout.imageX || 0,
-        y: layout.imageY || 0,
-        w: layout.imageW || '100%',
-        h: layout.imageH || '100%',
-        sizing: { type: 'contain', w: layout.imageW || '100%', h: layout.imageH || '100%' }
-      });
+      await this.addStyledImage(
+        slide,
+        imageSource,
+        layout.imageX || 0,
+        layout.imageY || 0,
+        layout.imageW || 10,
+        layout.imageH || 5.625,
+        { rounded: false }
+      );
     } catch (error) {
       // Image failed, continue to add text
     }
@@ -806,7 +873,7 @@ export class PowerPointGenerator {
         h: layout.titleH,
         fontSize: layout.titleSize,
         bold: true,
-        color: layout.titleColor,
+        color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
         align: layout.titleAlign || 'center',
         valign: 'middle',
         fontFace: this.themeConfig.fonts.head
@@ -822,8 +889,8 @@ export class PowerPointGenerator {
         w: layout.titleW,
         h: layout.titleH,
         fontSize: layout.titleSize,
-        bold: true,
-        color: layout.titleColor,
+        bold: layout.titleBold !== false,
+        color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
         align: layout.titleAlign || 'center',
         valign: 'middle',
         fontFace: this.themeConfig.fonts.head
@@ -840,7 +907,7 @@ export class PowerPointGenerator {
         w: layout.contentW,
         h: layout.contentH,
         fontSize,
-        color: layout.contentColor,
+        color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
         align: 'center',
         lineSpacing
       });

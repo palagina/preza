@@ -11,6 +11,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
   const themes = getAllThemes();
   const selectedTheme = themes.find(t => t.id === selectedThemeId) || themes[0];
   const [isOpen, setIsOpen] = useState(false);
+  const [hoveredImage, setHoveredImage] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown when clicking outside
@@ -31,7 +32,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
   };
 
   return (
-    <div className="mb-4" ref={dropdownRef}>
+    <div className="mb-4 relative" ref={dropdownRef}>
       <label className="block text-sm font-medium text-gray-700 mb-2">
         Presentation Theme
       </label>
@@ -48,12 +49,14 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
             {selectedTheme.thumbnails.map((thumbnail, idx) => (
               <div
                 key={idx}
-                className="w-20 h-14 rounded border border-gray-200 overflow-hidden bg-gray-100"
+                className="w-24 h-[54px] rounded border border-gray-200 overflow-hidden bg-gray-100"
+                onMouseEnter={() => setHoveredImage(thumbnail)}
+                onMouseLeave={() => setHoveredImage(null)}
               >
                 <img
                   src={thumbnail}
                   alt={`${selectedTheme.name} preview ${idx + 1}`}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               </div>
             ))}
@@ -78,7 +81,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
 
       {/* Dropdown menu */}
       {isOpen && (
-        <div className="absolute z-50 mt-2 w-[calc(100%-2rem)] bg-white border-2 border-gray-300 rounded-lg shadow-lg max-h-96 overflow-y-auto">
+        <div className="absolute z-50 mt-2 w-full bg-white border-2 border-gray-300 rounded-lg shadow-lg max-h-96 overflow-y-auto">
           {themes.map((theme: ThemeConfig) => (
             <div
               key={theme.id}
@@ -95,18 +98,20 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
                   {theme.thumbnails.map((thumbnail, idx) => (
                     <div
                       key={idx}
-                      className="w-20 h-14 rounded border border-gray-200 overflow-hidden bg-gray-100"
+                      className="w-24 h-[54px] rounded border border-gray-200 overflow-hidden bg-gray-100 relative"
+                      onMouseEnter={() => setHoveredImage(thumbnail)}
+                      onMouseLeave={() => setHoveredImage(null)}
                     >
                       <img
                         src={thumbnail}
                         alt={`${theme.name} preview ${idx + 1}`}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
                           target.style.display = 'none';
                           const parent = target.parentElement;
                           if (parent) {
-                            parent.style.backgroundColor = `#${theme.colors.primary}`;
+                            parent.style.backgroundColor = '#e5e7eb';
                           }
                         }}
                       />
@@ -122,11 +127,30 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
                       <span className="text-xs text-blue-600 font-medium">✓</span>
                     )}
                   </div>
-                  <p className="text-xs text-gray-600 line-clamp-1">{theme.description}</p>
+                  <p className="text-xs text-gray-600 line-clamp-2">{theme.description}</p>
                 </div>
               </div>
             </div>
           ))}
+        </div>
+      )}
+      
+      {/* Hover preview popup */}
+      {hoveredImage && (
+        <div className="fixed z-[100] pointer-events-none"
+             style={{
+               left: '50%',
+               top: '50%',
+               transform: 'translate(-50%, -50%)'
+             }}>
+          <div className="bg-white border-2 border-gray-400 rounded-lg shadow-2xl p-2">
+            <img
+              src={hoveredImage}
+              alt="Theme preview"
+              className="w-96 h-auto rounded"
+              style={{ maxHeight: '400px', objectFit: 'contain' }}
+            />
+          </div>
         </div>
       )}
     </div>
