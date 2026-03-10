@@ -347,9 +347,9 @@ export class PowerPointGenerator {
         x: 0.3,
         y: 5.2,
         w: 5.0,
-        h: 0.35,
+        h: 0.2,
         fontSize: 8,
-        color: layout.contentColor,
+        color: layout.titleColor,
         align: 'left',
         valign: 'bottom',
         italic: true,
@@ -865,12 +865,15 @@ export class PowerPointGenerator {
       // Image failed, continue to add text
     }
 
-    // Semi-transparent background for text overlay
+    // Semi-transparent background for text overlay at bottom of slide
+    const overlayHeight = layout.titleH + 0.5;
+    const overlayY = 5.625 - overlayHeight;  // Position at bottom (16:9 slide height is 5.625)
+    
     slide.addShape(this.pptx.ShapeType.rect, {
       x: 0,
-      y: layout.titleY,
+      y: overlayY,
       w: '100%',
-      h: layout.titleH,
+      h: overlayHeight,
       fill: { color: '000000', transparency: 50 },
       line: { type: 'none' }
     });
@@ -879,9 +882,9 @@ export class PowerPointGenerator {
     if (data.title) {
       slide.addText(data.title.toUpperCase(), {
         x: layout.titleX,
-        y: layout.titleY,
+        y: overlayY,
         w: layout.titleW,
-        h: layout.titleH,
+        h: overlayHeight,
         fontSize: layout.titleSize,
         bold: true,
         color: layout.titleColor,  // Use layout color directly since background is covered by image
