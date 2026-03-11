@@ -2,6 +2,7 @@ import type { BotanicalBackgroundManager } from './BotanicalBackgroundManager';
 import type { CorporateBackgroundManager } from './CorporateBackgroundManager';
 import type { NotesBackgroundManager } from './NotesBackgroundManager';
 import type { CoffeeBreakBackgroundManager } from './CoffeeBreakBackgroundManager';
+import type { EvergreenBackgroundManager } from './EvergreenBackgroundManager';
 
 /**
  * Routes slide layouts to appropriate background images for each theme.
@@ -13,7 +14,8 @@ export function getRotatedBackground(
   botanicalBgManager: BotanicalBackgroundManager,
   corporateBgManager: CorporateBackgroundManager,
   notesBgManager: NotesBackgroundManager,
-  coffeeBreakBgManager: CoffeeBreakBackgroundManager
+  coffeeBreakBgManager: CoffeeBreakBackgroundManager,
+  evergreenBgManager: EvergreenBackgroundManager
 ): string | null {
   // Botanical theme background rotation
   if (themeId === 'botanical') {
@@ -61,6 +63,17 @@ export function getRotatedBackground(
     // quote, big_number, questions use centered.png (no rotation)
     // two_column uses two-columns.png (no rotation)
     // image_text uses image_text.png (no rotation)
+  }
+  
+  // Evergreen theme background rotation
+  if (themeId === 'evergreen') {
+    if (slideLayout === 'bullet_points' || slideLayout === 'bullet_points_half' || 
+        slideLayout === 'conclusion' || slideLayout === 'image_full') {
+      return evergreenBgManager.getNextBasicBackground();
+    }
+    // quote, big_number, questions use centered.png (no rotation)
+    // two_column uses two_column.png (no rotation)
+    // image_text uses half.png (no rotation)
   }
   
   // Add more themes here as needed

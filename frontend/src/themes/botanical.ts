@@ -2,7 +2,7 @@ import type { ThemeConfig } from './types';
 
 // Constants for Botanical theme
 const TITLE_COLOR = '6D7738';  // Olive green for titles
-const TEXT_COLOR = '000000';   // Pure black for body text
+const TEXT_COLOR = '595959';   // dark grey for body text
 const TITLE_SIZE = 32;         // Standard title font size
 const CONTENT_SIZE = 14;       // Base content size (adaptive sizing: 12-24pt based on char count)
 
@@ -61,16 +61,16 @@ export const botanical: ThemeConfig = {
 
     bullet_points_half: {
       background: '/themes/botanical/half_1.png',
-      titleX: 4.2,
-      titleY: 0.5,
+      titleX: 4.5,
+      titleY: 0.7,
       titleW: 4.8,
       titleH: 0.8,
       titleSize: TITLE_SIZE,
       titleColor: TITLE_COLOR,
       titleAlign: 'left',
-      contentX: 4.2,
-      contentY: 2.5,
-      contentW: 4.8,
+      contentX: 4.5,
+      contentY: 2.0,
+      contentW: 5.0,
       contentH: 3.0,
       contentSize: CONTENT_SIZE,
       contentColor: TEXT_COLOR,
@@ -87,18 +87,18 @@ export const botanical: ThemeConfig = {
       titleColor: TITLE_COLOR,
       titleAlign: 'center',
       contentX: 1.0,         // Fallback for other layouts
-      contentY: 2.0,
+      contentY: 1.7,
       contentW: 2.5,
       contentH: 3.6,
       contentSize: CONTENT_SIZE,
       contentColor: TEXT_COLOR,
       contentAlign: 'left',
-      leftColumnX: 1.0,      // Left column position
-      leftColumnY: 2.0,
-      leftColumnW: 3.5,      // Left column width
+      leftColumnX: 0.7,      // Left column position
+      leftColumnY: 1.7,
+      leftColumnW: 3.0,      // Left column width
       leftColumnH: 3.6,
-      rightColumnX: 5.7,     // Right column position (default)
-      rightColumnW: 3.5,     // Right column width (default)
+      rightColumnX: 6.4,     // Right column position (default)
+      rightColumnW: 3.0,     // Right column width (default)
       dividerX: 5.0          // Divider at center (default, no visible divider for botanical)
     },
 
@@ -124,12 +124,12 @@ export const botanical: ThemeConfig = {
       background: '/themes/botanical/basic_1.png',
       titleX: 1.0,
       titleY: 0.5,
-      titleW: 6.0,
+      titleW: 8.0,
       titleH: 0.8,
       titleSize: TITLE_SIZE,
       titleColor: TITLE_COLOR,
       titleAlign: 'left',
-      imageX: 1,
+      imageX: 0.7,
       imageY: 1.7,
       imageW: 4.0,
       imageH: 3.0,
@@ -144,7 +144,7 @@ export const botanical: ThemeConfig = {
 
     quote: {
       background: '/themes/botanical/half_1.png',
-      titleX: 4.0,
+      titleX: 4.3,
       titleY: 1.0,
       titleW: 5.0,
       titleH: 3.0,
@@ -170,7 +170,7 @@ export const botanical: ThemeConfig = {
       titleColor: TITLE_COLOR,
       titleAlign: 'center',
       contentX: 2.0,
-      contentY: 1.5,
+      contentY: 1.0,
       contentW: 6.0,
       contentH: 1.8,
       contentSize: CONTENT_SIZE,

@@ -8,10 +8,11 @@ import { parseDOCXWithImages } from '../lib/docxParser';
 import { parseImage } from '../lib/imageParser';
 import { GeminiClient } from '../lib/geminiClient';
 import { PowerPointGenerator } from '../lib/pptxGenerator';
+import { BACKEND_URL } from '../lib/config';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
-import type { ProcessingStatus as ProcessingStatusType } from '../types';
-import { fetchLimitsFromBackend } from '../lib/limitsUtil';
+import type { ProcessingStatus as ProcessingStatusType, GeminiResponse } from '../types';
+import { fetchLimitsFromBackend, getOrCreateInstallationId } from '../lib/limitsUtil';
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -31,7 +32,7 @@ function App() {
   const [bonusMessage, setBonusMessage] = useState<string>('');
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
-  const [selectedTheme, setSelectedTheme] = useState<string>('coffeeBreak');
+  const [selectedTheme, setSelectedTheme] = useState<string>('botanical');
 
   // Fetch limits using limitsUtil
   const fetchLimits = async () => {
@@ -61,8 +62,7 @@ function App() {
   // Claim review bonus
   const claimReviewBonus = async () => {
     try {
-      const installationId = await (await import('../lib/limitsUtil')).getOrCreateInstallationId();
-      const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+      const installationId = await getOrCreateInstallationId();
       
       const response = await fetch(`${BACKEND_URL}/api/grant-review-bonus`, {
         method: 'POST',
@@ -76,7 +76,7 @@ function App() {
       if (response.ok) {
         setRated(true);
         setShowReviewButton(false);
-        setBonusMessage('✨ ' + data.message);
+        setBonusMessage(data.message);
         
         // Update remaining count and used count (hourly is reset on bonus)
         if (remaining) {
@@ -94,7 +94,7 @@ function App() {
         setTimeout(() => setBonusMessage(''), 5000);
       } else {
         // Silent failure on error
-        setBonusMessage('❌ ' + (data.message || data.error || 'Failed to claim bonus'));
+        setBonusMessage(data.message || data.error || 'Failed to claim bonus');
         setTimeout(() => setBonusMessage(''), 5000);
       }
     } catch (error) {
@@ -147,14 +147,24 @@ function App() {
     
     if (pdfFiles.length > 0) {
       const fileList = pdfFiles.map(f => `"${f.name}"`).join(', ');
-      alert(`PDF files are not supported. Please use Word documents (.docx) instead: ${fileList}`);
+      setStatus({
+        stage: 'idle',
+        statusKey: 'error',
+        errorMessage: t('alerts.pdfNotSupported', { fileList }),
+        progress: 0,
+      });
       return;
     }
     
     // Check if adding these files would exceed the 10 file limit
     const totalFiles = files.length + newFiles.length;
     if (totalFiles > 10) {
-      alert(`Maximum 10 files allowed. You currently have ${files.length} file(s) selected. Please remove some files before adding more, or select only ${10 - files.length} more file(s).`);
+      setStatus({
+        stage: 'idle',
+        statusKey: 'error',
+        errorMessage: t('alerts.maxFilesExceeded', { currentCount: files.length, remainingSlots: 10 - files.length }),
+        progress: 0,
+      });
       return;
     }
     
@@ -166,7 +176,12 @@ function App() {
     
     if (oversizedFiles.length > 0) {
       const fileList = oversizedFiles.map(f => `"${f.name}" (${(f.size / (1024 * 1024)).toFixed(1)}MB)`).join(', ');
-      alert(`The following file(s) exceed the 10MB limit: ${fileList}. Please compress them or use smaller versions.`);
+      setStatus({
+        stage: 'idle',
+        statusKey: 'error',
+        errorMessage: t('alerts.fileTooLarge', { fileList }),
+        progress: 0,
+      });
       return;
     }
     
@@ -208,7 +223,7 @@ function App() {
       setStatus({
         stage: 'idle',
         statusKey: 'error',
-        errorMessage: 'Please enter some text to describe what you want in your presentation. Files alone are not enough - add instructions or a topic.',
+        errorMessage: t('alerts.noTextEntered'),
         progress: 0,
       });
       return false;
@@ -248,14 +263,12 @@ function App() {
           documentFiles.push(file.name);
         } else if (fileExtension === 'doc') {
           skippedFiles.push(`${file.name} (old .doc format - please convert to .docx)`);
-          console.warn(`Skipped .doc file (not supported): ${file.name}. Please convert to .docx format.`);
           continue;
         } else if (fileExtension && ["jpg", "jpeg", "png", "gif", "webp"].includes(fileExtension)) {
           parsedDocument = await parseImage(file);
           imageFiles.push(file.name);
         } else {
           skippedFiles.push(file.name);
-          console.warn(`Skipped unsupported file type: ${file.name}`);
           continue;
         }
 
@@ -264,29 +277,35 @@ function App() {
         }
 
         if (parsedDocument.images) {
-          console.log(`Extracted ${parsedDocument.images.length} image(s) from ${file.name}`);
           allImages.push(...parsedDocument.images);
         }
       } catch (parseError) {
-        console.error(`Failed to parse ${file.name}:`, parseError);
         failedFiles.push(file.name);
       }
     }
 
     // Handle warnings
     if (skippedFiles.length > 0) {
-      console.warn(`Skipped files: ${skippedFiles.join(', ')}`);
       if (skippedFiles.some(f => f.includes('.doc'))) {
-        alert(t('alerts.docNotSupported') || 'Note: Old .doc files are not supported. Please convert to .docx format. Other files will still be processed.');
+        setStatus({
+          stage: 'idle',
+          statusKey: 'error',
+          errorMessage: t('alerts.docNotSupported'),
+          progress: 0,
+        });
       }
     }
 
     if (failedFiles.length > 0) {
-      console.error(`Failed to process: ${failedFiles.join(', ')}`);
       if (failedFiles.length === files.length && !inputText.trim()) {
         throw new Error(`Failed to process: ${failedFiles.join(', ')}`);
       } else {
-        alert(`Warning: Could not process some files: ${failedFiles.join(', ')}. Continuing with remaining content.`);
+        setStatus({
+          stage: 'parsing',
+          statusKey: 'error',
+          errorMessage: t('alerts.fileProcessingFailed', { fileList: failedFiles.join(', ') }),
+          progress: 0,
+        });
       }
     }
 
@@ -357,7 +376,7 @@ function App() {
 
   // Create PPTX file
   const createPowerPointFile = async (
-    geminiResponse: any,
+    geminiResponse: GeminiResponse,
     allImages: string[]
   ) => {
     setStatus({
@@ -370,7 +389,7 @@ function App() {
     const pptxGenerator = new PowerPointGenerator();
 
     // Extract Pexels images from slides and add to allImages array
-    const processedSlides = geminiResponse.slides.map((slide: any) => {
+    const processedSlides = geminiResponse.slides.map((slide) => {
       if (slide.imageData && !slide.imageIndex) {
         const imageIndex = allImages.length;
         allImages.push(slide.imageData);
@@ -400,39 +419,14 @@ function App() {
     );
   };
 
-  // Upload presentation to backend
+  // Save presentation metadata to backend (for feedback linking)
   const uploadPresentationToBackend = async (
     fileName: string,
-    blob: Blob,
     themeId: string,
-    slideCount: number,
-    documentFiles: string[],
-    imageFiles: string[],
-    userInputText: string,
-    userFiles: File[]
+    slideCount: number
   ): Promise<string | null> => {
     try {
-      const installationId = await (await import('../lib/limitsUtil')).getOrCreateInstallationId();
-      const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
-
-      // Convert blob to base64 for JSON upload
-      const reader = new FileReader();
-      const base64Data = await new Promise<string>((resolve, reject) => {
-        reader.onloadend = () => {
-          const result = reader.result as string;
-          const base64 = result.split(',')[1] || result;
-          resolve(base64);
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-
-      // Collect file metadata (names and sizes)
-      const attachedFiles = userFiles.map(f => ({
-        name: f.name,
-        size: f.size,
-        type: f.type
-      }));
+      const installationId = await getOrCreateInstallationId();
 
       const response = await fetch(`${BACKEND_URL}/api/presentations`, {
         method: 'POST',
@@ -442,20 +436,14 @@ function App() {
         },
         body: JSON.stringify({
           fileName,
-          fileData: base64Data,
-          fileSize: blob.size,
           themeId,
-          slideCount,
-          inputText: userInputText.trim() || undefined,
-          attachedFiles: attachedFiles.length > 0 ? attachedFiles : undefined,
-          documentFiles: documentFiles.length > 0 ? documentFiles : undefined,
-          imageFiles: imageFiles.length > 0 ? imageFiles : undefined
+          slideCount
         })
       });
 
       if (response.ok) {
         const data = await response.json();
-        return data.id; // Return the presentation ID
+        return data.id;
       }
       return null;
     } catch (uploadError) {
@@ -465,7 +453,7 @@ function App() {
   };
 
   // Update UI state after successful generation
-  const updateUIAfterGeneration = (geminiResponse: any) => {
+  const updateUIAfterGeneration = (geminiResponse: GeminiResponse) => {
     if (geminiResponse.remaining) {
       setRemaining(geminiResponse.remaining);
     }
@@ -492,7 +480,7 @@ function App() {
       setStatus({
         stage: 'idle',
         statusKey: 'error',
-        errorMessage: 'Presentation generation timed out. Please try again.',
+        errorMessage: t('alerts.generationTimeout'),
         progress: 0,
       });
     }, 60000); // 1 minute timeout
@@ -535,16 +523,11 @@ function App() {
       // Create PowerPoint file
       const { fileName, blob } = await createPowerPointFile(geminiResponse, allImages);
 
-      // Upload to backend for storage
+      // Save metadata for feedback linking (no user content sent)
       const presentationId = await uploadPresentationToBackend(
         fileName,
-        blob,
         selectedTheme,
-        geminiResponse.slides.length,
-        documentFiles,
-        imageFiles,
-        inputText,
-        files
+        geminiResponse.slides.length
       );
 
       // Store presentation ID for feedback popup
@@ -572,7 +555,7 @@ function App() {
         stage: 'idle',
         statusKey: 'error',
         errorMessage: errorMessage.includes('download') 
-          ? 'Failed to download presentation. Please try again.' 
+          ? t('alerts.downloadFailed') 
           : errorMessage,
         progress: 0,
       });
@@ -593,12 +576,6 @@ function App() {
             <LanguageSelector />
           </div>
         </div>
-
-        {/* Theme Selector - Available to all users */}
-        <ThemeSelector
-          selectedThemeId={selectedTheme}
-          onThemeChange={setSelectedTheme}
-        />
 
         {/* Status Display */}
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
@@ -621,6 +598,12 @@ function App() {
         <div className="bg-emerald-500 rounded-2xl shadow-xl border-2 border-emerald-600 overflow-hidden">
           <div className="p-8 space-y-6">
             <AccordionInstructions t={t} />
+
+            {/* Theme Selector */}
+            <ThemeSelector
+              selectedThemeId={selectedTheme}
+              onThemeChange={setSelectedTheme}
+            />
 
             <div>
               <textarea
@@ -720,17 +703,18 @@ function App() {
               {/* Tooltip for disabled button */}
               {!inputText.trim() && status.stage !== 'parsing' && status.stage !== 'analyzing' && status.stage !== 'generating' && !(remaining && (remaining.hourly === 0 || remaining.monthly === 0)) && (
                 <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
-                  Please enter text to generate a presentation
+                  {t('alerts.enterTextTooltip')}
                   <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-gray-900"></div>
                 </div>
               )}
             </div>
 
-            {/* Remaining Presentations Counter */}
-            {remaining && used && (
-              <div className="text-white space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
+            {/* Remaining Presentations Counter and Logo */}
+            <div className="flex items-end justify-between gap-4">
+              {remaining && used && (
+                <div className="text-white space-y-2 flex-1">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
@@ -768,13 +752,17 @@ function App() {
                         onClick={claimReviewBonus}
                         className="bg-yellow-300 text-gray-900 font-semibold text-xs py-1 px-3 rounded-lg hover:bg-yellow-200 transition-colors duration-200"
                       >
-                        ✓ I left a review
+                        ✓ {t('iLeftAReview')}
                       </button>
                     )}
                   </div>
                 )}
-              </div>
-            )}
+
+                </div>
+              )}
+              
+            </div>
+
 
             {/* Success Message */}
             {bonusMessage && (
@@ -784,15 +772,38 @@ function App() {
             )}
           </div>
         </div>
-        
 
-      {/* Rating Component - only show if user hasn't rated */}
-      {!rated && (
-        <div className="mt-8">
-          {/* Rating stars and feedback/review links */}
-          <Rating onStarClick={handleStarClick} />
+      {/* Rating Component and Logo - inline with space between */}
+      <div className="mt-4 flex items-center justify-between gap-4">
+        {/* Rating Component - only show if user hasn't rated */}
+        {!rated && (
+          <div>
+            <Rating onStarClick={handleStarClick} />
+          </div>
+        )}
+        
+        {/* Logo */}
+        <div className={rated ? '' : 'ml-auto'}>
+          <img 
+            src="/logo.png" 
+            alt="Created by Limbo Tools" 
+            className="h-20 rounded-lg p-1 bg-white/10"
+          />
         </div>
-      )}
+      </div>
+
+      {/* Privacy & AI disclosure */}
+      <div className="mt-3 text-center text-xs text-gray-400 leading-relaxed">
+        <p>{t('privacyNotice')}</p>
+        <a
+          href="https://docs.google.com/document/d/1fbd7C7uVrYgH9cg2LfUwuuf2Oxr9pBpCJuVytJnj_48/edit?usp=sharing"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-gray-200 transition-colors"
+        >
+          {t('privacyPolicy')}
+        </a>
+      </div>
       
       {/* Feedback Popup */}
       {showFeedbackPopup && (
@@ -803,13 +814,6 @@ function App() {
           userAlreadyRated={rated}
         />
       )}
-      
-      {/* Contact Email */}
-      <div className="mt-8 text-center">
-        <p className="text-xs text-gray-400">
-          Contact us: <a href="mailto:limbotools@gmail.com" className="hover:text-gray-500 transition-colors">limbotools@gmail.com</a>
-        </p>
-      </div>
       
       {/* Close outermost container */}
     </div>

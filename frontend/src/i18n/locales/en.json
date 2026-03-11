@@ -5,8 +5,7 @@
   },
   "instructions": {
     "title": "How to Create Your Presentation",
-    "description": "• Type or paste your presentation material. \n• Optionally upload Word documents and images.\n• Click \"Generate Presentation\".\n• Your presentation will be downloaded automatically.",
-    "supportedFormats": "Supported formats: DOCX, JPG, PNG, GIF, WebP"
+    "description": "• Select the design.\n• Type or paste your presentation material. \n• Optionally upload Word documents and images (supported formats: DOCX, JPG, PNG, GIF, WebP).\n• Click \"Generate Presentation\".\n• Your presentation will be downloaded automatically.\n• Feel free to contact us in case of any issues: limbotools@gmail.com"
   },
   "inputs": {
     "textPlaceholder": "Enter or paste your content here...",
@@ -32,7 +31,8 @@
     "finalizingPresentation": "Finalizing presentation...",
     "downloaded": "Presentation downloaded successfully!",
     "error": "An error occurred",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "errorHint": "You can modify your input and try again"
   },
   
   "errors": {
@@ -55,6 +55,16 @@
   "language": {
     "select": "Language"
   },
+  "theme": {
+    "select": "Select your design",
+    "descriptions": {
+      "botanical": "Natural and organic design with beautiful botanical backgrounds",
+      "corporate": "Professional business design with clean layouts",
+      "coffeeBreak": "Minimalist modern design with neutral tones",
+      "notes": "Casual handwritten style with playful fonts",
+      "evergreen": "Modern gradient design with teal and peach tones"
+    }
+  },
   "rateLimit": "Presentations remaining:",
   "perMonth": "/ month",
   "perHour": "/ hour",
@@ -66,9 +76,20 @@
   "pleaseWait": "Please wait while we process your request",
   "rateUs": "Rate us",
   "rateUsPromo": "Want +10 free presentations? Rate us!",
+  "iLeftAReview": "I left a review",
   "alerts": {
     "hourlyLimit": "You have reached the hourly presentation limit (10). Please try again later.",
-    "monthlyLimit": "You have reached the monthly presentation limit (15). The limit will be topped up on {{resetDate}}."
+    "monthlyLimit": "You have reached the monthly presentation limit (15). The limit will be topped up on {{resetDate}}.",
+    "pdfNotSupported": "PDF files are not supported. Please use Word documents (.docx) instead: {{fileList}}",
+    "maxFilesExceeded": "Maximum 10 files allowed. You currently have {{currentCount}} file(s) selected. Please remove some files before adding more, or select only {{remainingSlots}} more file(s).",
+    "fileTooLarge": "The following file(s) exceed the 10MB limit: {{fileList}}. Please compress them or use smaller versions.",
+    "docNotSupported": "Note: Old .doc files are not supported. Please convert to .docx format. Other files will still be processed.",
+    "fileProcessingFailed": "Warning: Could not process some files: {{fileList}}. Continuing with remaining content.",
+    "noTextEntered": "Please enter some text to describe what you want in your presentation. Files alone are not enough - add instructions or a topic.",
+    "generationTimeout": "Presentation generation timed out. Please try again.",
+    "downloadFailed": "Failed to download presentation. Please try again.",
+    "enterTextTooltip": "Please enter text to generate a presentation",
+    "noContent": "No content was provided. Please enter text or upload some files."
   },
   "feedback": {
     "question": "Did the generated presentation meet your expectations?",
@@ -81,5 +102,7 @@
     "pleaseRateUs": "Please rate us",
     "back": "Back"
   },
-  "appCredit": "Created with AI Presentation Maker (Free Chrome Extension)"
+  "appCredit": "Created with AI Presentation Maker (Free Chrome Extension)",
+  "privacyNotice": "Your content is processed by Google Gemini AI to generate presentations.",
+  "privacyPolicy": "Privacy Policy"
 }

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { getAllThemes } from '../../themes';
 import type { ThemeConfig } from '../../themes';
 
@@ -8,6 +9,7 @@ interface ThemeSelectorProps {
 }
 
 export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, onThemeChange }) => {
+  const { t } = useTranslation();
   const themes = getAllThemes();
   const selectedTheme = themes.find(t => t.id === selectedThemeId) || themes[0];
   const [isOpen, setIsOpen] = useState(false);
@@ -31,16 +33,20 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
     setIsOpen(false);
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') setIsOpen(false);
+  };
+
   return (
-    <div className="mb-4 relative" ref={dropdownRef}>
-      <label className="block text-sm font-medium text-gray-700 mb-2">
-        Presentation Theme
-      </label>
-      
+    <div className="mb-4 relative" ref={dropdownRef} onKeyDown={handleKeyDown}>
       {/* Dropdown button - shows selected theme */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-controls="theme-listbox"
+        aria-label={`Select theme, currently ${selectedTheme.name}`}
         className="w-full border-2 border-gray-300 rounded-lg p-3 bg-white hover:border-gray-400 transition-all flex items-center justify-between"
       >
         <div className="flex items-center gap-3 flex-1">
@@ -81,12 +87,19 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
 
       {/* Dropdown menu */}
       {isOpen && (
-        <div className="absolute z-50 mt-2 w-full bg-white border-2 border-gray-300 rounded-lg shadow-lg max-h-96 overflow-y-auto">
+        <div
+          id="theme-listbox"
+          role="listbox"
+          aria-label="Available themes"
+          className="absolute z-50 mt-2 w-full bg-white border-2 border-gray-300 rounded-lg shadow-lg max-h-96 overflow-y-auto"
+        >
           {themes.map((theme: ThemeConfig) => (
-            <div
+            <button
               key={theme.id}
+              role="option"
+              aria-selected={selectedThemeId === theme.id}
               onClick={() => handleThemeSelect(theme.id)}
-              className={`cursor-pointer border-b border-gray-200 p-3 transition-all last:border-b-0 ${
+              className={`w-full text-left cursor-pointer border-b border-gray-200 p-3 transition-all last:border-b-0 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 ${
                 selectedThemeId === theme.id
                   ? 'bg-blue-50'
                   : 'hover:bg-gray-50'
@@ -127,10 +140,10 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
                       <span className="text-xs text-blue-600 font-medium">✓</span>
                     )}
                   </div>
-                  <p className="text-xs text-gray-600 line-clamp-2">{theme.description}</p>
+                  <p className="text-xs text-gray-600 line-clamp-2">{t(`theme.descriptions.${theme.id}`, theme.description)}</p>
                 </div>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}

@@ -163,7 +163,7 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
             </button>
           )}
           {status.stage === 'error' || (status.stage === 'idle' && status.statusKey === 'error') ? (
-            <p className="text-xs text-red-700 mt-1.5 font-medium">You can modify your input and try again</p>
+            <p className="text-xs text-red-700 mt-1.5 font-medium">{t('status.errorHint')}</p>
           ) : null}
         </div>
         {isDismissable && onDismiss && (

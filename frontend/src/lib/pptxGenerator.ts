@@ -8,6 +8,7 @@ import { BotanicalBackgroundManager } from './backgrounds/BotanicalBackgroundMan
 import { CorporateBackgroundManager } from './backgrounds/CorporateBackgroundManager';
 import { NotesBackgroundManager } from './backgrounds/NotesBackgroundManager';
 import { CoffeeBreakBackgroundManager } from './backgrounds/CoffeeBreakBackgroundManager';
+import { EvergreenBackgroundManager } from './backgrounds/EvergreenBackgroundManager';
 import { getRotatedBackground } from './backgrounds/ThemeBackgroundRouter';
 import { NotesThemeHelper } from './themes/NotesThemeHelper';
 
@@ -21,15 +22,17 @@ export class PowerPointGenerator {
   private corporateBgManager: CorporateBackgroundManager;
   private notesBgManager: NotesBackgroundManager;
   private coffeeBreakBgManager: CoffeeBreakBackgroundManager;
+  private evergreenBgManager: EvergreenBackgroundManager;
 
   constructor() {
     this.pptx = new PptxGenJS();
     // Default theme - will be overridden in generatePresentation
-    this.themeConfig = getTheme('notes');
+    this.themeConfig = getTheme('botanical');
     this.botanicalBgManager = new BotanicalBackgroundManager();
     this.corporateBgManager = new CorporateBackgroundManager();
     this.notesBgManager = new NotesBackgroundManager();
     this.coffeeBreakBgManager = new CoffeeBreakBackgroundManager();
+    this.evergreenBgManager = new EvergreenBackgroundManager();
   }
 
 
@@ -55,7 +58,7 @@ export class PowerPointGenerator {
    * Add an image with aspect ratio preservation
    */
   private async addStyledImage(
-    slide: any,
+    slide: PptxGenJS.Slide,
     imageData: string,
     x: number,
     y: number,
@@ -130,7 +133,6 @@ export class PowerPointGenerator {
   ): Promise<{ fileName: string; blob: Blob }> {
     // Load theme configuration
     this.themeConfig = getTheme(themeId);
-    console.log(`[PptxGenerator] Using theme: ${this.themeConfig.name} (${this.themeConfig.id})`);
     
     // Reset background managers for new presentation
     if (this.themeConfig.id === 'botanical') {
@@ -141,6 +143,8 @@ export class PowerPointGenerator {
       this.notesBgManager.reset();
     } else if (this.themeConfig.id === 'coffeeBreak') {
       this.coffeeBreakBgManager.reset();
+    } else if (this.themeConfig.id === 'evergreen') {
+      this.evergreenBgManager.reset();
     }
     
     this.setupDefaults();
@@ -264,7 +268,8 @@ export class PowerPointGenerator {
       this.botanicalBgManager,
       this.corporateBgManager,
       this.notesBgManager,
-      this.coffeeBreakBgManager
+      this.coffeeBreakBgManager,
+      this.evergreenBgManager
     );
     
     if (rotatedBackground) {
@@ -344,9 +349,9 @@ export class PowerPointGenerator {
     if (isFirstSlide || isLastSlide) {
       const footerText = i18n.t('appCredit');
       slide.addText(footerText, {
-        x: 0.3,
-        y: 5.2,
-        w: 5.0,
+        x: 0.1,
+        y: 5.4,
+        w: 4.0,
         h: 0.2,
         fontSize: 8,
         color: layout.titleColor,
@@ -360,7 +365,7 @@ export class PowerPointGenerator {
     }
   }
 
-  private createTitleSlide(slide: any, data: Slide, layout: LayoutDefinition): void {
+  private createTitleSlide(slide: PptxGenJS.Slide, data: Slide, layout: LayoutDefinition): void {
     // Title - use layout positioning
     if (data.title) {
       slide.addText(data.title.toUpperCase(), {
@@ -393,7 +398,7 @@ export class PowerPointGenerator {
     }
   }
 
-  private createBulletPointsSlide(slide: any, data: Slide, layout: LayoutDefinition): void {
+  private createBulletPointsSlide(slide: PptxGenJS.Slide, data: Slide, layout: LayoutDefinition): void {
     // Title
     if (data.title) {
       slide.addText(data.title.toUpperCase(), {
@@ -475,7 +480,7 @@ export class PowerPointGenerator {
     }
   }
 
-  private createTwoColumnSlide(slide: any, data: Slide, layout: LayoutDefinition): void {
+  private createTwoColumnSlide(slide: PptxGenJS.Slide, data: Slide, layout: LayoutDefinition): void {
     // Title
     if (data.title) {
       slide.addText(data.title.toUpperCase(), {
@@ -601,6 +606,7 @@ export class PowerPointGenerator {
     const dividerX = layout.dividerX ?? 5.0;  // Default: center
     const isCorporate = this.themeConfig.id === 'corporate';
     const isNotes = this.themeConfig.id === 'notes';
+    const isEvergreen = this.themeConfig.id === 'evergreen';
 
     // Left Column
     if (leftContent.length > 0) {
@@ -636,6 +642,15 @@ export class PowerPointGenerator {
         h: leftColumnHeight,
         line: { color: dividerColor, width: 2, dashType: 'solid' }
       });
+    } else if (isEvergreen) {
+      // Evergreen theme: peach divider
+      slide.addShape('line', {
+        x: dividerX,
+        y: leftColumnY - 0.15,
+        w: 0,
+        h: leftColumnHeight,
+        line: { color: 'EACAB9', width: 1, dashType: 'solid' }
+      });
     }
 
     // Right Column
@@ -654,7 +669,7 @@ export class PowerPointGenerator {
     }
   }
 
-  private createQuoteSlide(slide: any, data: Slide, layout: LayoutDefinition): void {
+  private createQuoteSlide(slide: PptxGenJS.Slide, data: Slide, layout: LayoutDefinition): void {
     if (!data.content || data.content.length === 0 || !data.content[0]) return;
     const quoteText = data.content[0];
     const author = data.content.length > 1 ? data.content[1] : '';
@@ -671,13 +686,14 @@ export class PowerPointGenerator {
       transparency: 70
     });
 
-    // Quote
+    // Quote - use smaller font for longer quotes
+    const quoteFontSize = quoteText.length > 100 ? 20 : layout.titleSize;
     slide.addText(quoteText, {
       x: layout.titleX,
       y: layout.titleY,
       w: layout.titleW,
       h: layout.titleH,
-      fontSize: layout.titleSize,
+      fontSize: quoteFontSize,
       bold: true,
       color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
       align: 'center',
@@ -700,7 +716,7 @@ export class PowerPointGenerator {
     }
   }
 
-  private createBigNumberSlide(slide: any, data: Slide, layout: LayoutDefinition): void {
+  private createBigNumberSlide(slide: PptxGenJS.Slide, data: Slide, layout: LayoutDefinition): void {
     // Big number at top (white) - content[0]
     if (data.content.length > 0) {
       const numberText = data.content[0] ?? '';
@@ -746,7 +762,7 @@ export class PowerPointGenerator {
     }
   }
 
-  private createConclusionSlide(slide: any, data: Slide, layout: LayoutDefinition): void {
+  private createConclusionSlide(slide: PptxGenJS.Slide, data: Slide, layout: LayoutDefinition): void {
     // Title (only if provided)
     if (data.title) {
       slide.addText(data.title.toUpperCase(), {
@@ -786,7 +802,7 @@ export class PowerPointGenerator {
     }
   }
 
-  private async createImageTextSlide(slide: any, data: Slide, layout: LayoutDefinition): Promise<void> {
+  private async createImageTextSlide(slide: PptxGenJS.Slide, data: Slide, layout: LayoutDefinition): Promise<void> {
     const imageSource = data.imageData || (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]);
     
     // Title (only if provided)
@@ -799,6 +815,7 @@ export class PowerPointGenerator {
         fontSize: layout.titleSize,
         bold: layout.titleBold !== false,
         color: NotesThemeHelper.getTitleColor(this.themeConfig.id, layout),
+        align: 'center',
         fontFace: this.themeConfig.fonts.head
       });
     }
@@ -838,13 +855,13 @@ export class PowerPointGenerator {
           color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
           bullet: { indent: 15, color: '6D7738' },
           lineSpacing,
-          valign: 'top'
+          valign: 'middle'
         }
       );
     }
   }
 
-  private async createImageFullSlide(slide: any, data: Slide, layout: LayoutDefinition): Promise<void> {
+  private async createImageFullSlide(slide: PptxGenJS.Slide, data: Slide, layout: LayoutDefinition): Promise<void> {
     const imageSource = data.imageData || (data.useImage && data.imageIndex !== undefined && this.images[data.imageIndex]);
     
     if (!imageSource || typeof imageSource !== 'string' || !imageSource.startsWith('data:image/')) {
@@ -895,7 +912,7 @@ export class PowerPointGenerator {
     }
   }
 
-  private createQuestionsSlide(slide: any, data: Slide, layout: LayoutDefinition): void {
+  private createQuestionsSlide(slide: PptxGenJS.Slide, data: Slide, layout: LayoutDefinition): void {
     if (data.title) {
       slide.addText(data.title.toUpperCase(), {
         x: layout.titleX,

@@ -82,6 +82,10 @@ export default defineConfig(({ mode }) => {
               ? '[name].js'
               : 'assets/[name]-[hash].js';
           },
+          manualChunks: {
+            pptxgenjs: ['pptxgenjs'],
+            mammoth: ['mammoth'],
+          },
         },
       },
     },

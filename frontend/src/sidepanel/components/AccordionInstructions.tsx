@@ -1,6 +1,8 @@
 import { useState } from 'react';
 
-export default function AccordionInstructions({ t }: { t: any }) {
+import type { TFunction } from 'i18next';
+
+export default function AccordionInstructions({ t }: { t: TFunction }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="bg-white/10 rounded-lg border border-white/20">
@@ -28,9 +30,6 @@ export default function AccordionInstructions({ t }: { t: any }) {
               <li key={index}>{line.replace(/^•\s*/, '')}</li>
             ))}
         </ul>
-        <p className="text-[11px] text-white/70 font-medium">
-          {t('instructions.supportedFormats')}
-        </p>
       </div>
     </div>
   );

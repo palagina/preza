@@ -5,15 +5,15 @@
   },
   "instructions": {
     "title": "Comment créer votre présentation",
-    "description": "• Saisissez ou collez le matériel de votre présentation.\n• En option, téléversez des documents Word et des images.\n• Cliquez sur \"Générer la présentation\".\n• Votre présentation sera téléchargée automatiquement.",
-    "supportedFormats": "Formats pris en charge : DOCX, JPG, PNG, GIF, WebP"
+    "description": "• Sélectionnez le design.\n• Saisissez ou collez le matériel de votre présentation.\n• En option, téléversez des documents Word et des images (formats pris en charge : DOCX, JPG, PNG, GIF, WebP).\n• Cliquez sur \"Générer la présentation\".\n• Votre présentation sera téléchargée automatiquement.\n• N'hésitez pas à nous contacter en cas de problème: limbotools@gmail.com"
   },
   "inputs": {
     "textPlaceholder": "Saisissez ou collez votre contenu ici...",
     "chooseFiles": "Choisir des fichiers",
     "uploadButton": "Choisir des fichiers",
     "selectedFiles": "Fichiers sélectionnés",
-    "removeFile": "Supprimer"
+    "removeFile": "Supprimer",
+    "maxFilesReached": "Nombre maximum de fichiers atteint (10/10)"
   },
   "buttons": {
     "generate": "Générer la présentation",
@@ -31,7 +31,8 @@
     "finalizingPresentation": "Finalisation de la présentation...",
     "downloaded": "Présentation téléchargée avec succès !",
     "error": "Une erreur s'est produite",
-    "dismiss": "Rejeter"
+    "dismiss": "Rejeter",
+    "errorHint": "Vous pouvez modifier votre saisie et réessayer"
   },
   "errors": {
     "noContent": "Aucun contenu n'a pu être extrait des données fournies",
@@ -53,17 +54,39 @@
   "language": {
     "select": "Langue"
   },
+  "theme": {
+    "select": "Sélectionnez votre design",
+    "descriptions": {
+      "botanical": "Design naturel et organique avec de beaux fonds botaniques",
+      "corporate": "Design professionnel pour les entreprises avec des mises en page épurées",
+      "coffeeBreak": "Design moderne minimaliste aux tons neutres",
+      "notes": "Style manuscrit décontracté avec des polices ludiques",
+      "evergreen": "Design moderne en dégradé aux tons bleu sarcelle et pêche"
+    }
+  },
   "rateLimit": "Présentations restantes:",
   "perMonth": "/ mois",
   "perHour": "/ heure",
   "resetIn": "Limite sera renouvelée le",  "hourlyUsage": "présentations utilisées cette heure",
   "resets": "Se renouvelle",
   "monthlyResets": "Limite mensuelle se renouvelle :",  "showInDownloads": "Ouvrir la page Téléchargements",
+  "pleaseWait": "Veuillez patienter pendant le traitement de votre demande",
   "rateUs": "Évaluez-nous",
   "rateUsPromo": "Vous voulez +10 présentations gratuites ? Notez-nous !",
+  "iLeftAReview": "J'ai laissé un avis",
   "alerts": {
     "hourlyLimit": "Vous avez atteint la limite de présentations horaires (10). Veuillez réessayer plus tard.",
-    "monthlyLimit": "Vous avez atteint la limite mensuelle de présentations (15). La limite sera renouvelée le {{resetDate}}."
+    "monthlyLimit": "Vous avez atteint la limite mensuelle de présentations (15). La limite sera renouvelée le {{resetDate}}.",
+    "pdfNotSupported": "Les fichiers PDF ne sont pas pris en charge. Veuillez utiliser des documents Word (.docx) : {{fileList}}",
+    "maxFilesExceeded": "Maximum 10 fichiers autorisés. Vous avez actuellement {{currentCount}} fichier(s) sélectionné(s). Supprimez des fichiers ou sélectionnez seulement {{remainingSlots}} fichier(s) supplémentaire(s).",
+    "fileTooLarge": "Les fichiers suivants dépassent la limite de 10 Mo : {{fileList}}. Veuillez les compresser ou utiliser des versions plus petites.",
+    "docNotSupported": "Remarque : Les anciens fichiers .doc ne sont pas pris en charge. Veuillez les convertir au format .docx. Les autres fichiers seront traités normalement.",
+    "fileProcessingFailed": "Attention : Certains fichiers n'ont pas pu être traités : {{fileList}}. Poursuite avec le contenu restant.",
+    "noTextEntered": "Veuillez entrer du texte décrivant ce que vous souhaitez dans votre présentation. Les fichiers seuls ne suffisent pas — ajoutez des instructions ou un sujet.",
+    "generationTimeout": "La génération de la présentation a expiré. Veuillez réessayer.",
+    "downloadFailed": "Échec du téléchargement de la présentation. Veuillez réessayer.",
+    "enterTextTooltip": "Entrez du texte pour générer une présentation",
+    "noContent": "Aucun contenu fourni. Veuillez entrer du texte ou téléverser des fichiers."
   },
   "feedback": {
     "question": "La présentation générée a-t-elle répondu à vos attentes ?",
@@ -76,5 +99,7 @@
     "pleaseRateUs": "Veuillez nous évaluer",
     "back": "Retour"
   },
-  "appCredit": "Créé avec AI Presentation Maker (Extension Chrome gratuite)"
+  "appCredit": "Créé avec AI Presentation Maker (Extension Chrome gratuite)",
+  "privacyNotice": "Votre contenu est traité par Google Gemini AI pour générer des présentations.",
+  "privacyPolicy": "Politique de confidentialité"
 }

@@ -1,27 +1,8 @@
 // Gemini API Client using backend proxy
 import type { GeminiResponse } from '../types';
 import { getOrCreateInstallationId } from './limitsUtil';
+import { BACKEND_URL } from './config';
 import i18n from '../i18n/config';
-
-// Validate backend URL - enforce HTTPS everywhere (except localhost)
-const getBackendUrl = () => {
-  const url = import.meta.env.VITE_BACKEND_URL || 'https://preza.onrender.com';
-  
-  // Allow http for localhost
-  if (url.includes('localhost') || url.includes('127.0.0.1')) {
-    return url;
-  }
-  
-  // Always enforce HTTPS for remote
-  if (!url.startsWith('https://')) {
-    console.error('Security Error: Backend URL must use HTTPS');
-    throw new Error('Invalid backend configuration - HTTPS required');
-  }
-  
-  return url;
-};
-
-const BACKEND_URL = getBackendUrl();
 
 export class GeminiClient {
 
