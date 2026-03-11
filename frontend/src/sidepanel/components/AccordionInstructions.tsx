@@ -12,8 +12,8 @@ export default function AccordionInstructions({ t }: { t: TFunction }) {
         aria-expanded={open}
         aria-controls="instructions-content"
       >
-        <span className="text-base font-semibold text-white/90">{t('instructions.title')}</span>
-        <svg className={`w-4 h-4 text-white/80 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+        <span className="text-base font-semibold text-white">{t('instructions.title')}</span>
+        <svg className={`w-4 h-4 text-white transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
       </button>
       <div
         id="instructions-content"
@@ -23,7 +23,7 @@ export default function AccordionInstructions({ t }: { t: TFunction }) {
         }}
         aria-hidden={!open}
       >
-        <ul className="list-disc list-inside text-xs text-white/90 leading-relaxed mb-1 space-y-0.5">
+        <ul className="list-disc list-inside text-xs text-white leading-relaxed mb-1 space-y-0.5">
           {t('instructions.description')
             .split('\n')
             .map((line: string, index: number) => (

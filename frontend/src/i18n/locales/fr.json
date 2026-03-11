@@ -72,8 +72,6 @@
   "monthlyResets": "Limite mensuelle se renouvelle :",  "showInDownloads": "Ouvrir la page Téléchargements",
   "pleaseWait": "Veuillez patienter pendant le traitement de votre demande",
   "rateUs": "Évaluez-nous",
-  "rateUsPromo": "Vous voulez +10 présentations gratuites ? Notez-nous !",
-  "iLeftAReview": "J'ai laissé un avis",
   "alerts": {
     "hourlyLimit": "Vous avez atteint la limite de présentations horaires (10). Veuillez réessayer plus tard.",
     "monthlyLimit": "Vous avez atteint la limite mensuelle de présentations (15). La limite sera renouvelée le {{resetDate}}.",

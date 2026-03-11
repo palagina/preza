@@ -156,7 +156,7 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
                   if (newWindow) newWindow.opener = null;
                 }
               }}
-              className="text-emerald-600 underline hover:text-emerald-700 font-semibold text-xs mt-2 inline-block"
+              className="text-teal-800 underline hover:text-teal-900 font-semibold text-xs mt-2 inline-block"
               style={{ marginTop: 8 }}
             >
               {t('showInDownloads')}

@@ -70,7 +70,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
           
           {/* Selected theme name */}
           <div className="text-left">
-            <h3 className="font-semibold text-gray-900">{selectedTheme.name}</h3>
+            <h2 className="font-semibold text-gray-900">{selectedTheme.name}</h2>
           </div>
         </div>
         
@@ -135,7 +135,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
                 {/* Theme info - narrower */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <h3 className="font-semibold text-gray-900">{theme.name}</h3>
+                    <h2 className="font-semibold text-gray-900">{theme.name}</h2>
                     {selectedThemeId === theme.id && (
                       <span className="text-xs text-blue-600 font-medium">✓</span>
                     )}

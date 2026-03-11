@@ -70,8 +70,6 @@
   "showInDownloads": "打开下载页面",
   "pleaseWait": "请稍候，正在处理您的请求",
   "rateUs": "为我们评分",
-  "rateUsPromo": "想要 +10 个免费演示文稿吗？给我们评分！",
-  "iLeftAReview": "我已留下评价",
   "alerts": {
     "hourlyLimit": "您已達到每小時示範次數上限（10次）。請稍後再試.",
     "monthlyLimit": "您已达到每月演示文稿次数上限（15次）。限额将于{{resetDate}}补充。",

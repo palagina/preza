@@ -28,8 +28,7 @@ function App() {
   const [used, setUsed] = useState<{ hourly: number; monthly: number } | null>(null);
   const [nextReset, setNextReset] = useState<{ hourly: number | null; monthly: number | null } | null>(null);
   const [rated, setRated] = useState<boolean>(false);
-  const [showReviewButton, setShowReviewButton] = useState<boolean>(false);
-  const [bonusMessage, setBonusMessage] = useState<string>('');
+
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
   const [selectedTheme, setSelectedTheme] = useState<string>('botanical');
@@ -47,61 +46,7 @@ function App() {
     }
   };
 
-  // Handle star click - open review and show button after delay
-  const handleStarClick = () => {
-    // Hide the bonus banner
-    setBonusMessage('');
-    
-    // Show "I left a review" button after 10 seconds
-    // This gives users more time to actually leave a review
-    setTimeout(() => {
-      setShowReviewButton(true);
-    }, 10000);
-  };
 
-  // Claim review bonus
-  const claimReviewBonus = async () => {
-    try {
-      const installationId = await getOrCreateInstallationId();
-      
-      const response = await fetch(`${BACKEND_URL}/api/grant-review-bonus`, {
-        method: 'POST',
-        headers: {
-          'x-installation-id': installationId
-        }
-      });
-      
-      const data = await response.json();
-      
-      if (response.ok) {
-        setRated(true);
-        setShowReviewButton(false);
-        setBonusMessage(data.message);
-        
-        // Update remaining count and used count (hourly is reset on bonus)
-        if (remaining) {
-          setRemaining({
-            hourly: data.hourlyLeft,
-            monthly: data.monthlyLeft
-          });
-          setUsed({
-            hourly: 0,
-            monthly: Math.max(0, (used?.monthly ?? 0) - 5)
-          });
-        }
-        
-        // Clear success message after 5 seconds
-        setTimeout(() => setBonusMessage(''), 5000);
-      } else {
-        // Silent failure on error
-        setBonusMessage(data.message || data.error || 'Failed to claim bonus');
-        setTimeout(() => setBonusMessage(''), 5000);
-      }
-    } catch (error) {
-      // Silent failure - just clear the button, don't disrupt UX
-      setShowReviewButton(false);
-    }
-  };
 
   // Run fetchLimits every time the extension is opened (on mount)
   useEffect(() => {
@@ -564,7 +509,7 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex justify-center p-6">
-      <div className="max-w-2xl w-full">
+      <main className="max-w-2xl w-full">
         {/* Header with Language Selector */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
@@ -595,7 +540,7 @@ function App() {
           )
         )}
 
-        <div className="bg-emerald-500 rounded-2xl shadow-xl border-2 border-emerald-600 overflow-hidden">
+        <div className="bg-emerald-700 rounded-2xl shadow-xl border-2 border-emerald-800 overflow-hidden">
           <div className="p-8 space-y-6">
             <AccordionInstructions t={t} />
 
@@ -724,39 +669,21 @@ function App() {
                 
                 {/* Hourly Usage (only show if monthly limit not exhausted) */}
                 {remaining.monthly > 0 && (
-                  <div className="text-xs opacity-90">
+                  <div className="text-xs">
                     <span className="font-medium">{used.hourly}/10 {t('hourlyUsage')}</span>
                     {nextReset?.hourly && remaining.hourly < 5 && (
-                      <span className="opacity-75"> • {t('resets')} {formatResetDate(nextReset.hourly)}</span>
+                      <span> • {t('resets')} {formatResetDate(nextReset.hourly)}</span>
                     )}
                   </div>
                 )}
                 
                 {nextReset?.monthly && (
-                  <div className="text-xs opacity-80">
+                  <div className="text-xs">
                     {t('monthlyResets')} {formatResetDate(nextReset.monthly)}
                   </div>
                 )}
                 
-                {/* Review Bonus Inline */}
-                {remaining.monthly <= 5 && !rated && !bonusMessage && (
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div className="flex items-center gap-1.5">
-                      <svg className="w-4 h-4 text-yellow-300" fill="currentColor" viewBox="0 0 20 20">
-                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                      </svg>
-                      <span className="font-semibold text-sm text-yellow-300">{t('rateUsPromo')}</span>
-                    </div>
-                    {showReviewButton && (
-                      <button
-                        onClick={claimReviewBonus}
-                        className="bg-yellow-300 text-gray-900 font-semibold text-xs py-1 px-3 rounded-lg hover:bg-yellow-200 transition-colors duration-200"
-                      >
-                        ✓ {t('iLeftAReview')}
-                      </button>
-                    )}
-                  </div>
-                )}
+
 
                 </div>
               )}
@@ -764,12 +691,7 @@ function App() {
             </div>
 
 
-            {/* Success Message */}
-            {bonusMessage && (
-              <div className="bg-green-500 text-white rounded-lg px-4 py-3 mt-4 shadow-lg font-semibold text-center">
-                {bonusMessage}
-              </div>
-            )}
+
           </div>
         </div>
 
@@ -778,7 +700,7 @@ function App() {
         {/* Rating Component - only show if user hasn't rated */}
         {!rated && (
           <div>
-            <Rating onStarClick={handleStarClick} />
+            <Rating />
           </div>
         )}
         
@@ -793,13 +715,13 @@ function App() {
       </div>
 
       {/* Privacy & AI disclosure */}
-      <div className="mt-3 text-center text-xs text-gray-400 leading-relaxed">
+      <div className="mt-3 text-center text-xs text-gray-500 leading-relaxed">
         <p>{t('privacyNotice')}</p>
         <a
           href="https://docs.google.com/document/d/1fbd7C7uVrYgH9cg2LfUwuuf2Oxr9pBpCJuVytJnj_48/edit?usp=sharing"
           target="_blank"
           rel="noopener noreferrer"
-          className="underline hover:text-gray-200 transition-colors"
+          className="underline hover:text-gray-700 transition-colors"
         >
           {t('privacyPolicy')}
         </a>
@@ -810,13 +732,12 @@ function App() {
         <FeedbackPopup
           presentationId={lastPresentationId}
           onClose={() => setShowFeedbackPopup(false)}
-          onStarClick={handleStarClick}
           userAlreadyRated={rated}
         />
       )}
       
       {/* Close outermost container */}
-    </div>
+    </main>
     </div>
   );
 }
