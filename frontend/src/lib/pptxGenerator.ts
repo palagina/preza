@@ -85,7 +85,7 @@ export class PowerPointGenerator {
         w,
         h,
         rounding: rounded,
-        sizing: { type: 'contain' }
+        sizing: { type: 'contain', w: w, h: h }
       });
       return;
     }
@@ -470,7 +470,7 @@ export class PowerPointGenerator {
             h: layout.contentH,
             fontSize,
             color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
-            bullet: { indent: 20, color: '6D7738' },
+            bullet: { indent: 20 },
             lineSpacing,
             valign: 'top',
             fontFace: this.themeConfig.fonts.body
@@ -794,7 +794,7 @@ export class PowerPointGenerator {
           h: layout.contentH,
           fontSize,
           color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
-          bullet: { indent: 20, color: '6D7738' },
+          bullet: { indent: 20 },
           lineSpacing,
           valign: 'top'
         }
@@ -853,7 +853,7 @@ export class PowerPointGenerator {
           h: layout.contentH,
           fontSize,
           color: NotesThemeHelper.getContentColor(this.themeConfig.id, layout),
-          bullet: { indent: 15, color: '6D7738' },
+          bullet: { indent: 15 },
           lineSpacing,
           valign: 'middle'
         }

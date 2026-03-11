@@ -46,7 +46,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-controls="theme-listbox"
-        aria-label={`Select theme, currently ${selectedTheme.name}`}
+        aria-label={t('theme.select')}
         className="w-full border-2 border-gray-300 rounded-lg p-3 bg-white hover:border-gray-400 transition-all flex items-center justify-between"
       >
         <div className="flex items-center gap-3 flex-1">
@@ -90,7 +90,7 @@ export const ThemeSelector: React.FC<ThemeSelectorProps> = ({ selectedThemeId, o
         <div
           id="theme-listbox"
           role="listbox"
-          aria-label="Available themes"
+          aria-label={t('theme.select')}
           className="absolute z-50 mt-2 w-full bg-white border-2 border-gray-300 rounded-lg shadow-lg max-h-96 overflow-y-auto"
         >
           {themes.map((theme: ThemeConfig) => (

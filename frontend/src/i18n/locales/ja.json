@@ -104,5 +104,10 @@
   },
   "appCredit": "AI Presentation Maker で作成（無料の Chrome 拡張機能）",
   "privacyNotice": "プレゼンテーションの生成には Google Gemini AI が使用されます。",
-  "privacyPolicy": "プライバシーポリシー"
+  "privacyPolicy": "プライバシーポリシー",
+  "errorBoundary": {
+    "title": "問題が発生しました",
+    "description": "予期しないエラーが発生しました。もう一度お試しください。",
+    "retry": "再試行"
+  }
 }

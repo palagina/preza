@@ -521,7 +521,7 @@ function App() {
       );
 
       // Create PowerPoint file
-      const { fileName, blob } = await createPowerPointFile(geminiResponse, allImages);
+      const { fileName } = await createPowerPointFile(geminiResponse, allImages);
 
       // Save metadata for feedback linking (no user content sent)
       const presentationId = await uploadPresentationToBackend(

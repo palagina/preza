@@ -103,5 +103,10 @@
   },
   "appCredit": "Erstellt mit AI Presentation Maker (kostenlose Chrome-Erweiterung)",
   "privacyNotice": "Ihre Inhalte werden von Google Gemini AI verarbeitet, um Präsentationen zu erstellen.",
-  "privacyPolicy": "Datenschutzrichtlinie"
+  "privacyPolicy": "Datenschutzrichtlinie",
+  "errorBoundary": {
+    "title": "Etwas ist schiefgelaufen",
+    "description": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
+    "retry": "Erneut versuchen"
+  }
 }

@@ -104,5 +104,10 @@
   },
   "appCredit": "Created with AI Presentation Maker (Free Chrome Extension)",
   "privacyNotice": "Your content is processed by Google Gemini AI to generate presentations.",
-  "privacyPolicy": "Privacy Policy"
+  "privacyPolicy": "Privacy Policy",
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "description": "An unexpected error occurred. Please try again.",
+    "retry": "Try Again"
+  }
 }

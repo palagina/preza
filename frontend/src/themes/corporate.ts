@@ -146,7 +146,7 @@ export const corporate: ThemeConfig = {
       // Mapped to basic bullet-point style - no centered layout
       background: '/themes/corporate/basic_3.png',
       titleX: 2.0,
-      titleY: 0.5,
+      titleY: 2.0,
       titleW: 6.0,
       titleH: 1.0,
       titleSize: HEADER_SIZE,

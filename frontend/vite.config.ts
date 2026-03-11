@@ -19,6 +19,12 @@ export default defineConfig(({ mode }) => {
         outDir: 'dist',
         rollupOptions: {
           input: 'index.html', // Use root index.html
+          output: {
+            manualChunks: {
+              pptxgenjs: ['pptxgenjs'],
+              mammoth: ['mammoth'],
+            },
+          },
         },
       },
     };
