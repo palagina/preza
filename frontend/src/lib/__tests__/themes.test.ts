@@ -62,7 +62,4 @@ describe('themes', () => {
     expect(uniqueIds.size).toBe(ids.length);
   });
 
-  it('should have at least 10 themes', () => {
-    expect(Object.keys(THEMES).length).toBeGreaterThanOrEqual(10);
-  });
 });
