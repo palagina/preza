@@ -34,7 +34,8 @@ connectMongo();
 // Middleware
 app.use(cors());
 app.use(express.json());
-app.use(express.static('public'));
+// Serve static files from the /public directory, regardless of CWD
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Optional Basic Auth protection (for private deployments)
 const viewerUser = process.env.VIEWER_USER;
