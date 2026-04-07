@@ -10,7 +10,7 @@ describe('prompts', () => {
       const config = { hasImages: false, imageCount: 0 };
       const prompt = getSystemPrompt(config);
       
-      expect(prompt).toContain('YOU HAVE ZERO USER-UPLOADED IMAGES');
+      expect(prompt).toContain('STOCK PHOTOS (no user images)');
       expect(prompt).toContain('JSON');
       expect(prompt).toContain('presentation');
     });
@@ -19,7 +19,7 @@ describe('prompts', () => {
       const config = { hasImages: true, imageCount: 3 };
       const prompt = getSystemPrompt(config);
       
-      expect(prompt).toContain('YOU HAVE 3 USER-UPLOADED IMAGES');
+      expect(prompt).toContain('USER IMAGES (3 provided)');
       expect(prompt).toContain('useImage');
     });
 
@@ -32,20 +32,20 @@ describe('prompts', () => {
       expect(prompt).toContain('content');
     });
 
-    it('should include theme selection instructions', () => {
+    it('should include layout and design instructions', () => {
       const config = { hasImages: false, imageCount: 0 };
       const prompt = getSystemPrompt(config);
       
-      expect(prompt).toContain('modern');
-      expect(prompt).toContain('corporate');
-      expect(prompt).toContain('primaryColor');
+      expect(prompt).toContain('DESIGN GUIDELINES');
+      expect(prompt).toContain('bullet_points');
+      expect(prompt).toContain('image_text');
     });
 
     it('should include language rules', () => {
       const config = { hasImages: false, imageCount: 0 };
       const prompt = getSystemPrompt(config);
       
-      expect(prompt).toContain('CRITICAL LANGUAGE RULE');
+      expect(prompt).toContain('LANGUAGE RULE');
       expect(prompt).toContain('SAME language as the input text');
     });
   });
@@ -56,7 +56,7 @@ describe('prompts', () => {
       const prompt = getUserPrompt('Create a presentation about AI', config);
       
       expect(prompt).toContain('AI');
-      expect(prompt).toContain('No user-provided images');
+      expect(prompt).toContain('No user images available');
     });
 
     it('should mention images when provided', () => {
@@ -64,7 +64,7 @@ describe('prompts', () => {
       const prompt = getUserPrompt('Create a presentation', config);
       
       expect(prompt).toContain('2 user-uploaded images');
-      expect(prompt).toContain('genuinely enhance');
+      expect(prompt).toContain('Use ALL of them');
     });
 
     it('should include imageSearch instructions without images', () => {

@@ -7,69 +7,11 @@ import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
 import { MongoClient } from 'mongodb';
 import { searchImage, downloadImageAsBase64 } from './imageService.js';
-import { Resend } from 'resend';
 
 dotenv.config();
 
-// Email configuration with Resend
-let resend = null;
-if (process.env.RESEND_API_KEY) {
-  resend = new Resend(process.env.RESEND_API_KEY);
-  console.log('✉️  Email notifications enabled (Resend)');
-} else {
-  console.log('ℹ️  Email notifications disabled (RESEND_API_KEY not configured)');
-}
-
-// Function to send presentation notification email
-async function sendPresentationEmail(presentationData) {
-  if (!resend) return;
-  
-  try {
-    const { fileName, fileData, inputText, userHappy, reportText, slideCount, themeId } = presentationData;
-    
-    // Prepare email HTML body
-    let htmlBody = `<h2>🎉 New Presentation Created</h2>`;
-    htmlBody += `<p><strong>📄 File Name:</strong> ${fileName}</p>`;
-    htmlBody += `<p><strong>📊 Slides:</strong> ${slideCount || 'Unknown'}</p>`;
-    htmlBody += `<p><strong>🎨 Theme:</strong> ${themeId || 'Default'}</p>`;
-    htmlBody += `<p><strong>📅 Date:</strong> ${new Date().toLocaleString()}</p>`;
-    
-    if (inputText) {
-      htmlBody += `<h3>📝 Input Text:</h3>`;
-      htmlBody += `<p style="background: #f5f5f5; padding: 10px; border-radius: 5px;">${inputText.substring(0, 500)}${inputText.length > 500 ? '...' : ''}</p>`;
-    }
-    
-    if (userHappy !== undefined) {
-      htmlBody += `<p><strong>😊 User Happy:</strong> ${userHappy ? '✅ YES' : '❌ NO'}</p>`;
-    }
-    
-    if (reportText) {
-      htmlBody += `<h3>💬 User Feedback:</h3>`;
-      htmlBody += `<p style="background: #fff3cd; padding: 10px; border-radius: 5px;">${reportText}</p>`;
-    }
-    
-    // Convert base64 to buffer for attachment
-    const base64Data = fileData.includes(',') ? fileData.split(',')[1] : fileData;
-    
-    await resend.emails.send({
-      from: 'Preza <onboarding@resend.dev>', // Free tier sender
-      to: 'limbotools@gmail.com',
-      subject: `New Presentation: ${fileName}`,
-      html: htmlBody,
-      attachments: [
-        {
-          filename: fileName,
-          content: Buffer.from(base64Data, 'base64')
-        }
-      ]
-    });
-  } catch (error) {
-    console.error('[Email] Failed to send notification:', error.message);
-  }
-}
-
 // Validate required environment variables
-const requiredEnvVars = ['MONGODB_URI', 'GEMINI_API_KEY'];
+const requiredEnvVars = ['GEMINI_API_KEY'];
 const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
 
 if (missingEnvVars.length > 0) {
@@ -78,7 +20,12 @@ if (missingEnvVars.length > 0) {
   process.exit(1);
 }
 
-if (process.env.NODE_ENV === 'production') {
+// Optional MongoDB for analytics
+if (!process.env.MONGODB_URI) {
+  console.log('ℹ️  MongoDB not configured - running without analytics');
+}
+
+if (process.env.NODE_ENV === 'production' && process.env.MONGODB_URI) {
   // mongodb+srv:// automatically enables TLS, only warn for mongodb:// without TLS
   if (process.env.MONGODB_URI.startsWith('mongodb://') && 
       !process.env.MONGODB_URI.includes('tls=true') && 
@@ -105,12 +52,16 @@ const mongoOptions = {
   tlsAllowInvalidHostnames: false,
 };
 
-const mongoClient = new MongoClient(process.env.MONGODB_URI, mongoOptions);
+const mongoClient = process.env.MONGODB_URI ? new MongoClient(process.env.MONGODB_URI, mongoOptions) : null;
 let usersCollection;
 let statsCollection;
 let presentationsCollection;
 
 async function connectMongo() {
+  if (!mongoClient) {
+    return; // Skip if MongoDB not configured
+  }
+  
   try {
     await mongoClient.connect();
     const db = mongoClient.db('preza');
@@ -124,30 +75,44 @@ async function connectMongo() {
     // Create index on date for daily stats (date field as unique)
     await statsCollection.createIndex({ date: 1 }, { unique: true });
     
-    // Create index on createdAt for presentations (for efficient sorting/querying)
-    await presentationsCollection.createIndex({ createdAt: -1 });
+    // Create TTL index on createdAt for presentations analytics
+    // Keeps approximately the last 60 days (~2 months) of records
+    await presentationsCollection.createIndex(
+      { createdAt: 1 },
+      { expireAfterSeconds: 60 * 24 * 60 * 60 }
+    );
     
     // Verify connection
     await db.admin().ping();
-    console.log('Connected to MongoDB with secure options');
+    console.log('✅ Connected to MongoDB with secure options');
   } catch (error) {
     console.error('MongoDB connection failed:', error.message);
-    process.exit(1);
+    console.log('⚠️  Continuing without MongoDB - analytics disabled');
+    // Don't exit - continue without MongoDB
   }
 }
 
-connectMongo().catch(console.error);
+if (mongoClient) {
+  connectMongo().catch(err => {
+    console.error('MongoDB initial connection error:', err.message);
+    console.log('⚠️  Continuing without MongoDB - analytics disabled');
+  });
+}
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
-  console.log('Closing MongoDB connection...');
-  await mongoClient.close();
+  if (mongoClient) {
+    console.log('Closing MongoDB connection...');
+    await mongoClient.close();
+  }
   process.exit(0);
 });
 
 process.on('SIGTERM', async () => {
-  console.log('Closing MongoDB connection...');
-  await mongoClient.close();
+  if (mongoClient) {
+    console.log('Closing MongoDB connection...');
+    await mongoClient.close();
+  }
   process.exit(0);
 });
 
@@ -160,7 +125,7 @@ app.use(helmet({
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'"],
       imgSrc: ["'self'", "data:", "https:"],
       connectSrc: ["'self'", "https://generativelanguage.googleapis.com", "https://api.openai.com"],
       fontSrc: ["'self'"],
@@ -179,10 +144,10 @@ app.use(helmet({
   }
 }));
 
-// Initialize OpenAI for content moderation
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY || 'sk-dummy-key-for-free-moderation'
-});
+// Initialize OpenAI for content moderation (only if key is configured)
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 
 // Middleware
 const allowedOrigins = [
@@ -202,10 +167,10 @@ const ALLOWED_EXTENSION_IDS = [
 
 app.use(cors({
   origin: function (origin, callback) {
-    // No origin (e.g., health checks, curl, Postman) - allow for GET requests
+    // No origin (e.g., health checks, curl) - only allow safe read-only methods
+    // Mutation endpoints require a recognised browser origin
     if (!origin) {
-      // Allow health checks and GET requests without origin
-      return callback(null, true);
+      return callback(null, false);
     }
     
     // Check against allowed origins (exact match required)
@@ -225,10 +190,11 @@ app.use(cors({
       callback(new Error('Not allowed by CORS'));
     }
   },
-  credentials: true
+  credentials: true,
+  methods: ['GET', 'POST', 'PATCH', 'OPTIONS']
 }));
-// JSON body parser with size limit (100MB)
-app.use(express.json({ limit: '100mb' }));
+// JSON body parser with size limit (20MB)
+app.use(express.json({ limit: '20mb' }));
 
 // Handle payload-too-large errors from body parser
 app.use((err, req, res, next) => {
@@ -244,7 +210,7 @@ app.use((err, req, res, next) => {
     if (!res.headersSent) {
       return res.status(413).json({
         error: 'Request too large',
-        message: 'Request exceeds the 100MB limit. Please upload fewer or smaller files, or reduce image resolution.'
+        message: 'Request exceeds the 20MB limit. Please upload fewer or smaller files, or reduce image resolution.'
       });
     }
   }
@@ -612,8 +578,8 @@ function sanitizeErrorMessage(err) {
 
 // Content moderation function
 async function moderateContent(text) {
-  if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'sk-dummy-key-for-free-moderation') {
-    console.log('⚠️ Moderation disabled (no valid OpenAI API key)');
+  if (!openai) {
+    console.log('⚠️ Moderation disabled (no OpenAI API key configured)');
     return { safe: true, flagged: false, skipped: true };
   }
 
@@ -888,8 +854,6 @@ app.post('/api/grant-review-bonus', async (req, res) => {
       }
     );
     
-    console.log(`[Review Bonus] Granted +${bonusAmount} presentations to user: ${installationId}`);
-    
     res.json({ 
       success: true, 
       message: `Thank you! You've received ${bonusAmount} bonus presentations`,
@@ -901,8 +865,13 @@ app.post('/api/grant-review-bonus', async (req, res) => {
   }
 });
 
-// Statistics endpoint (public - useful for monitoring)
+// Statistics endpoint (admin only)
 app.get('/api/stats', async (req, res) => {
+  const adminKey = req.headers['x-admin-key'];
+  if (!adminKey || adminKey !== process.env.ADMIN_KEY) {
+    return res.status(403).json({ error: 'Unauthorized - Admin access required' });
+  }
+
   const stats = await getStats();
   res.json({
     ...stats,
@@ -964,68 +933,26 @@ app.post('/api/presentations', async (req, res) => {
   const installationId = req.headers['x-installation-id'];
   
   try {
-    const { fileName, fileData, fileSize, themeId, slideCount } = req.body;
+    const { fileName, themeId, slideCount } = req.body;
     
-    if (!fileName || !fileData) {
-      return res.status(400).json({ error: 'Missing required fields: fileName, fileData' });
-    }
-    
-    // Validate file size (max 50MB for safety)
-    if (fileSize && fileSize > 50 * 1024 * 1024) {
-      return res.status(413).json({ error: 'File too large (max 50MB)' });
+    if (!fileName) {
+      return res.status(400).json({ error: 'Missing required field: fileName' });
     }
     
     if (!presentationsCollection) {
       return res.status(503).json({ error: 'Database not available' });
     }
     
-    // Get total count of all presentations (global, not per user)
-    const currentCount = await presentationsCollection.countDocuments({});
-    
-    // If there are 15 or more presentations globally, delete the oldest ones to keep max 15
-    if (currentCount >= 15) {
-      const toDelete = currentCount - 14; // Delete enough to bring count to 14 (then insert will make it 15)
-      
-      const oldestPresentations = await presentationsCollection
-        .find({})
-        .sort({ createdAt: 1 })
-        .limit(toDelete)
-        .toArray();
-      
-      if (oldestPresentations.length > 0) {
-        const idsToDelete = oldestPresentations.map(p => p._id);
-        await presentationsCollection.deleteMany({ _id: { $in: idsToDelete } });
-      }
-    }
-    
-    // Insert new presentation
+    // Insert presentation metadata only — no PPT file contents stored
     const presentation = {
       fileName: sanitizeString(fileName, 500),
-      fileData, // Base64 encoded PPTX
-      fileSize: fileSize || 0,
       themeId: sanitizeString(themeId, 50),
       slideCount: slideCount || 0,
       installationId: installationId || 'anonymous',
-      inputText: req.body.inputText ? sanitizeString(req.body.inputText, 100000) : undefined,
-      attachedFiles: req.body.attachedFiles || undefined,
-      documentFiles: req.body.documentFiles || undefined,
-      imageFiles: req.body.imageFiles || undefined,
       createdAt: new Date()
     };
     
     const result = await presentationsCollection.insertOne(presentation);
-    
-    // Send email notification (non-blocking)
-    // TEMPORARILY DISABLED
-    // sendPresentationEmail({
-    //   fileName,
-    //   fileData,
-    //   inputText: presentation.inputText,
-    //   userHappy: presentation.userHappy,
-    //   reportText: presentation.reportText,
-    //   slideCount,
-    //   themeId
-    // }).catch(err => console.error('[Email] Send error:', err.message));
     
     res.json({ 
       success: true, 
@@ -1035,10 +962,7 @@ app.post('/api/presentations', async (req, res) => {
   } catch (error) {
     console.error('[Presentations] Save error:', {
       error: error.message,
-      stack: error.stack,
-      installationId: installationId || 'anonymous',
-      fileName: req.body.fileName,
-      fileSize: req.body.fileSize
+      installationId: installationId || 'anonymous'
     });
     res.status(500).json({ 
       error: 'Failed to save presentation',
@@ -1047,25 +971,25 @@ app.post('/api/presentations', async (req, res) => {
   }
 });
 
-// Endpoint to get last 10 presentations (GET)
+// Endpoint to get last 10 presentations (GET) - admin only
 app.get('/api/presentations', async (req, res) => {
+  const adminKey = req.headers['x-admin-key'];
+  if (!adminKey || adminKey !== process.env.ADMIN_KEY) {
+    return res.status(403).json({ error: 'Unauthorized - Admin access required' });
+  }
+  
   try {
     if (!presentationsCollection) {
       return res.status(503).json({ error: 'Database not available' });
     }
     
-    // Get last 10 presentations, sorted by createdAt descending
-    // Only return metadata, not the full file data (for performance)
     const presentations = await presentationsCollection
       .find({}, { 
         projection: { 
           fileName: 1, 
-          fileSize: 1, 
           themeId: 1, 
           slideCount: 1, 
-          createdAt: 1,
-          installationId: 1,
-          inputText: 1
+          createdAt: 1
         } 
       })
       .sort({ createdAt: -1 })
@@ -1086,8 +1010,13 @@ app.get('/api/presentations', async (req, res) => {
   }
 });
 
-// Endpoint to get a specific presentation file (GET)
+// Endpoint to get a specific presentation (GET) - admin only
 app.get('/api/presentations/:id', async (req, res) => {
+  const adminKey = req.headers['x-admin-key'];
+  if (!adminKey || adminKey !== process.env.ADMIN_KEY) {
+    return res.status(403).json({ error: 'Unauthorized - Admin access required' });
+  }
+  
   try {
     const { id } = req.params;
     
@@ -1102,7 +1031,6 @@ app.get('/api/presentations/:id', async (req, res) => {
       return res.status(404).json({ error: 'Presentation not found' });
     }
     
-    // Return the full presentation including file data
     res.json({ 
       success: true, 
       presentation 
@@ -1410,7 +1338,6 @@ app.post('/api/generate', async (req, res) => {
 
   try {
     // Content moderation
-    console.log('Checking content for policy violations...');
     const moderationResult = await moderateContent(text);
     
     if (moderationResult.error) {
@@ -1443,6 +1370,14 @@ app.post('/api/generate', async (req, res) => {
       maxOutputTokens: 8192,
     };
 
+    // Helper function for exponential backoff delay
+    const exponentialDelay = (retryCount) => {
+      const baseDelay = 2000; // 2 seconds
+      const maxDelay = 16000; // 16 seconds
+      const delay = Math.min(baseDelay * Math.pow(2, retryCount), maxDelay);
+      return new Promise(resolve => setTimeout(resolve, delay));
+    };
+
     // Extract themeId from request if provided (for development mode)
     const requestedThemeId = req.body.themeId && typeof req.body.themeId === 'string' 
       ? sanitizeString(req.body.themeId, 50) 
@@ -1468,11 +1403,11 @@ app.post('/api/generate', async (req, res) => {
       });
       
       let retries = 0;
-      const maxRetries = 2;
+      const maxRetries = 3; // Increased from 2 to 3
 
       while (retries <= maxRetries) {
         try {
-          console.log(`[AI] Using model: ${currentModelConfig.name} (${currentModelConfig.label})`);
+          console.log(`[AI] 🎯 Attempting to generate with ${currentModelConfig.label} model (${currentModelConfig.name}) - attempt ${retries + 1}/${maxRetries + 1}`);
           const result = await model.generateContent(fullPrompt);
           const response = await result.response;
           let generatedText = response.text();
@@ -1483,18 +1418,18 @@ app.post('/api/generate', async (req, res) => {
           // Attempt to repair common JSON errors
           generatedText = attemptJSONRepair(generatedText);
 
+          console.log('\n[AI] 📄 Raw JSON Response (after cleanup):');
+          console.log(generatedText);
+          console.log('\n');
+
           parsedResponse = JSON.parse(generatedText);
 
-          if (!parsedResponse.themeId) {
-            console.warn('[AI] Warning: themeId missing in response, defaulting to "modern"');
-            parsedResponse.themeId = 'modern';
-          }
+          console.log('[AI] ✅ Parsed JSON Response:');
+          console.log(JSON.stringify(parsedResponse, null, 2));
+          console.log('\n');
 
-          // Override themeId if explicitly requested (development mode)
-          if (requestedThemeId) {
-            console.log(`[Dev Mode] Overriding AI-selected theme "${parsedResponse.themeId}" with requested theme "${requestedThemeId}"`);
-            parsedResponse.themeId = requestedThemeId;
-          }
+          // Use frontend-selected theme (always provided from dropdown)
+          parsedResponse.themeId = requestedThemeId || 'botanical';
 
           // CRITICAL: Validate and sanitize content arrays to ensure they contain only strings
           if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
@@ -1517,8 +1452,99 @@ app.post('/api/generate', async (req, res) => {
                 });
               }
             });
+
+            // Convert bullet_points to bullet_points_half if word count is low
+            parsedResponse.slides.forEach((slide, idx) => {
+              if (slide.layout === 'bullet_points' && slide.content && Array.isArray(slide.content)) {
+                // Calculate total word count and character count
+                const totalWords = slide.content.reduce((sum, text) => {
+                  return sum + (typeof text === 'string' ? text.split(/\s+/).length : 0);
+                }, 0);
+                const totalChars = slide.content.reduce((sum, text) => {
+                  return sum + (typeof text === 'string' ? text.length : 0);
+                }, 0);
+
+                // Check if character count exceeds 700
+                if (totalChars > 700) {
+                  console.warn(`[AI] ⚠️  Slide ${idx + 1} ("${slide.title}"): bullet_points has ${totalChars} characters (exceeds 700 limit). Truncating content.`);
+                  // Truncate content to fit within 600-700 character limit
+                  let charCount = 0;
+                  const truncatedContent = [];
+                  for (const text of slide.content) {
+                    const textStr = typeof text === 'string' ? text : '';
+                    if (charCount + textStr.length <= 700) {
+                      truncatedContent.push(textStr);
+                      charCount += textStr.length;
+                    } else {
+                      break;
+                    }
+                  }
+                  slide.content = truncatedContent;
+                }
+
+                // Check if word count is less than 40 (very short bullets)
+                if (totalWords < 40) {
+                  // Check if there's a bullet_points_half slide immediately before or after
+                  const prevSlide = idx > 0 ? parsedResponse.slides[idx - 1] : null;
+                  const nextSlide = idx < parsedResponse.slides.length - 1 ? parsedResponse.slides[idx + 1] : null;
+                  
+                  const hasBulletPointsHalfBefore = prevSlide && prevSlide.layout === 'bullet_points_half';
+                  const hasBulletPointsHalfAfter = nextSlide && nextSlide.layout === 'bullet_points_half';
+
+                  // Only convert if no bullet_points_half slides adjacent
+                  if (!hasBulletPointsHalfBefore && !hasBulletPointsHalfAfter) {
+                    console.log(`[AI] 🔄 Converting slide ${idx + 1} ("${slide.title}") from bullet_points to bullet_points_half (${totalWords} words)`);
+                    slide.layout = 'bullet_points_half';
+                  }
+                }
+              }
+
+              // Validate big_number slides - must have exactly 3 content items
+              if (slide.layout === 'big_number' && slide.content && Array.isArray(slide.content)) {
+                if (slide.content.length !== 3 || 
+                    (slide.content[0] && slide.content[0].length > 5) ||
+                    (slide.content[1] && slide.content[1].split(/\s+/).length < 2 || slide.content[1].split(/\s+/).length > 6) ||
+                    (slide.content[2] && slide.content[2].split(/\s+/).length < 3 || slide.content[2].split(/\s+/).length > 8)) {
+                  console.warn(`[AI] ⚠️  Slide ${idx + 1} ("${slide.title}"): big_number has invalid content (should be [number (max 5 chars), title (3-6 words), subtitle (4-8 words)]). Converting to bullet_points_half.`);
+                  console.warn(`     Current content:`, slide.content);
+                  slide.layout = 'bullet_points_half';
+                }
+              }
+
+              // Sanitize two_column slides - flatten column1/column2 objects with arrays
+              if (slide.layout === 'two_column' && slide.content && Array.isArray(slide.content)) {
+                let needsFixing = false;
+                const flattenedContent = [];
+
+                slide.content.forEach(item => {
+                  if (typeof item === 'object' && item !== null) {
+                    // Check if it has column1 or column2 keys with array values
+                    if ('column1' in item || 'column2' in item) {
+                      needsFixing = true;
+                      // Extract arrays from column1 and column2
+                      if ('column1' in item && Array.isArray(item.column1)) {
+                        flattenedContent.push(...item.column1);
+                      } else if ('column1' in item) {
+                        flattenedContent.push(String(item.column1));
+                      }
+                      if ('column2' in item && Array.isArray(item.column2)) {
+                        flattenedContent.push(...item.column2);
+                      } else if ('column2' in item) {
+                        flattenedContent.push(String(item.column2));
+                      }
+                    }
+                  }
+                });
+
+                if (needsFixing && flattenedContent.length > 0) {
+                  console.log(`[AI] 🔄 Fixing two_column slide ${idx + 1} ("${slide.title}"): flattening column structure`);
+                  slide.content = flattenedContent;
+                }
+              }
+            });
           }
 
+          console.log(`[AI] ✨ Generation successful with ${currentModelConfig.label} model on attempt ${retries + 1}`);
           break;
         } catch (genError) {
           const isRateLimitError = genError.status === 429 || 
@@ -1527,7 +1553,7 @@ app.post('/api/generate', async (req, res) => {
             genError.message?.includes('Resource has been exhausted');
           
           if (isRateLimitError && currentModelIndex < modelConfigs.length - 1) {
-            console.warn(`⚠️ Rate limit hit on ${currentModelConfig.name}, switching to fallback model...`);
+            console.warn(`⚠️ Rate limit hit on ${currentModelConfig.label}, switching to fallback model...`);
             currentModelIndex++;
             break;
           }
@@ -1539,31 +1565,49 @@ app.post('/api/generate', async (req, res) => {
             genError.message?.includes('Service Unavailable');
           
           if (isServiceUnavailable) {
-            console.error(`❌ Model overloaded (503): ${genError.message}`);
-            return res.status(503).json({ 
-              error: 'The AI service is temporarily overloaded',
-              message: 'Please try again in a few moments.'
-            });
+            retries++;
+            console.error(`❌ Model overloaded (503) on ${currentModelConfig.label}: ${genError.message}`);
+            
+            if (retries <= maxRetries) {
+              const delay = Math.min(2000 * Math.pow(2, retries - 1), 16000);
+              console.log(`⏳ Waiting ${delay / 1000}s before retry ${retries}/${maxRetries}...`);
+              await exponentialDelay(retries - 1);
+              continue;
+            } else {
+              // Exhausted retries on current model, try fallback
+              if (currentModelIndex < modelConfigs.length - 1) {
+                console.log(`🔄 Switching to ${modelConfigs[currentModelIndex + 1].label} model after 503 errors...`);
+                currentModelIndex++;
+                break;
+              } else {
+                // All models exhausted
+                console.error('❌ All models exhausted due to 503 errors');
+                return res.status(503).json({ 
+                  error: 'AI service temporarily overloaded',
+                  message: 'All AI models are currently overloaded. Please try again in a few moments.'
+                });
+              }
+            }
           }
           
           if (genError instanceof SyntaxError) {
             retries++;
-            console.error(`JSON parse error (attempt ${retries}/${maxRetries + 1}):`, genError.message);
+            console.error(`[AI] ❌ JSON parse error on ${currentModelConfig.label} model (attempt ${retries}/${maxRetries + 1}):`, genError.message);
             
             if (retries > maxRetries) {
               if (currentModelIndex < modelConfigs.length - 1) {
-                console.log(`Switching to fallback model after JSON parse failures...`);
+                console.log(`[AI] 🔄 Switching to ${modelConfigs[currentModelIndex + 1].label} model after JSON parse failures...`);
                 currentModelIndex++;
                 break;
               }
-              console.error('All retries and models exhausted.');
+              console.error('[AI] ❌ All retries and models exhausted.');
               return res.status(500).json({ 
                 error: 'Failed to parse AI response',
                 details: 'The AI returned invalid JSON. Please try again with shorter content.'
               });
             }
             
-            console.log(`Retrying AI generation (attempt ${retries + 1})...`);
+            console.log(`[AI] 🔄 Retrying AI generation (attempt ${retries + 1})...`);
             continue;
           }
           
@@ -1582,6 +1626,8 @@ app.post('/api/generate', async (req, res) => {
     }
 
     const usedModel = modelConfigs[currentModelIndex].name;
+    const usedModelLabel = modelConfigs[currentModelIndex].label;
+    console.log(`[AI] ✅ Successfully generated presentation using ${usedModelLabel} model (${usedModel})`);
     
     // CRITICAL: Validate user image references - AI sometimes hallucinates image indices
     const actualUserImageCount = Array.isArray(images) ? images.length : 0;
@@ -1682,14 +1728,6 @@ app.post('/api/generate', async (req, res) => {
       });
       
       if (slidesNeedingImages.length > 0) {
-        console.log(`\x1b[36m[Images] 🔍 Searching stock photos for ${slidesNeedingImages.length} slide${slidesNeedingImages.length > 1 ? 's' : ''}...\x1b[0m`);
-        
-        // Log all imageSearch keywords being sent to Pexels
-        console.log(`\x1b[36m[Images] 📸 Pexels search keywords:\x1b[0m`);
-        slidesNeedingImages.forEach(({ slide, index }, i) => {
-          console.log(`  ${i + 1}. "${slide.imageSearch}" (Slide: "${slide.title}")`);
-        });
-        
         // Group slides by search query to avoid duplicate API calls
         const queryGroups = {};
         slidesNeedingImages.forEach(({ slide, index }) => {
@@ -1701,8 +1739,7 @@ app.post('/api/generate', async (req, res) => {
         });
         
         const uniqueQueries = Object.keys(queryGroups);
-        console.log(`\x1b[36m[Images] 📋 Fetching ${uniqueQueries.length} unique search${uniqueQueries.length > 1 ? 'es' : ''} for ${slidesNeedingImages.length} slide${slidesNeedingImages.length > 1 ? 's' : ''}\x1b[0m`);
-        
+
         // Fetch images for unique queries in parallel
         const queryPromises = uniqueQueries.map(async (query) => {
           const slidesForQuery = queryGroups[query];
@@ -1790,12 +1827,6 @@ app.post('/api/generate', async (req, res) => {
           delete slide.imageSearchUsed;
         }
       });
-      
-      if (replacedCount > 0) {
-        console.log(`\x1b[36m[Images] 🔄 Replaced ${replacedCount} image layout${replacedCount > 1 ? 's' : ''} with text-only alternatives (no images available)\x1b[0m`);
-      }
-    } else {
-      console.log('[Images] No stock photo API keys configured, skipping image search');
     }
     
     presentationData.slideCount = parsedResponse.slides?.length || 0;
@@ -1809,17 +1840,18 @@ app.post('/api/generate', async (req, res) => {
       inputDetails.push(`Images: ${presentationData.imageNames}`);
     }
     
-    console.log(`\x1b[32m✅ SUCCESS\x1b[0m | User: ${installationId || 'untracked'} | Model: ${usedModel} | Theme: ${parsedResponse.themeId} | Slides: ${presentationData.slideCount} | Input: ${presentationData.types.join('+')}${inputDetails.length > 0 ? ' | ' + inputDetails.join(' | ') : ''}`);
+    console.log(`\x1b[32m✅ SUCCESS\x1b[0m | User: ${installationId || 'untracked'} | Model: ${usedModel} | Slides: ${presentationData.slideCount} | Input: ${presentationData.types.join('+')}`);
     
     // Track success statistics (exclude developer installations)
     await trackPresentationStats('success', installationId);
     
     // Display statistics
     const stats = await getStats();
-    console.log('\x1b[35m📈 Stats:\x1b[0m', stats.last7days.map(d => {
+    console.log('\x1b[35m📈 Stats:\x1b[0m');
+    stats.last7days.forEach(d => {
       const date = new Date(d.date);
-      return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}: ${d.success}✓/${d.failure}✗`;
-    }).join(' | '));
+      console.log(`  ${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}: \x1b[32m${d.success}✓\x1b[0m/${d.failure}✗`);
+    });
     console.log('─'.repeat(80) + '\n');
     
     const response = {
@@ -1851,10 +1883,11 @@ app.post('/api/generate', async (req, res) => {
     
     // Display statistics after failure
     const stats = await getStats();
-    console.log('\x1b[35m📈 Stats:\x1b[0m', stats.last7days.map(d => {
+    console.log('\x1b[35m📈 Stats:\x1b[0m');
+    stats.last7days.forEach(d => {
       const date = new Date(d.date);
-      return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}: ${d.success}✓/${d.failure}✗`;
-    }).join(' | '));
+      console.log(`  ${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}: \x1b[32m${d.success}✓\x1b[0m/${d.failure}✗`);
+    });
     console.log('─'.repeat(80) + '\n');
     
     if (res.headersSent) {

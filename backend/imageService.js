@@ -22,7 +22,6 @@ export async function searchImage(query, usedPhotoIds = new Set(), options = {})
   const { orientation = 'landscape', size = 'large' } = options;
 
   try {
-    console.log(`[Pexels] 🔎 API search query: "${query}"`);
     const searchUrl = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=5&orientation=${orientation}&size=${size}`;
 
     const response = await fetch(searchUrl, {
@@ -42,9 +41,6 @@ export async function searchImage(query, usedPhotoIds = new Set(), options = {})
       // Find first photo that hasn't been used yet
       const photo = data.photos.find(p => !usedPhotoIds.has(`pexels-${p.id}`)) || data.photos[0];
 
-      console.log(`[Pexels] ✅ Found photo by ${photo.photographer} (ID: ${photo.id}) for query: "${query}"`);
-      console.log(`         🔗 Photo link: ${photo.url}`);
-      
       return {
         url: photo.src.large,
         downloadUrl: photo.src.original,
