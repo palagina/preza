@@ -12,10 +12,12 @@ const searchInput = document.getElementById('searchInput');
 const totalCountEl = document.getElementById('totalCount');
 const totalSizeEl = document.getElementById('totalSize');
 const feedbackFilterCheckbox = document.getElementById('feedbackFilter');
+const statsContent = document.getElementById('statsContent');
 
-// Load presentations on page load
+// Load presentations and stats on page load
 document.addEventListener('DOMContentLoaded', () => {
   loadPresentations();
+  loadStats();
 });
 
 // Refresh button
@@ -69,6 +71,25 @@ async function loadPresentations() {
   }
 }
 
+// Load statistics from API
+async function loadStats() {
+  if (!statsContent) return;
+
+  try {
+    statsContent.textContent = 'Loading stats...';
+    const response = await fetch(`${API_URL}/api/stats`);
+    const data = await response.json();
+
+    if (!data.success) {
+      throw new Error(data.error || 'Failed to load stats');
+    }
+
+    renderStats(data);
+  } catch (error) {
+    statsContent.textContent = 'Failed to load stats.';
+  }
+}
+
 // Show loading state
 function showLoading() {
   loadingState.style.display = 'block';
@@ -101,6 +122,56 @@ function updateStats() {
   const totalSize = allPresentations.reduce((sum, p) => sum + (p.fileSize || 0), 0);
   totalCountEl.textContent = allPresentations.length;
   totalSizeEl.textContent = (totalSize / (1024 * 1024)).toFixed(2) + ' MB';
+}
+
+// Render weekly stats with per-day breakdown
+function renderStats(stats) {
+  if (!statsContent) return;
+
+  const { weeks = [], totalLast60Days = 0, windowDays = 60, currentMonthTotal = 0, previousMonthTotal = 0 } = stats;
+
+  const formatShortDate = (iso) => {
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+
+  const weeklyHtml = weeks.length
+    ? weeks.map((week, index) => {
+        const labelBase = `Week ${index + 1} (${formatShortDate(week.start)} – ${formatShortDate(week.end)})`;
+        const labelTotals = `${week.total} total${week.failure ? ` · ${week.failure} fail` : ''}`;
+        const label = `${labelBase} — ${labelTotals}`;
+        const daysHtml = week.days.map(day => `
+          <li class="stats-list-item">
+            <div class="stats-list-label">${formatShortDate(day.date)}</div>
+            <div class="stats-list-value">${day.total} total${day.failure ? ` · ${day.failure} fail` : ''}</div>
+          </li>
+        `).join('');
+        return `
+          <details class="stats-section stats-week" ${index === 0 ? 'open' : ''}>
+            <summary class="stats-week-summary">${label}</summary>
+            <div class="stats-week-body">
+              <ul class="stats-list">
+                ${daysHtml}
+              </ul>
+            </div>
+          </details>
+        `;
+      }).join('')
+    : '<p class="stats-empty">No data for the selected window.</p>';
+
+  const totalFailures = weeks.reduce((acc, w) => acc + (w.failure || 0), 0);
+
+  const summaryHtml = `
+    <div class="stats-summary stats-summary-global">
+      <div>Total last ${windowDays} days: <strong>${totalLast60Days}</strong>${totalFailures ? ` 
+        <span class="stats-summary-detail">(${totalFailures} fail)</span>` : ''}
+      </div>
+      <div class="stats-month-row">Last month: <strong>${previousMonthTotal}</strong></div>
+      <div class="stats-month-row">This month: <strong>${currentMonthTotal}</strong></div>
+    </div>
+  `;
+
+  statsContent.innerHTML = weeklyHtml + summaryHtml;
 }
 
 function hasFeedbackText(presentation) {

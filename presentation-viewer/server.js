@@ -16,12 +16,14 @@ const PORT = process.env.PORT || 4000;
 // MongoDB connection
 const mongoClient = new MongoClient(process.env.MONGODB_URI);
 let presentationsCollection;
+let statsCollection;
 
 async function connectMongo() {
   try {
     await mongoClient.connect();
     const db = mongoClient.db('preza');
     presentationsCollection = db.collection('presentations');
+    statsCollection = db.collection('daily_stats');
     console.log('✅ Connected to MongoDB');
   } catch (error) {
     console.error('❌ MongoDB connection failed:', error.message);
@@ -89,6 +91,130 @@ app.get('/api/presentations', async (req, res) => {
     res.json({ success: true, presentations });
   } catch (error) {
     console.error('Error fetching presentations:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// API: Usage statistics for last ~60 days with daily success/failure, grouped into weeks
+app.get('/api/stats', async (req, res) => {
+  try {
+    if (!statsCollection) {
+      return res.status(503).json({ success: false, error: 'Stats database not available' });
+    }
+
+    const now = new Date();
+    const daysBack = 60;
+
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+
+    const cutoff = new Date(today);
+    cutoff.setDate(cutoff.getDate() - daysBack + 1); // include today and previous daysBack-1 days
+
+    const docs = await statsCollection
+      .find({ date: { $gte: cutoff, $lte: today } })
+      .toArray();
+
+    const pad = (n) => String(n).padStart(2, '0');
+
+    const startOfWeekUtc = (date) => {
+      const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+      const day = d.getUTCDay(); // 0 (Sun) - 6 (Sat)
+      const diff = (day + 6) % 7; // Monday as first day
+      d.setUTCDate(d.getUTCDate() - diff);
+      return d;
+    };
+
+    const weeksMap = new Map();
+    let totalLast60Days = 0;
+
+    // Month totals (UTC calendar months)
+    const currentMonthYear = today.getUTCFullYear();
+    const currentMonthIndex = today.getUTCMonth();
+    const prevMonthDate = new Date(Date.UTC(currentMonthYear, currentMonthIndex - 1, 1));
+    const prevMonthYear = prevMonthDate.getUTCFullYear();
+    const prevMonthIndex = prevMonthDate.getUTCMonth();
+
+    let currentMonthTotal = 0;
+    let previousMonthTotal = 0;
+
+    for (const doc of docs) {
+      const date = new Date(doc.date);
+      const dayKey = `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+      const weekStart = startOfWeekUtc(date);
+      const weekKey = `${weekStart.getUTCFullYear()}-${pad(weekStart.getUTCMonth() + 1)}-${pad(weekStart.getUTCDate())}`;
+
+      const week = weeksMap.get(weekKey) || { start: weekStart, days: [] };
+      week.days.push({
+        dateKey: dayKey,
+        date: new Date(date),
+        success: doc.success || 0,
+        failure: doc.failure || 0,
+        total: doc.total || (doc.success || 0) + (doc.failure || 0),
+      });
+      weeksMap.set(weekKey, week);
+
+      const dayTotal = doc.total || 0;
+      totalLast60Days += dayTotal;
+
+      // Month buckets
+      const y = date.getUTCFullYear();
+      const m = date.getUTCMonth();
+      if (y === currentMonthYear && m === currentMonthIndex) {
+        currentMonthTotal += dayTotal;
+      } else if (y === prevMonthYear && m === prevMonthIndex) {
+        previousMonthTotal += dayTotal;
+      }
+    }
+
+    const weeks = Array.from(weeksMap.entries())
+      .map(([weekKey, week]) => {
+        // Sort days within a week ascending by date
+        week.days.sort((a, b) => a.date - b.date);
+        const weekTotal = week.days.reduce(
+          (acc, d) => {
+            acc.success += d.success;
+            acc.failure += d.failure;
+            acc.total += d.total;
+            return acc;
+          },
+          { success: 0, failure: 0, total: 0 }
+        );
+
+        // Compute week end (start + 6 days, but not beyond today)
+        const start = week.start;
+        const end = new Date(start);
+        end.setUTCDate(end.getUTCDate() + 6);
+        if (end > today) end.setTime(today.getTime());
+
+        return {
+          weekKey,
+          start: start.toISOString(),
+          end: end.toISOString(),
+          total: weekTotal.total,
+          success: weekTotal.success,
+          failure: weekTotal.failure,
+          days: week.days.map(d => ({
+            dateKey: d.dateKey,
+            date: d.date.toISOString(),
+            success: d.success,
+            failure: d.failure,
+            total: d.total,
+          })),
+        };
+      })
+      .sort((a, b) => new Date(b.start) - new Date(a.start));
+
+    res.json({
+      success: true,
+      weeks,
+      totalLast60Days,
+      windowDays: daysBack,
+      currentMonthTotal,
+      previousMonthTotal,
+    });
+  } catch (error) {
+    console.error('Error generating stats:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

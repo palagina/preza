@@ -33,22 +33,35 @@
       </label>
     </div>
 
-    <div id="loadingState" class="loading">
-      <div class="spinner"></div>
-      <p>Loading presentations...</p>
-    </div>
+    <div class="content-layout">
+      <div class="content-main">
+        <div id="loadingState" class="loading">
+          <div class="spinner"></div>
+          <p>Loading presentations...</p>
+        </div>
 
-    <div id="errorState" class="error-state" style="display: none;">
-      <p class="error-message"></p>
-    </div>
+        <div id="errorState" class="error-state" style="display: none;">
+          <p class="error-message"></p>
+        </div>
 
-    <div id="emptyState" class="empty-state" style="display: none;">
-      <div class="empty-icon">📭</div>
-      <h2>No Presentations Found</h2>
-      <p>Generate a presentation using the Chrome extension to see it here.</p>
-    </div>
+        <div id="emptyState" class="empty-state" style="display: none;">
+          <div class="empty-icon">📭</div>
+          <h2>No Presentations Found</h2>
+          <p>Generate a presentation using the Chrome extension to see it here.</p>
+        </div>
 
-    <div id="presentationsList" class="presentations-list"></div>
+        <div id="presentationsList" class="presentations-list"></div>
+      </div>
+
+      <aside class="content-sidebar">
+        <div class="stats-panel">
+          <h2 class="stats-panel-title">Usage (last 60 days)</h2>
+          <div id="statsContent" class="stats-panel-content">
+            Loading stats...
+          </div>
+        </div>
+      </aside>
+    </div>
   </div>
 
   <script src="app.js"></script>
