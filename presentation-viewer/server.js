@@ -36,6 +36,32 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('public'));
 
+// Optional Basic Auth protection (for private deployments)
+const viewerUser = process.env.VIEWER_USER;
+const viewerPass = process.env.VIEWER_PASS;
+
+if (viewerUser && viewerPass) {
+  app.use((req, res, next) => {
+    const authHeader = req.headers['authorization'] || '';
+    const [scheme, encoded] = authHeader.split(' ');
+
+    if (scheme !== 'Basic' || !encoded) {
+      res.setHeader('WWW-Authenticate', 'Basic realm="Preza Viewer"');
+      return res.status(401).send('Authentication required');
+    }
+
+    const decoded = Buffer.from(encoded, 'base64').toString('utf8');
+    const [user, pass] = decoded.split(':');
+
+    if (user === viewerUser && pass === viewerPass) {
+      return next();
+    }
+
+    res.setHeader('WWW-Authenticate', 'Basic realm="Preza Viewer"');
+    return res.status(401).send('Invalid credentials');
+  });
+}
+
 // API: Get all presentations (metadata only)
 app.get('/api/presentations', async (req, res) => {
   try {

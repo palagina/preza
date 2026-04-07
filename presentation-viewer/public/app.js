@@ -11,6 +11,7 @@ const refreshBtn = document.getElementById('refreshBtn');
 const searchInput = document.getElementById('searchInput');
 const totalCountEl = document.getElementById('totalCount');
 const totalSizeEl = document.getElementById('totalSize');
+const feedbackFilterCheckbox = document.getElementById('feedbackFilter');
 
 // Load presentations on page load
 document.addEventListener('DOMContentLoaded', () => {
@@ -30,6 +31,17 @@ searchInput.addEventListener('input', (e) => {
   );
   renderPresentations(filtered);
 });
+
+// Feedback filter toggle
+if (feedbackFilterCheckbox) {
+  feedbackFilterCheckbox.addEventListener('change', () => {
+    const query = searchInput.value.toLowerCase();
+    const filtered = allPresentations.filter(p => 
+      p.fileName.toLowerCase().includes(query)
+    );
+    renderPresentations(filtered);
+  });
+}
 
 // Load presentations from API
 async function loadPresentations() {
@@ -91,13 +103,36 @@ function updateStats() {
   totalSizeEl.textContent = (totalSize / (1024 * 1024)).toFixed(2) + ' MB';
 }
 
+function hasFeedbackText(presentation) {
+  return typeof presentation.reportText === 'string' && presentation.reportText.trim().length > 0;
+}
+
+function applyFeedbackSorting(presentations) {
+  if (!feedbackFilterCheckbox || !feedbackFilterCheckbox.checked) {
+    return presentations;
+  }
+  return [...presentations].sort((a, b) => {
+    const aHas = hasFeedbackText(a);
+    const bHas = hasFeedbackText(b);
+    if (aHas !== bHas) {
+      return aHas ? -1 : 1;
+    }
+    // Within the same group, keep newest first
+    const aDate = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const bDate = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return bDate - aDate;
+  });
+}
+
 // Render presentations
 function renderPresentations(presentations) {
   loadingState.style.display = 'none';
   errorState.style.display = 'none';
   emptyState.style.display = 'none';
-  
-  presentationsList.innerHTML = presentations.map(p => `
+
+  const listToRender = applyFeedbackSorting(presentations);
+
+  presentationsList.innerHTML = listToRender.map(p => `
     <div class="presentation-card" data-id="${p._id}">
       <div class="card-header">
         <h3 class="card-title">${escapeHtml(p.fileName)}</h3>
