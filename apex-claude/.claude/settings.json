@@ -1,0 +1,38 @@
+{
+  "agents": {
+    "developer": {
+      "description": "Developer persona — discovery-first implementation with TDD",
+      "instructions": ".claude/agents/developer.md"
+    },
+    "architect": {
+      "description": "Architect persona — system design and technical decisions",
+      "instructions": ".claude/agents/architect.md"
+    },
+    "contrarian": {
+      "description": "Contrarian persona — adversarial review with partial-briefing protocol",
+      "instructions": ".claude/agents/contrarian.md"
+    },
+    "quality-engineer": {
+      "description": "Quality Engineer persona — testing, quality gates, compliance",
+      "instructions": ".claude/agents/quality-engineer.md"
+    },
+    "business-analyst": {
+      "description": "Business Analyst persona — requirements, stories, implementation packs",
+      "instructions": ".claude/agents/business-analyst.md"
+    },
+    "improvement-engineer": {
+      "description": "Improvement Engineer persona — process health, metrics, retrospectives",
+      "instructions": ".claude/agents/improvement-engineer.md"
+    }
+  },
+  "governance": {
+    "framework": "apex",
+    "version": "1.0.0",
+    "root": ".governance/",
+    "modules": ".governance/modules/",
+    "personas": ".governance/personas/",
+    "templates": ".governance/templates/",
+    "memory": ".governance/memory/",
+    "enforcement": ".governance/enforcement-registry.yml"
+  }
+}

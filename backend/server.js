@@ -10,6 +10,13 @@ import { searchImage, downloadImageAsBase64 } from './imageService.js';
 
 dotenv.config();
 
+// Monetize placeholders (set real values later)
+const MONETIZE_ENABLED = process.env.MONETIZE_ENABLED === 'true';
+const MONETIZE_PROJECT_PUBLIC_KEY = process.env.MONETIZE_PROJECT_PUBLIC_KEY || '';
+const MONETIZE_PAYWALL_ID = process.env.MONETIZE_PAYWALL_ID || '';
+const MONETIZE_PAID_OFFER_ID = process.env.MONETIZE_PAID_OFFER_ID || '';
+const MONETIZE_WEBHOOK_SECRET = process.env.MONETIZE_WEBHOOK_SECRET || '';
+
 // Validate required environment variables
 const requiredEnvVars = ['GEMINI_API_KEY'];
 const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
@@ -630,6 +637,110 @@ function checkLimitsEndpointRateLimit(ip) {
   return true;
 }
 
+// Paywall bootstrap endpoint (safe to call before full integration)
+app.get('/api/paywall/bootstrap', async (req, res) => {
+  const installationId = req.headers['x-installation-id'];
+  const validInstallationId = installationId && validateInstallationId(installationId);
+
+  const hasMonetizeConfig = Boolean(
+    MONETIZE_PROJECT_PUBLIC_KEY && MONETIZE_PAYWALL_ID && MONETIZE_PAID_OFFER_ID
+  );
+  const paywallEnabled = MONETIZE_ENABLED && hasMonetizeConfig;
+
+  res.json({
+    provider: 'monetize',
+    enabled: paywallEnabled,
+    configured: hasMonetizeConfig,
+    reason: paywallEnabled
+      ? null
+      : (!MONETIZE_ENABLED ? 'feature_disabled' : 'missing_config'),
+    projectPublicKey: paywallEnabled ? MONETIZE_PROJECT_PUBLIC_KEY : '',
+    paywallId: paywallEnabled ? MONETIZE_PAYWALL_ID : '',
+    paidOfferId: paywallEnabled ? MONETIZE_PAID_OFFER_ID : '',
+    policy: {
+      usOnly: true,
+      legacyAlwaysFree: true,
+      removeHourlyLimit: true
+    },
+    session: {
+      hasInstallationId: Boolean(validInstallationId),
+      installIdType: validInstallationId
+        ? String(installationId).split(':')[0]
+        : 'unknown'
+    },
+    readiness: {
+      hasWebhookSecret: Boolean(MONETIZE_WEBHOOK_SECRET)
+    }
+  });
+});
+
+// Monetize Webhook Endpoint (Receives subscription events)
+app.post('/api/webhooks/monetize', async (req, res) => {
+  try {
+    const payload = req.body;
+    
+    // 1. Verify Webhook Signature here (Recommended)
+    // const signature = req.headers['x-monetize-signature'];
+    // if (!verifySignature(JSON.stringify(payload), signature, MONETIZE_WEBHOOK_SECRET)) {
+    //   throw new Error("Invalid signature");
+    // }
+
+    console.log('[Webhook] Received Monetize event:', payload.type || payload.event);
+
+    if (!payload) return res.status(400).send('No payload attached');
+    if (!usersCollection) return res.status(503).send('Database unavailable');
+
+    // Expected Monetize structure (adjust keys depending on exact SDK docs)
+    const eventType = payload.event || payload.type;
+    const data = payload.data || payload;
+    
+    // Map customer/metadata backwards to our frontend token
+    // For Option A, you MUST pass "installationId" to Monetize during checkout (via metadata or customFields)
+    const installationId = data.metadata?.installationId || data.customFields?.installationId || data.customerId;
+
+    if (!installationId) {
+      console.warn('[Webhook] Missing installationId in payload, skipping user update.');
+      return res.status(200).send('OK'); 
+    }
+
+    if (['subscription.created', 'subscription.renewed', 'payment.success'].includes(eventType)) {
+      if (data.offerId === MONETIZE_PAID_OFFER_ID || data.planId === MONETIZE_PAID_OFFER_ID) {
+        
+        await usersCollection.updateOne(
+          { installationId },
+          { 
+            $set: { 
+              plan: 'paid',
+              subscriptionStatus: 'active',
+              lastMonthlyReset: new Date(),
+              monthlyUsed: 0,
+              hourlyUsed: 0
+            }
+          }
+        );
+        console.log(`[Webhook] User ${installationId} explicitly upgraded to paid.`);
+      }
+    } else if (['subscription.canceled', 'subscription.expired', 'payment.failed'].includes(eventType)) {
+      
+      await usersCollection.updateOne(
+        { installationId },
+        { 
+          $set: { 
+            plan: 'free',
+            subscriptionStatus: 'canceled'
+          }
+        }
+      );
+      console.log(`[Webhook] User ${installationId} downgraded to free.`);
+    }
+
+    res.status(200).send('Webhook processed');
+  } catch (error) {
+    console.error('[Webhook] Monetize parsing error:', error.message);
+    res.status(500).send('Webhook error');
+  }
+});
+
 // Endpoint to get current limits for a user
 app.get('/api/limits', async (req, res) => {
   const ip = req.ip || req.socket.remoteAddress;
@@ -677,8 +788,8 @@ app.get('/api/limits', async (req, res) => {
       return res.json({
         hourlyUsed: 0,
         monthlyUsed: 0,
-        hourlyLeft: LIMITS.hourly,
-        monthlyLeft: LIMITS.monthly,
+        hourlyLeft: user.plan === 'paid' ? 100 : LIMITS.hourly,
+        monthlyLeft: user.plan === 'paid' ? 50 : LIMITS.monthly,
         lastHourlyReset: now,
         lastMonthlyReset: now,
         tracked: true
@@ -709,12 +820,15 @@ app.get('/api/limits', async (req, res) => {
         { $set: { hourlyUsed, monthlyUsed, lastHourlyReset, lastMonthlyReset } }
       );
     }
+
+    const currentHourlyLimit = user.plan === 'paid' ? 100 : LIMITS.hourly;
+    const currentMonthlyLimit = user.plan === 'paid' ? 50 : LIMITS.monthly;
     
     res.json({
       hourlyUsed,
       monthlyUsed,
-      hourlyLeft: Math.max(0, LIMITS.hourly - hourlyUsed),
-      monthlyLeft: Math.max(0, LIMITS.monthly - monthlyUsed),
+      hourlyLeft: Math.max(0, currentHourlyLimit - hourlyUsed),
+      monthlyLeft: Math.max(0, currentMonthlyLimit - monthlyUsed),
       lastHourlyReset,
       lastMonthlyReset,
       nextHourlyReset: new Date(lastHourlyReset.getTime() + oneHour),
@@ -1146,6 +1260,11 @@ app.post('/api/generate', async (req, res) => {
         { upsert: true, returnDocument: 'after' }
       );
       
+      // Determine current limits based on plan
+      const userPlan = user.plan || 'free';
+      const maxHourly = userPlan === 'paid' ? 100 : LIMITS.hourly;
+      const maxMonthly = userPlan === 'paid' ? 50 : LIMITS.monthly;
+
       // If this is a brand new user (first request), use atomic operation
       if (!user.lastRequest) {
         const updateResult = await usersCollection.findOneAndUpdate(
@@ -1159,7 +1278,7 @@ app.post('/api/generate', async (req, res) => {
         
         if (updateResult) {
           console.log(`[MongoDB] New user: ${installationId} | hourlyUsed: 1, monthlyUsed: 1`);
-          return { allowed: true, hourlyUsed: 1, monthlyUsed: 1, hourlyLeft: LIMITS.hourly - 1, monthlyLeft: LIMITS.monthly - 1 };
+          return { allowed: true, hourlyUsed: 1, monthlyUsed: 1, hourlyLeft: maxHourly - 1, monthlyLeft: maxMonthly - 1 };
         }
         // If atomic update failed, user was updated by another request, refetch
         const refetchedUser = await usersCollection.findOne({ installationId });
@@ -1187,13 +1306,13 @@ app.post('/api/generate', async (req, res) => {
         lastMonthlyReset = now;
       }
       
-      if (hourlyUsed >= LIMITS.hourly || monthlyUsed >= LIMITS.monthly) {
+      if (hourlyUsed >= maxHourly || monthlyUsed >= maxMonthly) {
         return {
           allowed: false,
           hourlyUsed,
           monthlyUsed,
-          hourlyLeft: Math.max(0, LIMITS.hourly - hourlyUsed),
-          monthlyLeft: Math.max(0, LIMITS.monthly - monthlyUsed),
+          hourlyLeft: Math.max(0, maxHourly - hourlyUsed),
+          monthlyLeft: Math.max(0, maxMonthly - monthlyUsed),
           nextHourlyReset: new Date(lastHourlyReset.getTime() + oneHour),
           nextMonthlyReset: new Date(lastMonthlyReset.getTime() + oneMonth)
         };
@@ -1210,14 +1329,14 @@ app.post('/api/generate', async (req, res) => {
         }
       );
       
-      console.log(`[MongoDB] Updated user: ${installationId} | hourlyUsed: ${hourlyUsed}/${LIMITS.hourly}, monthlyUsed: ${monthlyUsed}/${LIMITS.monthly}`);
+      console.log(`[MongoDB] Updated user: ${installationId} | hourlyUsed: ${hourlyUsed}/${maxHourly}, monthlyUsed: ${monthlyUsed}/${maxMonthly}`);
       
       return {
         allowed: true,
         hourlyUsed,
         monthlyUsed,
-        hourlyLeft: LIMITS.hourly - hourlyUsed,
-        monthlyLeft: LIMITS.monthly - monthlyUsed,
+        hourlyLeft: maxHourly - hourlyUsed,
+        monthlyLeft: maxMonthly - monthlyUsed,
         nextHourlyReset: new Date(lastHourlyReset.getTime() + oneHour),
         nextMonthlyReset: new Date(lastMonthlyReset.getTime() + oneMonth)
       };

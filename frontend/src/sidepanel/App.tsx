@@ -12,6 +12,7 @@ import AccordionInstructions from './components/AccordionInstructions';
 import DevelopmentTestPanel from './components/DevelopmentTestPanel';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
 import { fetchLimitsFromBackend } from '../lib/limitsUtil';
+import { PaywallBootstrapConfig, initializePaywallBootstrap, openMonetizePaywall } from '../lib/paywallBootstrap';
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -32,6 +33,7 @@ function App() {
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
   const [selectedTheme, setSelectedTheme] = useState<string>('modern');
+  const [paywallConfig, setPaywallConfig] = useState<PaywallBootstrapConfig | null>(null);
   
   // Check if running in development mode (for conditional theme passing)
   const isDevelopment = import.meta.env.MODE === 'development' || window.location.hostname === 'localhost';
@@ -109,6 +111,14 @@ function App() {
   // Run fetchLimits every time the extension is opened (on mount)
   useEffect(() => {
     fetchLimits();
+
+    (async () => {
+      const config = await initializePaywallBootstrap();
+      setPaywallConfig(config);
+      if (isDevelopment) {
+        console.log('[Paywall bootstrap]', config);
+      }
+    })();
   }, []);
 
   // Format time remaining until reset
@@ -630,14 +640,29 @@ function App() {
 
         {/* Presentation Limit Notification */}
         {status.stage === 'idle' && remaining && (
-          (remaining.hourly === 0 || remaining.monthly === 0) && (
-            <div className="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm font-semibold flex items-center gap-2">
-              <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" /></svg>
-              {remaining.hourly === 0 && (
-                <span>{t('alerts.hourlyLimit')}</span>
-              )}
-              {remaining.monthly === 0 && (
-                <span>{t('alerts.monthlyLimit', { resetDate: formatResetDate(nextReset?.monthly ?? null) })}</span>
+          // Display the limit popup if hourly limit is hit (and not removed), 
+          // or monthly limit is hit
+          (
+            (remaining.monthly === 0) || 
+            (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
+          ) && (
+            <div className="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm font-semibold flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <svg className="w-5 h-5 text-red-500 min-w-max" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" /></svg>
+                {remaining.monthly === 0 ? (
+                  <span>{t('alerts.monthlyLimit', { resetDate: formatResetDate(nextReset?.monthly ?? null) })}</span>
+                ) : (
+                  <span>{t('alerts.hourlyLimit')}</span>
+                )}
+              </div>
+              
+              {remaining.monthly === 0 && paywallConfig?.enabled && (
+                <button
+                  onClick={() => openMonetizePaywall(paywallConfig)}
+                  className="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded text-sm whitespace-nowrap transition-colors"
+                >
+                  Upgrade to Premium
+                </button>
               )}
             </div>
           )
@@ -731,15 +756,31 @@ function App() {
             {/* Generate Button */}
             <div className="relative group">
               <button
-                onClick={handleGenerate}
+                onClick={() => {
+                  // Trigger paywall if config is enabled and monthly limit is empty
+                  if (remaining && remaining.monthly === 0 && paywallConfig?.enabled) {
+                    openMonetizePaywall(paywallConfig);
+                    return;
+                  }
+                  handleGenerate();
+                }}
                 disabled={
                   ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
                   !inputText.trim() ||
-                  !!(remaining && (remaining.hourly === 0 || remaining.monthly === 0))
+                  !!(remaining && (
+                    (remaining.monthly === 0 && !paywallConfig?.enabled) ||
+                    (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
+                  ))
                 }
                 className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap w-64 text-center"
               >
-                <span className="text-base">{(status.stage === 'idle' || status.stage === 'downloaded') ? t('buttons.generate') : t('buttons.processing')}</span>
+                <span className="text-base">
+                  {remaining && remaining.monthly === 0 && paywallConfig?.enabled 
+                    ? 'Upgrade to Generate' 
+                    : (status.stage === 'idle' || status.stage === 'downloaded') 
+                      ? t('buttons.generate') 
+                      : t('buttons.processing')}
+                </span>
               </button>
               
               {/* Tooltip for disabled button */}
