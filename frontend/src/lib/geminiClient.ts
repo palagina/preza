@@ -174,4 +174,108 @@ export class GeminiClient {
       throw new Error(i18n.t('errors.genericError', { details: errorDetails }));
     }
   }
+
+  /**
+   * Generate a presentation using a backend .pptx template.
+   * Sends the same inputs as generateSlidesFromText but with mode="template".
+   * Returns a binary .pptx blob ready for download.
+   */
+  async generateWithTemplate(
+    text: string,
+    images: string[] | undefined,
+    templateId: string,
+    fileName?: string,
+    imageNames?: string[],
+    language?: string,
+    themeId?: string
+  ): Promise<{ blob: Blob; filename: string; hourlyLeft?: number; monthlyLeft?: number }> {
+    const hasImages = !!(images && images.length > 0);
+    const imageCount = hasImages ? images!.length : 0;
+
+    const installationId = await getOrCreateInstallationId();
+
+    const requestBody = {
+      mode: 'template',
+      templateId,
+      text,
+      images: images || [],
+      hasImages,
+      imageCount,
+      fileName: fileName || undefined,
+      imageNames: imageNames || undefined,
+      language: language || 'en',
+      themeId: themeId || undefined,
+    };
+
+    const payloadSize = new Blob([JSON.stringify(requestBody)]).size;
+    if (payloadSize > 10 * 1024 * 1024) {
+      throw new Error(i18n.t('errors.requestTooLargeSimple'));
+    }
+
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(i18n.t('errors.timeout'))), 120000)
+    );
+
+    const fetchPromise = fetch(`${BACKEND_URL}/api/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-installation-id': installationId,
+      },
+      body: JSON.stringify(requestBody),
+    });
+
+    try {
+      const response = await Promise.race([fetchPromise, timeoutPromise]) as Response;
+      const contentType = response.headers.get('content-type') || '';
+
+      // Non-binary response means an error or legacy fallback — parse as JSON
+      if (!contentType.includes('vnd.openxmlformats')) {
+        const data = await response.json();
+
+        if (response.status === 429) {
+          throw new Error(data.message || i18n.t('errors.rateLimitExceeded', { minutes: 0, plural: 's' }));
+        }
+        if (response.status === 400) {
+          throw new Error(data.error || data.message || i18n.t('errors.invalidRequest'));
+        }
+        if (response.status === 503) {
+          throw new Error(data.error || data.message || i18n.t('errors.serviceUnavailable'));
+        }
+        if (response.status >= 500) {
+          throw new Error(data.error || data.message || i18n.t('errors.serverError'));
+        }
+        // JSON fallback (templateFallback: true) — treat as error so user retries
+        throw new Error('Template generation failed. Please try again.');
+      }
+
+      const blob = await response.blob();
+
+      // Extract filename from Content-Disposition header
+      const disposition = response.headers.get('content-disposition') || '';
+      const match = disposition.match(/filename="([^"]+)"/);
+      const filename = match ? match[1] : 'presentation.pptx';
+
+      const hourlyLeftRaw  = response.headers.get('x-hourly-left');
+      const monthlyLeftRaw = response.headers.get('x-monthly-left');
+
+      return {
+        blob,
+        filename,
+        hourlyLeft:  hourlyLeftRaw  != null ? parseInt(hourlyLeftRaw,  10) : undefined,
+        monthlyLeft: monthlyLeftRaw != null ? parseInt(monthlyLeftRaw, 10) : undefined,
+      };
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message.includes('fetch') || error.message.includes('Failed to fetch')) {
+          throw new Error(i18n.t('errors.noConnection'));
+        }
+        if (error.message.includes('timeout') || error.message.includes('timed out')) {
+          throw new Error(i18n.t('errors.timeoutRetry'));
+        }
+        throw error;
+      }
+      throw new Error(String(error));
+    }
+  }
 }

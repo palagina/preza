@@ -33,10 +33,28 @@ function App() {
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
   const [selectedTheme, setSelectedTheme] = useState<string>('modern');
+  const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null);
   const [paywallConfig, setPaywallConfig] = useState<PaywallBootstrapConfig | null>(null);
-  
+
   // Check if running in development mode (for conditional theme passing)
   const isDevelopment = import.meta.env.MODE === 'development' || window.location.hostname === 'localhost';
+
+  // Available templates — extend as new templates are added
+  const TEMPLATES: { id: string; name: string }[] = [
+    { id: 'presentation_generator_v1', name: 'Default' },
+  ];
+
+  // Trigger a browser download from a Blob
+  const triggerBlobDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  };
 
   // Fetch limits using limitsUtil
   const fetchLimits = async () => {
@@ -547,6 +565,52 @@ function App() {
       // Parse files
       const { combinedText, allImages, documentFiles, imageFiles } = await parseUploadedFiles();
 
+      // ── Template mode ──────────────────────────────────────────────────────
+      if (selectedTemplate) {
+        setStatus({ stage: 'generating', statusKey: 'generating', progress: 40 });
+
+        // Animate progress while backend works
+        let prog = 42;
+        const progressInterval = setInterval(() => {
+          if (prog < 88) { prog += 2; setStatus({ stage: 'generating', statusKey: 'generating', progress: prog }); }
+        }, 600);
+
+        let templateResult;
+        try {
+          const geminiClient = new GeminiClient();
+          templateResult = await geminiClient.generateWithTemplate(
+            combinedText,
+            allImages.length > 0 ? allImages : undefined,
+            selectedTemplate,
+            documentFiles.length > 0 ? documentFiles.join(', ') : undefined,
+            imageFiles.length > 0 ? imageFiles : undefined,
+            i18n.language,
+            isDevelopment ? selectedTheme : undefined
+          );
+        } finally {
+          clearInterval(progressInterval);
+        }
+
+        setStatus({ stage: 'generating', statusKey: 'finalizingPresentation', progress: 95 });
+        await new Promise(resolve => setTimeout(resolve, 300));
+
+        triggerBlobDownload(templateResult.blob, templateResult.filename);
+
+        setFiles([]);
+        setInputText('');
+        if (templateResult.hourlyLeft !== undefined && templateResult.monthlyLeft !== undefined) {
+          setRemaining({ hourly: templateResult.hourlyLeft, monthly: templateResult.monthlyLeft });
+        }
+        setStatus({ stage: 'downloaded', statusKey: 'downloaded', progress: 100 });
+
+        if (!import.meta.env.DEV) {
+          setTimeout(() => setShowFeedbackPopup(true), 1500);
+        }
+        clearTimeout(timeoutId);
+        return;
+      }
+
+      // ── Legacy mode (PptxGenJS) ────────────────────────────────────────────
       // Generate slides with AI
       const geminiResponse = await generateSlidesWithAI(
         combinedText,
@@ -752,6 +816,52 @@ function App() {
                 </div>
               </div>
             )}
+
+            {/* Template Selector */}
+            <div>
+              <label className="block text-base font-bold text-white mb-3">
+                {t('inputs.template') || 'Template'}
+              </label>
+              <div className="flex gap-3 flex-wrap">
+                {/* "None" option — keep legacy PptxGenJS flow */}
+                <button
+                  onClick={() => setSelectedTemplate(null)}
+                  disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
+                  className={`flex flex-col items-center p-2 rounded-xl border-2 transition-all bg-white ${
+                    selectedTemplate === null
+                      ? 'border-violet-500 shadow-lg ring-2 ring-violet-300'
+                      : 'border-emerald-300 hover:border-emerald-400'
+                  } disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  <div className="w-20 h-14 bg-gray-100 rounded-lg mb-1.5 flex items-center justify-center">
+                    <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42" />
+                    </svg>
+                  </div>
+                  <span className="text-xs font-semibold text-gray-900">Custom</span>
+                </button>
+
+                {/* Template cards */}
+                {TEMPLATES.map(tpl => (
+                  <button
+                    key={tpl.id}
+                    onClick={() => setSelectedTemplate(tpl.id)}
+                    disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
+                    className={`flex flex-col items-center p-2 rounded-xl border-2 transition-all bg-white ${
+                      selectedTemplate === tpl.id
+                        ? 'border-violet-500 shadow-lg ring-2 ring-violet-300'
+                        : 'border-emerald-300 hover:border-emerald-400'
+                    } disabled:opacity-50 disabled:cursor-not-allowed`}
+                  >
+                    {/* Thumbnail placeholder — replace src with real image later */}
+                    <div className="w-20 h-14 bg-gray-100 rounded-lg mb-1.5 overflow-hidden flex items-center justify-center">
+                      <span className="text-gray-400 text-xs text-center leading-tight px-1">No preview</span>
+                    </div>
+                    <span className="text-xs font-semibold text-gray-900">{tpl.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Generate Button */}
             <div className="relative group">
