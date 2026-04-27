@@ -1,0 +1,73 @@
+{
+  "templateId": "presentation_generator_v1",
+  "file": "navy_theme.pptx",
+  "slideWidth_in": 13.33,
+  "slideHeight_in": 7.5,
+  "layouts": {
+    "title_slide": {
+      "layoutIndex": 1,
+      "layoutName": "TITLE",
+      "title": { "idx": 0, "type": "CENTER_TITLE", "left": 0.75, "top": 2.33, "width": 8.5, "height": 1.61 },
+      "subtitle": { "idx": 1, "type": "SUBTITLE", "left": 1.5, "top": 4.25, "width": 7.0, "height": 1.92 }
+    },
+    "bullet_points": {
+      "layoutIndex": 2,
+      "layoutName": "OBJECT",
+      "title": { "idx": 0, "type": "TITLE", "left": 0.5, "top": 0.3, "width": 9.0, "height": 1.25 },
+      "body": { "idx": 1, "type": "BODY", "left": 0.5, "top": 1.75, "width": 9.0, "height": 4.95 }
+    },
+    "bullet_points_half": {
+      "layoutIndex": 2,
+      "layoutName": "OBJECT",
+      "title": { "idx": 0, "type": "TITLE", "left": 0.5, "top": 0.3, "width": 9.0, "height": 1.25 },
+      "body": { "idx": 1, "type": "BODY", "left": 0.5, "top": 1.75, "width": 9.0, "height": 4.95 }
+    },
+    "two_column": {
+      "layoutIndex": 4,
+      "layoutName": "TWO_OBJECTS",
+      "title": { "idx": 0, "type": "TITLE", "left": 0.5, "top": 0.3, "width": 9.0, "height": 1.25 },
+      "left": { "idx": 1, "type": "BODY", "left": 0.5, "top": 1.75, "width": 4.42, "height": 4.95 },
+      "right": { "idx": 2, "type": "BODY", "left": 5.08, "top": 1.75, "width": 4.42, "height": 4.95 }
+    },
+    "quote": {
+      "layoutIndex": 2,
+      "layoutName": "OBJECT",
+      "note": "No dedicated quote layout — uses OBJECT with italic/centered styling applied in code",
+      "title": { "idx": 0, "type": "TITLE", "left": 0.5, "top": 0.3, "width": 9.0, "height": 1.25 },
+      "body": { "idx": 1, "type": "BODY", "left": 0.5, "top": 1.75, "width": 9.0, "height": 4.95 },
+      "styledInCode": true
+    },
+    "big_number": {
+      "layoutIndex": 2,
+      "layoutName": "OBJECT",
+      "title": { "idx": 0, "type": "TITLE", "left": 0.5, "top": 0.3, "width": 9.0, "height": 1.25 },
+      "body": { "idx": 1, "type": "BODY", "left": 0.5, "top": 1.75, "width": 9.0, "height": 4.95 },
+      "bigNumberMode": true
+    },
+    "image_text": {
+      "layoutIndex": 8,
+      "layoutName": "PICTURE_WITH_CAPTION_TEXT",
+      "title": { "idx": 0, "type": "TITLE", "left": 1.96, "top": 5.25, "width": 6.0, "height": 0.62 },
+      "image": { "idx": 2, "type": "PICTURE", "left": 1.96, "top": 0.67, "width": 6.0, "height": 4.5 },
+      "body": { "idx": 1, "type": "BODY", "left": 1.96, "top": 5.87, "width": 6.0, "height": 0.88 },
+      "note": "Default layout has picture on top, caption below. generate.py should reposition: picture left, text right."
+    },
+    "image_full": {
+      "layoutIndex": 0,
+      "layoutName": "BLANK",
+      "programmatic": true,
+      "note": "No placeholders. Image, overlay, and title are added programmatically at full slide dimensions (13.33 x 7.5 in)."
+    },
+    "conclusion": {
+      "layoutIndex": 2,
+      "layoutName": "OBJECT",
+      "title": { "idx": 0, "type": "TITLE", "left": 0.5, "top": 0.3, "width": 9.0, "height": 1.25 },
+      "body": { "idx": 1, "type": "BODY", "left": 0.5, "top": 1.75, "width": 9.0, "height": 4.95 }
+    },
+    "questions": {
+      "layoutIndex": 3,
+      "layoutName": "SECTION_HEADER",
+      "title": { "idx": 0, "type": "TITLE", "left": 0.79, "top": 4.82, "width": 8.5, "height": 1.49 }
+    }
+  }
+}

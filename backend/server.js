@@ -7,6 +7,12 @@ import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
 import { MongoClient } from 'mongodb';
 import { searchImage, downloadImageAsBase64 } from './imageService.js';
+import { execFile } from 'child_process';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 dotenv.config();
 
@@ -1973,6 +1979,72 @@ app.post('/api/generate', async (req, res) => {
     });
     console.log('─'.repeat(80) + '\n');
     
+    // ── Template mode: call Python subprocess and return binary PPTX ──────────
+    const requestMode = req.body.mode;
+    const templateId  = req.body.templateId && typeof req.body.templateId === 'string'
+      ? sanitizeString(req.body.templateId, 100)
+      : null;
+
+    if (requestMode === 'template' && templateId) {
+      const isKnownTemplate = AVAILABLE_TEMPLATES.some(t => t.id === templateId);
+      if (!isKnownTemplate) {
+        return res.status(400).json({ error: `Unknown templateId: "${templateId}"` });
+      }
+
+      const pythonPayload = {
+        templateId,
+        slides: parsedResponse.slides
+      };
+
+      console.log(`[Template] 🐍 Calling Python subprocess for template "${templateId}" with ${pythonPayload.slides.length} slides`);
+      const t0 = Date.now();
+
+      let pptxBuffer;
+      try {
+        pptxBuffer = await generatePptxFromTemplate(pythonPayload);
+      } catch (pyErr) {
+        console.error('[Template] ❌ Python subprocess failed:', pyErr.message);
+        // Fall through to legacy JSON response so the frontend can still render
+        console.warn('[Template] ⚠️  Falling back to legacy JSON response');
+
+        const legacyResponse = {
+          success: true,
+          slides: parsedResponse.slides,
+          theme: parsedResponse.theme,
+          themeId: parsedResponse.themeId,
+          templateFallback: true
+        };
+        if (shouldTrack) {
+          legacyResponse.remaining = { hourlyLeft: installationCheck.hourlyLeft, monthlyLeft: installationCheck.monthlyLeft };
+          legacyResponse.used = { hourlyUsed: installationCheck.hourlyUsed, monthlyUsed: installationCheck.monthlyUsed };
+          legacyResponse.nextHourlyReset = installationCheck.nextHourlyReset;
+          legacyResponse.nextMonthlyReset = installationCheck.nextMonthlyReset;
+        }
+        if (res.headersSent) return;
+        return res.status(200).json(legacyResponse);
+      }
+
+      const elapsed = Date.now() - t0;
+      console.log(`[Template] ✅ PPTX generated in ${elapsed}ms, size=${pptxBuffer.length} bytes`);
+
+      const presentationTitle = parsedResponse.slides[0]?.title || 'presentation';
+      const safeFilename = presentationTitle
+        .replace(/[^a-zA-Z0-9\s\-_]/g, '')
+        .trim()
+        .replace(/\s+/g, '_')
+        .substring(0, 80) || 'presentation';
+
+      if (res.headersSent) return;
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}.pptx"`);
+      if (shouldTrack) {
+        res.setHeader('X-Hourly-Left',  String(installationCheck.hourlyLeft));
+        res.setHeader('X-Monthly-Left', String(installationCheck.monthlyLeft));
+      }
+      return res.status(200).send(pptxBuffer);
+    }
+
+    // ── Legacy mode: return JSON for frontend PptxGenJS rendering ────────────
     const response = {
       success: true,
       slides: parsedResponse.slides,
@@ -2023,6 +2095,62 @@ app.post('/api/generate', async (req, res) => {
       message: sanitizeErrorMessage(error),
     });
   }
+});
+
+// ─── Template generation helpers ─────────────────────────────────────────────
+
+const PPT_TEMPLATES_DIR = path.resolve(__dirname, '..', 'ppt-templates');
+const PYTHON_GENERATE_SCRIPT = path.join(PPT_TEMPLATES_DIR, 'generate.py');
+const PYTHON_BIN = process.env.PYTHON_BIN || 'python3';
+const PYTHON_GENERATE_TIMEOUT_MS = 30000; // 30 seconds
+
+/**
+ * Call ppt-templates/generate.py as a subprocess.
+ * Passes the payload as JSON on stdin, reads binary .pptx from stdout.
+ * @param {object} payload  - { templateId, slides[] }
+ * @returns {Promise<Buffer>} - raw .pptx bytes
+ */
+function generatePptxFromTemplate(payload) {
+  return new Promise((resolve, reject) => {
+    const input = JSON.stringify(payload);
+    const timeoutHandle = setTimeout(() => {
+      child.kill('SIGTERM');
+      reject(new Error('Python subprocess timed out after 30s'));
+    }, PYTHON_GENERATE_TIMEOUT_MS);
+
+    const child = execFile(
+      PYTHON_BIN,
+      [PYTHON_GENERATE_SCRIPT],
+      { maxBuffer: 50 * 1024 * 1024 }, // 50MB – generous for large PPTX
+      (err, stdout, stderr) => {
+        clearTimeout(timeoutHandle);
+        if (stderr) {
+          console.log('[Python]', stderr.trim());
+        }
+        if (err) {
+          return reject(new Error(`Python subprocess failed (exit ${err.code}): ${stderr || err.message}`));
+        }
+        resolve(Buffer.from(stdout, 'binary'));
+      }
+    );
+
+    child.stdin.write(input);
+    child.stdin.end();
+  });
+}
+
+// Template catalogue — extend as more templates are added
+const AVAILABLE_TEMPLATES = [
+  {
+    id: 'presentation_generator_v1',
+    name: 'Default',
+    description: 'Clean professional template'
+  }
+];
+
+// GET /api/templates — returns the list of available templates
+app.get('/api/templates', (req, res) => {
+  return res.status(200).json({ templates: AVAILABLE_TEMPLATES });
 });
 
 app.listen(PORT, () => {

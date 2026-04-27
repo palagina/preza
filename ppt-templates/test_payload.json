@@ -1,0 +1,78 @@
+{
+  "templateId": "presentation_generator_v1",
+  "slides": [
+    {
+      "layout": "title_slide",
+      "title": "AI in Healthcare",
+      "content": ["How machine learning is transforming medicine"],
+      "speakerNotes": "Welcome to the presentation. Today we'll cover how AI is changing healthcare."
+    },
+    {
+      "layout": "bullet_points",
+      "title": "Key Benefits",
+      "content": [
+        "Faster and more accurate diagnosis using deep learning models",
+        "Reduced healthcare costs through automation of routine tasks",
+        "Personalised treatment plans based on patient data",
+        "Early detection of diseases like cancer and diabetes",
+        "24/7 availability through AI-powered virtual assistants"
+      ],
+      "speakerNotes": "These five benefits represent the biggest impact areas of AI in clinical settings."
+    },
+    {
+      "layout": "two_column",
+      "title": "AI vs Traditional Diagnosis",
+      "content": [
+        "AI: Analyses millions of records in seconds",
+        "AI: Consistent accuracy without fatigue",
+        "AI: Detects subtle patterns invisible to humans",
+        "Traditional: Human intuition and experience",
+        "Traditional: Contextual patient relationship",
+        "Traditional: Ethical accountability"
+      ],
+      "speakerNotes": "Left column shows AI advantages, right column highlights what traditional medicine still does better."
+    },
+    {
+      "layout": "big_number",
+      "title": "Diagnostic Accuracy",
+      "content": ["94%", "Diagnostic Accuracy", "in detecting breast cancer vs 88% for radiologists"],
+      "speakerNotes": "A Stanford study showed AI outperformed radiologists at detecting breast cancer."
+    },
+    {
+      "layout": "quote",
+      "title": "Expert Perspective",
+      "content": [
+        "AI will not replace doctors, but doctors who use AI will replace those who don't.",
+        "Dr. Eric Topol"
+      ],
+      "speakerNotes": "Dr. Eric Topol is a cardiologist and digital medicine researcher at Scripps Research."
+    },
+    {
+      "layout": "bullet_points_half",
+      "title": "Current Limitations",
+      "content": [
+        "Bias in training data can lead to unequal outcomes",
+        "Regulatory approval is slow and complex",
+        "Lack of explainability in black-box models"
+      ],
+      "speakerNotes": "These challenges must be addressed before widespread clinical adoption."
+    },
+    {
+      "layout": "conclusion",
+      "title": "Key Takeaways",
+      "content": [
+        "AI dramatically improves diagnostic speed and accuracy",
+        "Human oversight remains essential for ethical decisions",
+        "Widespread adoption requires better regulation and data quality",
+        "The future of healthcare is human-AI collaboration"
+      ],
+      "speakerNotes": "Wrap up by emphasising collaboration over replacement."
+    },
+    {
+      "layout": "questions",
+      "title": "Questions?",
+      "content": [],
+      "speakerNotes": "Open the floor for questions. Thank the audience."
+    }
+  ]
+}
