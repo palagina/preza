@@ -31,6 +31,7 @@ import json
 import base64
 import io
 import argparse
+import re
 from pathlib import Path
 from PIL import Image
 
@@ -66,7 +67,7 @@ FS_QUOTE_TEXT    = Pt(28)   # the quote itself
 FS_QUOTE_ATTR    = Pt(18)   # attribution line
 FS_IMG_TITLE     = Pt(40)   # title overlay on image_full
 
-FALLBACK_LAYOUT  = "bullet_points"
+FALLBACK_LAYOUT  = "title_and_content"
 
 
 # ─── Utilities ────────────────────────────────────────────────────────────────
@@ -201,6 +202,17 @@ def render_title_slide(prs: Presentation, slide_data: dict, layout_cfg: dict):
     template_layout = prs.slide_layouts[layout_cfg["layoutIndex"]]
     slide = prs.slides.add_slide(template_layout)
 
+    # Optional full-slide background image (behind placeholders)
+    if slide_data.get("backgroundImage") and slide_data.get("imageData"):
+        img_stream = decode_image(slide_data.get("imageData"))
+        bg = slide.shapes.add_picture(
+            img_stream,
+            Inches(0), Inches(0),
+            width=Inches(SLIDE_W),
+            height=Inches(SLIDE_H),
+        )
+        send_to_back(slide, bg)
+
     title   = slide_data.get("title", "")
     content = slide_data.get("content") or []
     subtitle = content[0] if content else ""
@@ -254,6 +266,145 @@ def render_two_column(prs: Presentation, slide_data: dict, layout_cfg: dict):
     return slide
 
 
+def render_section_header(prs: Presentation, slide_data: dict, layout_cfg: dict):
+    """SECTION HEADER layout — large centred title + optional subtitle body."""
+    template_layout = prs.slide_layouts[layout_cfg["layoutIndex"]]
+    slide = prs.slides.add_slide(template_layout)
+
+    # Optional full-slide background image (behind placeholders)
+    if slide_data.get("backgroundImage") and slide_data.get("imageData"):
+        img_stream = decode_image(slide_data.get("imageData"))
+        bg = slide.shapes.add_picture(
+            img_stream,
+            Inches(0), Inches(0),
+            width=Inches(SLIDE_W),
+            height=Inches(SLIDE_H),
+        )
+        send_to_back(slide, bg)
+
+    title   = slide_data.get("title", "")
+    content = slide_data.get("content") or []
+    subtitle = content[0] if content else ""
+
+    title_ph = slide.placeholders[layout_cfg["title"]["idx"]]
+    set_placeholder_text(title_ph, title)
+
+    if "body" in layout_cfg:
+        body_ph = slide.placeholders[layout_cfg["body"]["idx"]]
+        set_placeholder_text(body_ph, subtitle)
+
+    return slide
+
+
+def render_comparison(prs: Presentation, slide_data: dict, layout_cfg: dict):
+    """COMPARISON layout — title + left header/body + right header/body.
+    content split at midpoint; first item of each half is the sub-header."""
+    template_layout = prs.slide_layouts[layout_cfg["layoutIndex"]]
+    slide = prs.slides.add_slide(template_layout)
+
+    title   = slide_data.get("title", "")
+    content = slide_data.get("content") or []
+
+    half       = (len(content) + 1) // 2
+    left_half  = content[:half]
+    right_half = content[half:]
+
+    left_header  = left_half[0] if left_half else ""
+    left_items   = left_half[1:] if len(left_half) > 1 else [""]
+    right_header = right_half[0] if right_half else ""
+    right_items  = right_half[1:] if len(right_half) > 1 else [""]
+
+    set_placeholder_text(slide.placeholders[layout_cfg["title"]["idx"]], title)
+    set_placeholder_text(slide.placeholders[layout_cfg["left_header"]["idx"]], left_header)
+    set_placeholder_bullets(slide.placeholders[layout_cfg["left_body"]["idx"]], left_items)
+    set_placeholder_text(slide.placeholders[layout_cfg["right_header"]["idx"]], right_header)
+    set_placeholder_bullets(slide.placeholders[layout_cfg["right_body"]["idx"]], right_items)
+
+    return slide
+
+
+def render_content_with_caption(prs: Presentation, slide_data: dict, layout_cfg: dict):
+    """CONTENT WITH CAPTION layout — title + large content area (right) + caption body (left).
+    content[0] = caption text for left body (1-3 sentences)
+    content[1] OR content[1:] = right content (single paragraph or bullet list)"""
+    template_layout = prs.slide_layouts[layout_cfg["layoutIndex"]]
+    slide = prs.slides.add_slide(template_layout)
+
+    title   = slide_data.get("title", "")
+    content = slide_data.get("content") or []
+
+    body_use_image = bool(slide_data.get("bodyUseImage"))
+    image_data = slide_data.get("imageData")
+
+    caption     = content[0] if content else ""
+    body_items  = content[1:] if len(content) > 1 else []
+
+    set_placeholder_text(slide.placeholders[layout_cfg["title"]["idx"]], title)
+    set_placeholder_text(slide.placeholders[layout_cfg["body"]["idx"]], caption)
+    
+    # Right side content: if single item, render as text; if multiple, render as bullets
+    right_ph = slide.placeholders[layout_cfg["content"]["idx"]]
+    fallback_text = caption or title
+
+    # Special fallback: caption text (left) + image in body area (right)
+    if body_use_image:
+        if image_data:
+            # Keep placeholder non-empty to avoid PPT's default prompt text.
+            set_placeholder_text(right_ph, "\u00A0")
+
+            img_stream = decode_image(image_data)
+
+            # Fit image into the placeholder box (contain / aspect-fit)
+            box_left_in = right_ph.left / 914400
+            box_top_in = right_ph.top / 914400
+            box_w_in = right_ph.width / 914400
+            box_h_in = right_ph.height / 914400
+
+            lo, to, w, h = fit_image_contain(img_stream, box_w_in, box_h_in)
+            slide.shapes.add_picture(
+                img_stream,
+                Inches(box_left_in + lo),
+                Inches(box_top_in + to),
+                Inches(w),
+                Inches(h),
+            )
+
+            return slide
+
+        # If we couldn't fetch an image, leave the right side visually blank (but non-empty).
+        set_placeholder_text(right_ph, "\u00A0")
+        return slide
+
+    if len(body_items) == 1:
+        text = str(body_items[0]).strip()
+        if text:
+            lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+            bullet_like = [ln for ln in lines if re.match(r'^[•\-*]\s+\S', ln)]
+            # If the body is encoded as a bullet list inside a single string, render it as bullets.
+            if len(bullet_like) >= 2:
+                items = [re.sub(r'^[•\-*]\s+', '', ln).strip() for ln in bullet_like]
+                items = [it for it in items if it]
+                if items:
+                    set_placeholder_bullets(right_ph, items)
+                else:
+                    set_placeholder_text(right_ph, fallback_text)
+            else:
+                set_placeholder_text(right_ph, text)
+        else:
+            set_placeholder_text(right_ph, fallback_text)
+    elif len(body_items) > 1:
+        items = [str(item).strip() for item in body_items if str(item).strip()]
+        if items:
+            set_placeholder_bullets(right_ph, items)
+        else:
+            set_placeholder_text(right_ph, fallback_text)
+    else:
+        # Safety net: never leave the placeholder untouched
+        set_placeholder_text(right_ph, fallback_text)
+
+    return slide
+
+
 def render_quote(prs: Presentation, slide_data: dict, layout_cfg: dict):
     """
     OBJECT layout — large italic quote in body, attribution in title.
@@ -299,122 +450,79 @@ def render_quote(prs: Presentation, slide_data: dict, layout_cfg: dict):
 
 def render_big_number(prs: Presentation, slide_data: dict, layout_map: dict):
     """
-    Programmatic on BLANK layout — giant centred number with label and description.
-    content[0] = number (e.g. "42" or "95%")
-    content[1] = short label (e.g. "Active Users")
-    content[2] = description/context (optional)
+    Big Number layout (layoutIndex 9) — uses the template's dedicated big_number layout.
+    content[0] = top title text (e.g. "Owners Report Higher Well-being")
+    content[1] = number (e.g. "42" or "95%")
+    content[2] = bottom description/context (e.g. "from feline companionship")
     """
-    blank_idx = layout_map["image_full"]["layoutIndex"]   # reuse the BLANK layout
-    slide = prs.slides.add_slide(prs.slide_layouts[blank_idx])
+    layout_cfg = layout_map["big_number"]
+    template_layout = prs.slide_layouts[layout_cfg["layoutIndex"]]
+    slide = prs.slides.add_slide(template_layout)
 
     content     = slide_data.get("content") or []
-    number      = content[0] if len(content) > 0 else "?"
-    label       = content[1] if len(content) > 1 else slide_data.get("title", "")
+    title_text  = content[0] if len(content) > 0 else slide_data.get("title", "")
+    number      = content[1] if len(content) > 1 else "?"
     description = content[2] if len(content) > 2 else ""
 
-    # Giant number — centred vertically in upper two-thirds
-    num_box = slide.shapes.add_textbox(
-        Inches(1.0), Inches(1.2), Inches(SLIDE_W - 2.0), Inches(3.2)
-    )
-    tf = num_box.text_frame
-    tf.word_wrap = False
-    p = tf.paragraphs[0]
-    p.alignment = PP_ALIGN.CENTER
-    run = p.add_run()
-    run.text = number
-    run.font.size = FS_BIG_NUMBER
-    run.font.bold = True
-    run.font.color.rgb = COLOR_TEXT_DARK
+    # idx 10 = Number placeholder (large, positioned at top) - but we'll put title here for top position
+    top_ph = slide.placeholders[layout_cfg["number"]["idx"]]
+    set_placeholder_text(top_ph, title_text, bold=True, font_size=Pt(32), alignment=PP_ALIGN.CENTER)
 
-    # Label below number
-    lbl_box = slide.shapes.add_textbox(
-        Inches(1.0), Inches(4.5), Inches(SLIDE_W - 2.0), Inches(1.1)
-    )
-    tf = lbl_box.text_frame
-    tf.word_wrap = True
-    p = tf.paragraphs[0]
-    p.alignment = PP_ALIGN.CENTER
-    run = p.add_run()
-    run.text = label
-    run.font.size = FS_BIG_LABEL
-    run.font.bold = True
-    run.font.color.rgb = COLOR_TEXT_DARK
+    # idx 0 = Title placeholder (middle position) - we'll put the big number here
+    number_ph = slide.placeholders[layout_cfg["title"]["idx"]]
+    set_placeholder_text(number_ph, number, bold=True, font_size=FS_BIG_NUMBER, alignment=PP_ALIGN.CENTER)
 
-    # Optional description
+    # idx 2 = Subtitle/description (positioned at bottom)
     if description:
-        sub_box = slide.shapes.add_textbox(
-            Inches(1.0), Inches(5.7), Inches(SLIDE_W - 2.0), Inches(1.1)
-        )
-        tf = sub_box.text_frame
-        tf.word_wrap = True
-        p = tf.paragraphs[0]
-        p.alignment = PP_ALIGN.CENTER
-        run = p.add_run()
-        run.text = description
-        run.font.size = FS_BIG_SUB
-        run.font.color.rgb = COLOR_TEXT_MID
+        subtitle_ph = slide.placeholders[layout_cfg["subtitle"]["idx"]]
+        set_placeholder_text(subtitle_ph, description)
 
     return slide
 
 
 def render_image_text(prs: Presentation, slide_data: dict, layout_map: dict):
     """
-    Programmatic on BLANK layout — image on left half, title+bullets on right half.
+    Picture with Caption layout (layoutIndex 12) — title+body on left, picture placeholder on right.
     Falls back to bullet_points if no imageData present.
     """
     image_data = slide_data.get("imageData")
     if not image_data:
-        print(f"  Warning: image_text slide '{slide_data.get('title', '')}' has no imageData — falling back to bullet_points", file=sys.stderr)
-        return render_bullet_slide(prs, slide_data, layout_map["bullet_points"])
+        print(f"  Warning: picture_with_caption slide '{slide_data.get('title', '')}' has no imageData — falling back to title_and_content", file=sys.stderr)
+        return render_bullet_slide(prs, slide_data, layout_map["title_and_content"])
 
-    blank_idx = layout_map["image_full"]["layoutIndex"]
-    slide = prs.slides.add_slide(prs.slide_layouts[blank_idx])
+    layout_cfg = layout_map.get(slide_data.get("layout", "picture_with_caption"), layout_map["picture_with_caption"])
+    template_layout = prs.slide_layouts[layout_cfg["layoutIndex"]]
+    slide = prs.slides.add_slide(template_layout)
 
     title   = slide_data.get("title", "")
     content = slide_data.get("content") or []
 
-    # ── Left: image ──────────────────────────────────────────────────────────
-    IMG_LEFT = 0.3
-    IMG_TOP  = 0.3
-    IMG_W    = 6.2
-    IMG_H    = SLIDE_H - 0.6   # 6.9"
+    # Title placeholder (top-left)
+    title_ph = slide.placeholders[layout_cfg["title"]["idx"]]
+    set_placeholder_text(title_ph, title)
 
+    # Body placeholder (below title, left side)
+    body_ph = slide.placeholders[layout_cfg["body"]["idx"]]
+    set_placeholder_bullets(body_ph, content if content else [""])
+
+    # Picture placeholder (right side) — insert image
+    img_ph = slide.placeholders[layout_cfg["image"]["idx"]]
     img_stream = decode_image(image_data)
-    lo, to, fit_w, fit_h = fit_image_contain(img_stream, IMG_W, IMG_H)
-    img_stream.seek(0)
-    slide.shapes.add_picture(
-        img_stream,
-        Inches(IMG_LEFT + lo), Inches(IMG_TOP + to),
-        Inches(fit_w), Inches(fit_h)
-    )
 
-    # ── Right: title + bullets ────────────────────────────────────────────────
-    TXT_LEFT  = IMG_LEFT + IMG_W + 0.4    # ≈ 6.9"
-    TXT_WIDTH = SLIDE_W - TXT_LEFT - 0.3  # ≈ 6.13"
-
-    title_box = slide.shapes.add_textbox(
-        Inches(TXT_LEFT), Inches(0.4), Inches(TXT_WIDTH), Inches(1.1)
-    )
-    tf = title_box.text_frame
-    tf.word_wrap = True
-    p = tf.paragraphs[0]
-    run = p.add_run()
-    run.text = title
-    run.font.size = FS_TITLE_PROG
-    run.font.bold = True
-    run.font.color.rgb = COLOR_TEXT_DARK
-
-    body_box = slide.shapes.add_textbox(
-        Inches(TXT_LEFT), Inches(1.7), Inches(TXT_WIDTH), Inches(5.5)
-    )
-    tf = body_box.text_frame
-    tf.word_wrap = True
-    for i, item in enumerate(content):
-        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        run = p.add_run()
-        run.text = f"\u2022 {item}"   # bullet character
-        run.font.size = FS_BODY_PROG
-        run.font.color.rgb = COLOR_TEXT_DARK
+    # Some templates expose the target as a generic SlidePlaceholder (OBJECT) rather than
+    # a PicturePlaceholder, in which case python-pptx doesn't provide insert_picture.
+    # Fall back to placing the image in the mapped box.
+    if hasattr(img_ph, "insert_picture"):
+        img_ph.insert_picture(img_stream)
+    else:
+        cfg = layout_cfg["image"]
+        slide.shapes.add_picture(
+            img_stream,
+            Inches(cfg["left"]),
+            Inches(cfg["top"]),
+            Inches(cfg["width"]),
+            Inches(cfg["height"]),
+        )
 
     return slide
 
@@ -426,11 +534,20 @@ def render_image_full(prs: Presentation, slide_data: dict, layout_map: dict):
     """
     image_data = slide_data.get("imageData")
     if not image_data:
-        print(f"  Warning: image_full slide '{slide_data.get('title', '')}' has no imageData — falling back to title_slide", file=sys.stderr)
+        print(f"  Warning: blank slide '{slide_data.get('title', '')}' has no imageData — falling back to title_slide", file=sys.stderr)
         return render_title_slide(prs, slide_data, layout_map["title_slide"])
 
-    blank_idx = layout_map["image_full"]["layoutIndex"]
+    blank_idx = layout_map["blank"]["layoutIndex"]
     slide = prs.slides.add_slide(prs.slide_layouts[blank_idx])
+
+    # Some templates don't have a truly blank layout. Remove placeholders so the
+    # programmatic image slide doesn't show "Click to add text" prompts.
+    for shp in list(slide.shapes):
+        try:
+            if shp.shape_type == MSO_SHAPE_TYPE.PLACEHOLDER:
+                slide.shapes._spTree.remove(shp._element)
+        except Exception:
+            continue
 
     title = slide_data.get("title", "")
 
@@ -462,14 +579,14 @@ def render_image_full(prs: Presentation, slide_data: dict, layout_map: dict):
     return slide
 
 
-def render_questions(prs: Presentation, slide_data: dict, layout_cfg: dict):
-    """SECTION_HEADER layout — large centred title only."""
+def render_title_only(prs: Presentation, slide_data: dict, layout_cfg: dict):
+    """TITLE ONLY layout — just a title, no content placeholder."""
     template_layout = prs.slide_layouts[layout_cfg["layoutIndex"]]
     slide = prs.slides.add_slide(template_layout)
 
-    title = slide_data.get("title") or "Questions?"
+    title = slide_data.get("title", "")
     title_ph = slide.placeholders[layout_cfg["title"]["idx"]]
-    set_placeholder_text(title_ph, title, bold=True)
+    set_placeholder_text(title_ph, title)
 
     return slide
 
@@ -478,29 +595,36 @@ def render_questions(prs: Presentation, slide_data: dict, layout_cfg: dict):
 
 # Layouts that route to a simple renderer taking (prs, slide_data, layout_cfg)
 SIMPLE_RENDERERS = {
-    "title_slide":        render_title_slide,
-    "bullet_points":      render_bullet_slide,
-    "bullet_points_half": render_bullet_slide,
-    "conclusion":         render_bullet_slide,
-    "two_column":         render_two_column,
-    "quote":              render_quote,
-    "questions":          render_questions,
+    "title_slide":              render_title_slide,
+    "title_and_content":        render_bullet_slide,
+    "1_title_and_content":      render_bullet_slide,
+    "section_header":           render_section_header,
+    "two_content":              render_two_column,
+    "1_two_content":            render_two_column,
+    "comparison":               render_comparison,
+    "1_comparison":             render_comparison,
+    "title_only":               render_title_only,
+    "content_with_caption":     render_content_with_caption,
+    "1_content_with_caption":   render_content_with_caption,
+    "quote":                    render_quote,
 }
 
 # Layouts that need the full layout_map (programmatic multi-layout access)
-PROGRAMMATIC_LAYOUTS = {"big_number", "image_text", "image_full"}
+PROGRAMMATIC_LAYOUTS = {"blank"}
 
 
 def render_slide(prs: Presentation, slide_data: dict, layout_map: dict):
     layout_type = slide_data.get("layout", FALLBACK_LAYOUT)
 
     if layout_type in PROGRAMMATIC_LAYOUTS:
-        if layout_type == "big_number":
-            return render_big_number(prs, slide_data, layout_map)
-        if layout_type == "image_text":
-            return render_image_text(prs, slide_data, layout_map)
-        if layout_type == "image_full":
+        if layout_type == "blank":
             return render_image_full(prs, slide_data, layout_map)
+
+    # big_number and picture_with_caption need layout_map for fallback access
+    if layout_type == "big_number":
+        return render_big_number(prs, slide_data, layout_map)
+    if layout_type in ("picture_with_caption", "1_picture_with_caption", "image_reverse", "1_image_reverse"):
+        return render_image_text(prs, slide_data, layout_map)
 
     if layout_type not in SIMPLE_RENDERERS:
         print(f"  Warning: unknown layout '{layout_type}', falling back to bullet_points", file=sys.stderr)

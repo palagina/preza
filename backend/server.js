@@ -7,7 +7,7 @@ import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
 import { MongoClient } from 'mongodb';
 import { searchImage, downloadImageAsBase64 } from './imageService.js';
-import { execFile } from 'child_process';
+import { spawn } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -1053,11 +1053,7 @@ app.post('/api/presentations', async (req, res) => {
   const installationId = req.headers['x-installation-id'];
   
   try {
-    const { fileName, themeId, slideCount } = req.body;
-    
-    if (!fileName) {
-      return res.status(400).json({ error: 'Missing required field: fileName' });
-    }
+    const { fileName, presentationTitle, themeId, slideCount } = req.body;
     
     if (!presentationsCollection) {
       return res.status(503).json({ error: 'Database not available' });
@@ -1065,7 +1061,7 @@ app.post('/api/presentations', async (req, res) => {
     
     // Insert presentation metadata only — no PPT file contents stored
     const presentation = {
-      fileName: sanitizeString(fileName, 500),
+      fileName: sanitizeString(fileName || presentationTitle || 'presentation', 500),
       themeId: sanitizeString(themeId, 50),
       slideCount: slideCount || 0,
       installationId: installationId || 'anonymous',
@@ -1503,15 +1499,6 @@ app.post('/api/generate', async (req, res) => {
       return new Promise(resolve => setTimeout(resolve, delay));
     };
 
-    // Extract themeId from request if provided (for development mode)
-    const requestedThemeId = req.body.themeId && typeof req.body.themeId === 'string' 
-      ? sanitizeString(req.body.themeId, 50) 
-      : undefined;
-
-    if (requestedThemeId) {
-      console.log(`[Dev Mode] Client requested theme: "${requestedThemeId}"`);
-    }
-
     const config = { hasImages: hasImages || false, imageCount: imageCount || 0 };
     const systemPrompt = getSystemPrompt(config);
     const userPrompt = getUserPrompt(text, config);
@@ -1553,12 +1540,34 @@ app.post('/api/generate', async (req, res) => {
           console.log(JSON.stringify(parsedResponse, null, 2));
           console.log('\n');
 
-          // Use frontend-selected theme (always provided from dropdown)
-          parsedResponse.themeId = requestedThemeId || 'botanical';
-
           // CRITICAL: Validate and sanitize content arrays to ensure they contain only strings
           if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
+            const LAYOUT_ALIASES = {
+              picture: 'picture_with_caption',
+              '1_picture': '1_picture_with_caption',
+              picture_reverse: 'image_reverse',
+              '1_picture_reverse': '1_image_reverse',
+              reverse_picture_with_caption: 'image_reverse',
+              '1_reverse_picture_with_caption': '1_image_reverse',
+            };
+
+            const BACKGROUND_IMAGE_LAYOUTS = new Set(['title_slide', 'section_header']);
+
             parsedResponse.slides.forEach((slide, idx) => {
+              if (slide && typeof slide === 'object' && typeof slide.layout === 'string') {
+                const normalized = LAYOUT_ALIASES[slide.layout];
+                if (normalized) {
+                  console.log(`[AI] 🔄 Normalizing layout alias on slide ${idx + 1} ("${slide.title || 'untitled'}"): ${slide.layout} → ${normalized}`);
+                  slide.layout = normalized;
+                }
+
+                // Accept background images only on title_slide / section_header.
+                // If the model emits backgroundImage elsewhere, ignore it.
+                if (slide.backgroundImage === true && !BACKGROUND_IMAGE_LAYOUTS.has(slide.layout)) {
+                  delete slide.backgroundImage;
+                }
+              }
+
               if (slide.content && Array.isArray(slide.content)) {
                 slide.content = slide.content.map((item, itemIdx) => {
                   if (typeof item === 'string') {
@@ -1578,9 +1587,220 @@ app.post('/api/generate', async (req, res) => {
               }
             });
 
-            // Convert bullet_points to bullet_points_half if word count is low
+            const normalizeCaptionedContent = (slide) => {
+              const content = Array.isArray(slide.content)
+                ? slide.content.filter(item => item !== undefined && item !== null)
+                : [];
+
+              const NBSP = '\u00A0';
+
+              // Default: caption/body slides are text-only unless we explicitly enable the
+              // one-string fallback behavior (caption text + body image).
+              delete slide.bodyUseImage;
+
+              if (content.length === 0) {
+                // Keep both placeholders non-empty (visually blank) to avoid
+                // PowerPoint showing default placeholder prompts.
+                slide.content = [NBSP, NBSP];
+                return;
+              }
+
+              if (content.length === 1) {
+                // If Gemini returns only one string, treat it as CAPTION text (left)
+                // and place a stock image into the BODY area (right).
+                const singleText = String(content[0]).trim();
+
+                // If it's long, split into paragraphs: first paragraph → caption, remainder → body.
+                // In this long-text case, we do NOT use an image and we format body paragraphs as bullets.
+                if (singleText.length > 300) {
+                  const splitByBlankLines = (text) =>
+                    text
+                      .split(/\n\s*\n+/)
+                      .map(p => p.replace(/\s+/g, ' ').trim())
+                      .filter(Boolean);
+
+                  let paragraphs = splitByBlankLines(singleText);
+
+                  // If there are no paragraph breaks, split at the first reasonable sentence boundary
+                  // to avoid putting the whole wall of text into the caption.
+                  if (paragraphs.length <= 1) {
+                    const normalized = singleText.replace(/\s+/g, ' ').trim();
+                    const minCut = Math.min(200, Math.floor(normalized.length / 2));
+                    let cut = normalized.indexOf('. ', 120);
+                    if (cut === -1 || cut > normalized.length - 50) {
+                      cut = minCut;
+                    } else {
+                      cut = cut + 1; // include the period
+                    }
+                    const first = normalized.slice(0, cut).trim();
+                    const rest = normalized.slice(cut).trim();
+                    paragraphs = [first, ...(rest ? [rest] : [])];
+                  }
+
+                  const captionText = paragraphs[0] || NBSP;
+                  const bodyParagraphs = paragraphs.slice(1);
+                  const bodyBullets = bodyParagraphs
+                    .map(p => p.trim())
+                    .filter(Boolean)
+                    .map(p => `• ${p}`)
+                    .join('\n');
+
+                  slide.content = [captionText, bodyBullets || NBSP];
+                  return;
+                }
+
+                slide.content = [singleText || NBSP, NBSP];
+
+                // Mark for body-image rendering (handled by Python generator).
+                // We intentionally do NOT use useImage/imageIndex here (those are for user images).
+                slide.bodyUseImage = true;
+                return;
+              }
+
+              const caption = String(content[0]).trim();
+              const body = content.slice(1).map(item => String(item).trim()).filter(Boolean).join(' ');
+              // Ensure neither placeholder is truly empty to avoid PPT placeholder prompts.
+              slide.content = [caption || NBSP, body || caption || NBSP];
+            };
+
+            parsedResponse.slides.forEach((slide) => {
+              if (slide.layout === 'content_with_caption' || slide.layout === '1_content_with_caption') {
+                normalizeCaptionedContent(slide);
+              }
+            });
+
+            // Ensure image fields only appear on image layouts.
+            // This keeps non-image layouts strictly text-only even if the model adds imageSearch/useImage.
+            const IMAGE_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank']);
+            const CAPTION_BODY_IMAGE_LAYOUTS = new Set(['content_with_caption', '1_content_with_caption']);
+            parsedResponse.slides.forEach((slide) => {
+              if (!slide || typeof slide !== 'object') return;
+
+              const isImageLayout = IMAGE_LAYOUTS.has(slide.layout);
+              const isCaptionBodyImage = CAPTION_BODY_IMAGE_LAYOUTS.has(slide.layout) && slide.bodyUseImage === true;
+              const isBackgroundImage = slide.backgroundImage === true && BACKGROUND_IMAGE_LAYOUTS.has(slide.layout);
+
+              if (!isImageLayout && !isCaptionBodyImage && !isBackgroundImage) {
+                delete slide.imageSearch;
+                delete slide.imageSearchUsed;
+                delete slide.imageData;
+                delete slide.imageCredit;
+                delete slide.imageCreditUrl;
+                if (slide.useImage) {
+                  slide.useImage = false;
+                }
+                delete slide.imageIndex;
+                delete slide.bodyUseImage;
+                delete slide.backgroundImage;
+                return;
+              }
+
+              if (isCaptionBodyImage) {
+                // Never treat this as a user-image slide.
+                if (slide.useImage) slide.useImage = false;
+                delete slide.imageIndex;
+              }
+
+              if (isBackgroundImage) {
+                // Never treat background images as user-image slides.
+                if (slide.useImage) slide.useImage = false;
+                delete slide.imageIndex;
+              }
+
+              // If using a user image, never include stock-photo keywords.
+              if (slide.useImage && slide.imageIndex !== undefined) {
+                delete slide.imageSearch;
+              }
+            });
+
+            // Guardrail for image-text slides: keep the on-slide text short.
+            // If it's too long, create a follow-up text-only slide with overflow bullets.
+            const IMAGE_TEXT_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse']);
+            const MAX_IMAGE_BULLETS = 4;
+            const MAX_BULLET_CHARS = 140;
+
+            const makeContinuationTitle = (title) => {
+              const base = typeof title === 'string' ? title.trim() : '';
+              if (!base) return 'Details';
+              const suffix = ' (cont.)';
+              if (base.length + suffix.length <= 45) return base + suffix;
+              return base;
+            };
+
+            const stripImageFields = (s) => {
+              const slide = { ...s };
+              if (slide.useImage) slide.useImage = false;
+              delete slide.imageIndex;
+              delete slide.imageData;
+              delete slide.imageCredit;
+              delete slide.imageCreditUrl;
+              delete slide.imageSearch;
+              delete slide.imageSearchUsed;
+              delete slide.bodyUseImage;
+              return slide;
+            };
+
+            const splitOverflowBullets = (slides) => {
+              const result = [];
+              slides.forEach((slide) => {
+                if (!slide || typeof slide !== 'object') {
+                  result.push(slide);
+                  return;
+                }
+
+                const isImageText = IMAGE_TEXT_LAYOUTS.has(slide.layout);
+                if (!isImageText || !Array.isArray(slide.content)) {
+                  result.push(slide);
+                  return;
+                }
+
+                const bullets = slide.content.map(v => (typeof v === 'string' ? v.trim() : String(v).trim())).filter(Boolean);
+                if (bullets.length === 0) {
+                  result.push(slide);
+                  return;
+                }
+
+                const kept = [];
+                const overflow = [];
+                bullets.forEach((b) => {
+                  if (kept.length < MAX_IMAGE_BULLETS && b.length <= MAX_BULLET_CHARS) {
+                    kept.push(b);
+                  } else {
+                    overflow.push(b);
+                  }
+                });
+
+                // If we didn't actually overflow, keep as-is (but cap count).
+                if (overflow.length === 0 && kept.length === bullets.length && bullets.length <= MAX_IMAGE_BULLETS) {
+                  result.push(slide);
+                  return;
+                }
+
+                // Update the image slide with the short bullets.
+                const updated = { ...slide, content: kept.length > 0 ? kept : bullets.slice(0, MAX_IMAGE_BULLETS) };
+                result.push(updated);
+
+                if (overflow.length === 0) return;
+
+                // Create one or more follow-up text-only slides.
+                const chunkSize = 6;
+                for (let i = 0; i < overflow.length; i += chunkSize) {
+                  const chunk = overflow.slice(i, i + chunkSize);
+                  const followUp = stripImageFields(updated);
+                  followUp.layout = 'title_and_content';
+                  followUp.title = makeContinuationTitle(updated.title);
+                  followUp.content = chunk;
+                  result.push(followUp);
+                }
+              });
+              return result;
+            };
+
+            parsedResponse.slides = splitOverflowBullets(parsedResponse.slides);
+
+            // Convert title_and_content to 1_title_and_content if word count is low
             parsedResponse.slides.forEach((slide, idx) => {
-              if (slide.layout === 'bullet_points' && slide.content && Array.isArray(slide.content)) {
+              if (slide.layout === 'title_and_content' && slide.content && Array.isArray(slide.content)) {
                 // Calculate total word count and character count
                 const totalWords = slide.content.reduce((sum, text) => {
                   return sum + (typeof text === 'string' ? text.split(/\s+/).length : 0);
@@ -1591,8 +1811,7 @@ app.post('/api/generate', async (req, res) => {
 
                 // Check if character count exceeds 700
                 if (totalChars > 700) {
-                  console.warn(`[AI] ⚠️  Slide ${idx + 1} ("${slide.title}"): bullet_points has ${totalChars} characters (exceeds 700 limit). Truncating content.`);
-                  // Truncate content to fit within 600-700 character limit
+                  console.warn(`[AI] ⚠️  Slide ${idx + 1} ("${slide.title}"): title_and_content has ${totalChars} characters (exceeds 700 limit). Truncating content.`);
                   let charCount = 0;
                   const truncatedContent = [];
                   for (const text of slide.content) {
@@ -1607,19 +1826,17 @@ app.post('/api/generate', async (req, res) => {
                   slide.content = truncatedContent;
                 }
 
-                // Check if word count is less than 40 (very short bullets)
+                // Check if word count is less than 40 (very short) — convert to light variant
                 if (totalWords < 40) {
-                  // Check if there's a bullet_points_half slide immediately before or after
                   const prevSlide = idx > 0 ? parsedResponse.slides[idx - 1] : null;
                   const nextSlide = idx < parsedResponse.slides.length - 1 ? parsedResponse.slides[idx + 1] : null;
                   
-                  const hasBulletPointsHalfBefore = prevSlide && prevSlide.layout === 'bullet_points_half';
-                  const hasBulletPointsHalfAfter = nextSlide && nextSlide.layout === 'bullet_points_half';
+                  const hasLightBefore = prevSlide && prevSlide.layout === '1_title_and_content';
+                  const hasLightAfter = nextSlide && nextSlide.layout === '1_title_and_content';
 
-                  // Only convert if no bullet_points_half slides adjacent
-                  if (!hasBulletPointsHalfBefore && !hasBulletPointsHalfAfter) {
-                    console.log(`[AI] 🔄 Converting slide ${idx + 1} ("${slide.title}") from bullet_points to bullet_points_half (${totalWords} words)`);
-                    slide.layout = 'bullet_points_half';
+                  if (!hasLightBefore && !hasLightAfter) {
+                    console.log(`[AI] 🔄 Converting slide ${idx + 1} ("${slide.title}") from title_and_content to 1_title_and_content (${totalWords} words)`);
+                    slide.layout = '1_title_and_content';
                   }
                 }
               }
@@ -1630,14 +1847,14 @@ app.post('/api/generate', async (req, res) => {
                     (slide.content[0] && slide.content[0].length > 5) ||
                     (slide.content[1] && slide.content[1].split(/\s+/).length < 2 || slide.content[1].split(/\s+/).length > 6) ||
                     (slide.content[2] && slide.content[2].split(/\s+/).length < 3 || slide.content[2].split(/\s+/).length > 8)) {
-                  console.warn(`[AI] ⚠️  Slide ${idx + 1} ("${slide.title}"): big_number has invalid content (should be [number (max 5 chars), title (3-6 words), subtitle (4-8 words)]). Converting to bullet_points_half.`);
+                  console.warn(`[AI] ⚠️  Slide ${idx + 1} ("${slide.title}"): big_number has invalid content (should be [number (max 5 chars), title (3-6 words), subtitle (4-8 words)]). Converting to title_and_content.`);
                   console.warn(`     Current content:`, slide.content);
-                  slide.layout = 'bullet_points_half';
+                  slide.layout = 'title_and_content';
                 }
               }
 
-              // Sanitize two_column slides - flatten column1/column2 objects with arrays
-              if (slide.layout === 'two_column' && slide.content && Array.isArray(slide.content)) {
+              // Sanitize two_content slides - flatten column1/column2 objects with arrays
+              if (slide.layout === 'two_content' && slide.content && Array.isArray(slide.content)) {
                 let needsFixing = false;
                 const flattenedContent = [];
 
@@ -1662,11 +1879,71 @@ app.post('/api/generate', async (req, res) => {
                 });
 
                 if (needsFixing && flattenedContent.length > 0) {
-                  console.log(`[AI] 🔄 Fixing two_column slide ${idx + 1} ("${slide.title}"): flattening column structure`);
+                  console.log(`[AI] 🔄 Fixing two_content slide ${idx + 1} ("${slide.title}"): flattening column structure`);
                   slide.content = flattenedContent;
                 }
               }
             });
+
+            // Deduplicate slides that contain the same content rendered in multiple layout variants.
+            // Prefer light variants (layout starting with "1_") when duplicates exist.
+            const getSlideFingerprint = (slide) => {
+              const title = typeof slide.title === 'string' ? slide.title : '';
+              const content = Array.isArray(slide.content) ? slide.content : [];
+              const allText = [title, ...content]
+                .map(t => (typeof t === 'string' ? t : String(t)))
+                .join(' ');
+
+              const cleaned = allText
+                .replace(/[\u2022•\-–—]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toLowerCase();
+
+              const sentenceLike = cleaned
+                .replace(/\n/g, ' ')
+                .split(/[.!?]+/)
+                .map(s => s.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim())
+                .filter(s => s.length >= 8);
+
+              const uniqueSentences = Array.from(new Set(sentenceLike)).sort();
+              const titleKey = title.toLowerCase().replace(/\s+/g, ' ').trim();
+              return `${titleKey}|${uniqueSentences.join('|')}`;
+            };
+
+            const preferLightDeduplicateSlides = (slides) => {
+              const keepByFingerprint = new Map();
+              const removedIndices = new Set();
+
+              slides.forEach((slide, idx) => {
+                if (!slide || typeof slide !== 'object') return;
+                const fingerprint = getSlideFingerprint(slide);
+                if (!fingerprint || fingerprint.endsWith('|')) return;
+
+                const prevIdx = keepByFingerprint.get(fingerprint);
+                if (prevIdx === undefined) {
+                  keepByFingerprint.set(fingerprint, idx);
+                  return;
+                }
+
+                const prev = slides[prevIdx];
+                const prevIsLight = typeof prev?.layout === 'string' && prev.layout.startsWith('1_');
+                const currIsLight = typeof slide.layout === 'string' && slide.layout.startsWith('1_');
+
+                if (currIsLight && !prevIsLight) {
+                  removedIndices.add(prevIdx);
+                  keepByFingerprint.set(fingerprint, idx);
+                } else {
+                  removedIndices.add(idx);
+                }
+              });
+
+              if (removedIndices.size === 0) return slides;
+              console.log(`[AI] 🧹 Removed ${removedIndices.size} duplicate slide${removedIndices.size > 1 ? 's' : ''} (kept light variants when available)`);
+              return slides.filter((_, idx) => !removedIndices.has(idx));
+            };
+
+            parsedResponse.slides = preferLightDeduplicateSlides(parsedResponse.slides);
           }
 
           console.log(`[AI] ✨ Generation successful with ${currentModelConfig.label} model on attempt ${retries + 1}`);
@@ -1770,10 +2047,13 @@ app.post('/api/generate', async (req, res) => {
       }
     } else {
       // Enforce: each user image can be used at most once, and only with valid indices
-      const imageLayouts = ['image_text', 'image_full'];
+      const imageLayouts = ['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank'];
       const imageLayoutsMap = {
-        image_text: 'bullet_points',
-        image_full: 'bullet_points',
+        picture_with_caption: 'title_and_content',
+        '1_picture_with_caption': '1_title_and_content',
+        image_reverse: 'title_and_content',
+        '1_image_reverse': '1_title_and_content',
+        blank: 'title_and_content',
       };
 
       const usedIndices = new Set();
@@ -1793,7 +2073,7 @@ app.post('/api/generate', async (req, res) => {
           slide.useImage = false;
           delete slide.imageIndex;
           if (imageLayouts.includes(slide.layout)) {
-            slide.layout = imageLayoutsMap[slide.layout] || 'bullet_points';
+            slide.layout = imageLayoutsMap[slide.layout] || 'title_and_content';
           }
         } else {
           usedIndices.add(index);
@@ -1804,7 +2084,25 @@ app.post('/api/generate', async (req, res) => {
     // Fetch images from Pexels for slides with imageSearch keywords
     if (process.env.PEXELS_API_KEY) {
       // Layouts that REQUIRE images (not just support them)
-      const imageLayouts = ['image_text', 'image_full'];
+      const imageLayouts = ['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank'];
+      const captionBodyImageLayouts = ['content_with_caption', '1_content_with_caption'];
+      const backgroundImageLayouts = ['title_slide', 'section_header'];
+
+      // Auto-enable background photos for the main title slide and section headers.
+      // If we fail to fetch a photo, we revert them back to text-only later.
+      parsedResponse.slides.forEach((slide, idx) => {
+        if (!slide || typeof slide !== 'object') return;
+        if (!backgroundImageLayouts.includes(slide.layout)) return;
+
+        // Only enable when the slide has a real title; keep it optional but on by default.
+        const hasTitle = typeof slide.title === 'string' && slide.title.trim().length > 0;
+        if (!hasTitle) return;
+
+        // Slide 1 title and all section headers are eligible.
+        // Allow the model to explicitly disable by setting backgroundImage=false.
+        if (slide.backgroundImage === false) return;
+        slide.backgroundImage = true;
+      });
       
       // Count user-uploaded images that are already assigned to slides (PRIORITY)
       const slidesWithUserImages = actualUserImageCount > 0
@@ -1813,6 +2111,13 @@ app.post('/api/generate', async (req, res) => {
       if (slidesWithUserImages > 0) {
         console.log(`\x1b[36m[Images] 📁 Using ${slidesWithUserImages} user-uploaded image${slidesWithUserImages > 1 ? 's' : ''} (priority)\x1b[0m`);
       }
+
+      // If the model produced too few image layouts, promote eligible text slides to picture_with_caption
+      // so we can fetch more stock photos and make the deck more visual.
+      const shouldPromoteForMorePhotos = false;
+      if (shouldPromoteForMorePhotos) {
+        console.log(`\x1b[36m[Images] ℹ️  Slide promotion disabled (images only on explicit image layouts)\x1b[0m`);
+      }
       
       // Auto-generate imageSearch for slides that need images but don't have keywords or user images
       const presentationTitle = parsedResponse.slides[0]?.title || '';
@@ -1820,13 +2125,17 @@ app.post('/api/generate', async (req, res) => {
       
       parsedResponse.slides.forEach((slide) => {
         // Check if slide needs images but lacks proper imageSearch (empty string or missing)
-        const needsAutoGen = imageLayouts.includes(slide.layout) 
-          && !slide.useImage 
+        const needsStockImage = imageLayouts.includes(slide.layout)
+          || (captionBodyImageLayouts.includes(slide.layout) && slide.bodyUseImage === true)
+          || (backgroundImageLayouts.includes(slide.layout) && slide.backgroundImage === true);
+
+        const needsAutoGen = needsStockImage
+          && !slide.useImage
           && (!slide.imageSearch || slide.imageSearch.trim() === '');
         
         if (needsAutoGen) {
           // Generate imageSearch from presentation title + slide title
-          const fallbackSearch = [presentationTitle, slide.title]
+          const fallbackSearch = [presentationTitle, slide.title, Array.isArray(slide.content) ? slide.content[0] : '']
             .filter(Boolean)
             .join(' ')
             .substring(0, 200); // Limit length
@@ -1847,7 +2156,11 @@ app.post('/api/generate', async (req, res) => {
       // Find slides that need images (exclude those with user images) - single pass
       const slidesNeedingImages = [];
       parsedResponse.slides.forEach((slide, index) => {
-        if (!slide.useImage && imageLayouts.includes(slide.layout) && slide.imageSearch) {
+        const needsStockImage = imageLayouts.includes(slide.layout)
+          || (captionBodyImageLayouts.includes(slide.layout) && slide.bodyUseImage === true)
+          || (backgroundImageLayouts.includes(slide.layout) && slide.backgroundImage === true);
+
+        if (!slide.useImage && needsStockImage && slide.imageSearch && !slide.imageData) {
           slidesNeedingImages.push({ slide, index });
         }
       });
@@ -1911,9 +2224,10 @@ app.post('/api/generate', async (req, res) => {
         queryResults.forEach(({ slidesForQuery, fetchedImages }) => {
           slidesForQuery.forEach(({ slide, index }, i) => {
             if (fetchedImages[i]) {
+              const isCaptionBodyImage = captionBodyImageLayouts.includes(slide.layout) && slide.bodyUseImage === true;
               parsedResponse.slides[index] = {
                 ...slide,
-                useImage: true,
+                ...(isCaptionBodyImage ? {} : { useImage: true }),
                 imageData: fetchedImages[i].imageData,
                 imageCredit: fetchedImages[i].credit,
                 imageCreditUrl: fetchedImages[i].creditUrl,
@@ -1936,8 +2250,11 @@ app.post('/api/generate', async (req, res) => {
       
       // Replace image layouts with non-image alternatives if no image is available
       const imageLayoutsMap = {
-        'image_text': 'bullet_points',
-        'image_full': 'bullet_points'
+        'picture_with_caption': 'title_and_content',
+        '1_picture_with_caption': '1_title_and_content',
+        'image_reverse': 'title_and_content',
+        '1_image_reverse': '1_title_and_content',
+        'blank': 'title_and_content'
       };
       
       let replacedCount = 0;
@@ -1952,6 +2269,203 @@ app.post('/api/generate', async (req, res) => {
           delete slide.imageSearchUsed;
         }
       });
+
+      // Background images for title/section slides: if requested but not available, revert to text-only.
+      let removedBgCount = 0;
+      parsedResponse.slides.forEach((slide) => {
+        if (!slide || typeof slide !== 'object') return;
+        if (!backgroundImageLayouts.includes(slide.layout)) return;
+        if (slide.backgroundImage !== true) return;
+
+        if (!slide.imageData) {
+          delete slide.backgroundImage;
+          delete slide.imageSearch;
+          delete slide.imageSearchUsed;
+          delete slide.imageCredit;
+          delete slide.imageCreditUrl;
+          slide.useImage = false;
+          removedBgCount++;
+        }
+      });
+
+      if (removedBgCount > 0) {
+        console.log(`\x1b[33m[Images] ⚠️  Removed background images from ${removedBgCount} title/section slide(s) (no photo available)\x1b[0m`);
+      }
+    }
+
+    // ── Slide-mix enforcement ───────────────────────────────────────────────
+    // Requirements:
+    // - No more than 2 slides of the same type in a row (treat 1_ variants as same type)
+    // - At least 30% of slides must be text-only (even if we prefer image-heavy decks)
+
+    const IMAGE_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank']);
+    const CAPTION_BODY_IMAGE_LAYOUTS = new Set(['content_with_caption', '1_content_with_caption']);
+    const BACKGROUND_IMAGE_LAYOUTS = new Set(['title_slide', 'section_header']);
+
+    const layoutFamily = (layout) => {
+      if (typeof layout !== 'string') return '';
+      return layout.startsWith('1_') ? layout.slice(2) : layout;
+    };
+
+    const stripAllImageFields = (slide) => {
+      const s = { ...slide };
+      s.useImage = false;
+      delete s.imageIndex;
+      delete s.imageData;
+      delete s.imageCredit;
+      delete s.imageCreditUrl;
+      delete s.imageSearch;
+      delete s.imageSearchUsed;
+      delete s.bodyUseImage;
+      delete s.backgroundImage;
+      return s;
+    };
+
+    const captionBodyToBullets = (content) => {
+      const list = Array.isArray(content) ? content : [];
+      const caption = typeof list[0] === 'string' ? list[0].trim() : '';
+      const body = typeof list[1] === 'string' ? list[1] : '';
+      const bodyLines = body
+        .split(/\n+/)
+        .map(l => l.replace(/^\s*[•\-–—]\s*/u, '').trim())
+        .filter(Boolean);
+      const bullets = [caption, ...bodyLines].filter(Boolean);
+      return bullets.length > 0 ? bullets : [''];
+    };
+
+    const isTextOnlySlide = (slide) => {
+      if (!slide || typeof slide !== 'object') return true;
+      if (slide.backgroundImage === true && BACKGROUND_IMAGE_LAYOUTS.has(slide.layout) && slide.imageData) return false;
+      if (CAPTION_BODY_IMAGE_LAYOUTS.has(slide.layout) && slide.bodyUseImage === true && slide.imageData) return false;
+      if (IMAGE_LAYOUTS.has(slide.layout) && slide.imageData) return false;
+      // If some other layout has imageData, treat it as image (defensive)
+      if (slide.imageData) return false;
+      return true;
+    };
+
+    const convertImageSlideToText = (slide) => {
+      const family = layoutFamily(slide.layout);
+      const base = stripAllImageFields(slide);
+
+      // Keep title; adapt content shape minimally.
+      if (family === 'blank') {
+        base.layout = 'title_only';
+        base.content = [];
+        return base;
+      }
+
+      if (family === 'content_with_caption') {
+        base.layout = 'title_and_content';
+        base.content = captionBodyToBullets(slide.content).slice(0, 6);
+        return base;
+      }
+
+      base.layout = 'title_and_content';
+      if (!Array.isArray(base.content)) {
+        base.content = [];
+      }
+      return base;
+    };
+
+    const enforceMinimumTextOnlyRatio = (slides, minRatio = 0.30) => {
+      const total = slides.length;
+      if (total === 0) return slides;
+      const minText = Math.ceil(total * minRatio);
+
+      const textOnlyCount = () => slides.reduce((n, s) => n + (isTextOnlySlide(s) ? 1 : 0), 0);
+      let currentText = textOnlyCount();
+      if (currentText >= minText) return slides;
+
+      // Prefer converting regular image layouts first; avoid disabling title/section backgrounds unless necessary.
+      const candidates = [];
+      slides.forEach((slide, idx) => {
+        if (!slide || typeof slide !== 'object') return;
+        if (isTextOnlySlide(slide)) return;
+
+        const family = layoutFamily(slide.layout);
+        const isBg = slide.backgroundImage === true && BACKGROUND_IMAGE_LAYOUTS.has(slide.layout);
+        const isRegularImage = ['picture_with_caption', 'image_reverse', 'blank'].includes(family);
+        const isCaptionBodyImage = family === 'content_with_caption' && slide.bodyUseImage === true;
+
+        // Priority: regular image slides first, then caption-body image, then backgrounds.
+        const priority = isRegularImage ? 0 : isCaptionBodyImage ? 1 : isBg ? 2 : 3;
+        candidates.push({ idx, priority });
+      });
+
+      candidates.sort((a, b) => a.priority - b.priority || a.idx - b.idx);
+
+      for (const { idx } of candidates) {
+        if (currentText >= minText) break;
+        const slide = slides[idx];
+        slides[idx] = convertImageSlideToText(slide);
+        currentText = textOnlyCount();
+      }
+
+      if (currentText < minText) {
+        console.log(`\x1b[33m[Mix] ⚠️  Could not reach ${Math.round(minRatio * 100)}% text-only (have ${currentText}/${total})\x1b[0m`);
+      } else {
+        console.log(`\x1b[36m[Mix] ℹ️  Ensured ≥${Math.round(minRatio * 100)}% text-only slides (${currentText}/${total})\x1b[0m`);
+      }
+      return slides;
+    };
+
+    const enforceNoMoreThanTwoSameTypeInRow = (slides) => {
+      let fixes = 0;
+      const NBSP = '\u00A0';
+
+      const toCaptionSlide = (slide) => {
+        const base = stripAllImageFields(slide);
+        const original = Array.isArray(slide.content) ? slide.content.map(String) : [];
+        const caption = (original[0] || base.title || '').trim() || NBSP;
+        const rest = original.slice(1).map(s => s.trim()).filter(Boolean);
+        const body = rest.length ? rest.map(t => `• ${t}`).join('\n') : NBSP;
+        base.layout = slide.layout?.startsWith('1_') ? '1_content_with_caption' : 'content_with_caption';
+        base.content = [caption, body];
+        return base;
+      };
+
+      for (let i = 2; i < slides.length; i++) {
+        const a = slides[i - 2];
+        const b = slides[i - 1];
+        const c = slides[i];
+        const fa = layoutFamily(a?.layout);
+        const fb = layoutFamily(b?.layout);
+        const fc = layoutFamily(c?.layout);
+        if (!fa || !fb || !fc) continue;
+        if (fa === fb && fb === fc) {
+          // Break the run by switching the 3rd slide to a different family.
+          if (!c || typeof c !== 'object') continue;
+
+          if (!isTextOnlySlide(c)) {
+            slides[i] = convertImageSlideToText(c);
+            fixes++;
+            continue;
+          }
+
+          if (fc === 'title_and_content') {
+            slides[i] = toCaptionSlide(c);
+            fixes++;
+            continue;
+          }
+
+          // Default: convert to title_and_content (safe fallback)
+          const base = stripAllImageFields(c);
+          base.layout = c.layout?.startsWith('1_') ? '1_title_and_content' : 'title_and_content';
+          if (!Array.isArray(base.content)) base.content = [];
+          slides[i] = base;
+          fixes++;
+        }
+      }
+
+      if (fixes > 0) {
+        console.log(`\x1b[36m[Mix] ℹ️  Broke ${fixes} run(s) of 3+ same slide type\x1b[0m`);
+      }
+      return slides;
+    };
+
+    if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
+      parsedResponse.slides = enforceMinimumTextOnlyRatio(parsedResponse.slides, 0.30);
+      parsedResponse.slides = enforceNoMoreThanTwoSameTypeInRow(parsedResponse.slides);
     }
     
     presentationData.slideCount = parsedResponse.slides?.length || 0;
@@ -1979,92 +2493,50 @@ app.post('/api/generate', async (req, res) => {
     });
     console.log('─'.repeat(80) + '\n');
     
-    // ── Template mode: call Python subprocess and return binary PPTX ──────────
-    const requestMode = req.body.mode;
+    // ── Generate PPTX via Python subprocess ──────────
     const templateId  = req.body.templateId && typeof req.body.templateId === 'string'
       ? sanitizeString(req.body.templateId, 100)
-      : null;
+      : 'presentation_generator_v1';
 
-    if (requestMode === 'template' && templateId) {
-      const isKnownTemplate = AVAILABLE_TEMPLATES.some(t => t.id === templateId);
-      if (!isKnownTemplate) {
-        return res.status(400).json({ error: `Unknown templateId: "${templateId}"` });
-      }
-
-      const pythonPayload = {
-        templateId,
-        slides: parsedResponse.slides
-      };
-
-      console.log(`[Template] 🐍 Calling Python subprocess for template "${templateId}" with ${pythonPayload.slides.length} slides`);
-      const t0 = Date.now();
-
-      let pptxBuffer;
-      try {
-        pptxBuffer = await generatePptxFromTemplate(pythonPayload);
-      } catch (pyErr) {
-        console.error('[Template] ❌ Python subprocess failed:', pyErr.message);
-        // Fall through to legacy JSON response so the frontend can still render
-        console.warn('[Template] ⚠️  Falling back to legacy JSON response');
-
-        const legacyResponse = {
-          success: true,
-          slides: parsedResponse.slides,
-          theme: parsedResponse.theme,
-          themeId: parsedResponse.themeId,
-          templateFallback: true
-        };
-        if (shouldTrack) {
-          legacyResponse.remaining = { hourlyLeft: installationCheck.hourlyLeft, monthlyLeft: installationCheck.monthlyLeft };
-          legacyResponse.used = { hourlyUsed: installationCheck.hourlyUsed, monthlyUsed: installationCheck.monthlyUsed };
-          legacyResponse.nextHourlyReset = installationCheck.nextHourlyReset;
-          legacyResponse.nextMonthlyReset = installationCheck.nextMonthlyReset;
-        }
-        if (res.headersSent) return;
-        return res.status(200).json(legacyResponse);
-      }
-
-      const elapsed = Date.now() - t0;
-      console.log(`[Template] ✅ PPTX generated in ${elapsed}ms, size=${pptxBuffer.length} bytes`);
-
-      const presentationTitle = parsedResponse.slides[0]?.title || 'presentation';
-      const safeFilename = presentationTitle
-        .replace(/[^a-zA-Z0-9\s\-_]/g, '')
-        .trim()
-        .replace(/\s+/g, '_')
-        .substring(0, 80) || 'presentation';
-
-      if (res.headersSent) return;
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
-      res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}.pptx"`);
-      if (shouldTrack) {
-        res.setHeader('X-Hourly-Left',  String(installationCheck.hourlyLeft));
-        res.setHeader('X-Monthly-Left', String(installationCheck.monthlyLeft));
-      }
-      return res.status(200).send(pptxBuffer);
+    const isKnownTemplate = AVAILABLE_TEMPLATES.some(t => t.id === templateId);
+    if (!isKnownTemplate) {
+      return res.status(400).json({ error: `Unknown templateId: "${templateId}"` });
     }
 
-    // ── Legacy mode: return JSON for frontend PptxGenJS rendering ────────────
-    const response = {
-      success: true,
-      slides: parsedResponse.slides,
-      theme: parsedResponse.theme,
-      themeId: parsedResponse.themeId,
+    const pythonPayload = {
+      templateId,
+      slides: parsedResponse.slides
     };
-    
-    // Only include usage data if we tracked this user
+
+    console.log(`[Template] 🐍 Calling Python subprocess for template "${templateId}" with ${pythonPayload.slides.length} slides`);
+    const t0 = Date.now();
+
+    let pptxBuffer;
+    try {
+      pptxBuffer = await generatePptxFromTemplate(pythonPayload);
+    } catch (pyErr) {
+      console.error('[Template] ❌ Python subprocess failed:', pyErr.message);
+      if (res.headersSent) return;
+      return res.status(500).json({ error: 'Template generation failed', message: pyErr.message });
+    }
+
+    const elapsed = Date.now() - t0;
+    console.log(`[Template] ✅ PPTX generated in ${elapsed}ms, size=${pptxBuffer.length} bytes`);
+
+    const presentationTitle = parsedResponse.slides[0]?.title || 'presentation';
+    const { asciiBaseName, utf8BaseNameEncoded } = makeSafeDownloadBasenames(presentationTitle);
+
+    if (res.headersSent) return;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${asciiBaseName}.pptx"; filename*=UTF-8''${utf8BaseNameEncoded}.pptx`
+    );
     if (shouldTrack) {
-      response.remaining = { hourlyLeft: installationCheck.hourlyLeft, monthlyLeft: installationCheck.monthlyLeft };
-      response.used = { hourlyUsed: installationCheck.hourlyUsed, monthlyUsed: installationCheck.monthlyUsed };
-      response.nextHourlyReset = installationCheck.nextHourlyReset;
-      response.nextMonthlyReset = installationCheck.nextMonthlyReset;
+      res.setHeader('X-Hourly-Left',  String(installationCheck.hourlyLeft));
+      res.setHeader('X-Monthly-Left', String(installationCheck.monthlyLeft));
     }
-    
-    if (res.headersSent) {
-      console.warn('[Warning] Response already sent (likely timeout), skipping success response');
-      return;
-    }
-    return res.status(200).json(response);
+    return res.status(200).send(pptxBuffer);
 
   } catch (error) {
     console.error(`\x1b[31m❌ FAILED\x1b[0m | User: ${installationId || 'untracked'} | Error: ${error.message}`);
@@ -2097,9 +2569,43 @@ app.post('/api/generate', async (req, res) => {
   }
 });
 
+function makeSafeDownloadBasenames(title) {
+  const raw = typeof title === 'string' ? title : '';
+
+  // Remove control chars and characters forbidden in common filesystems.
+  // Keep Unicode letters and most punctuation; collapse whitespace.
+  const cleaned = raw
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .replace(/[<>:"/\\|?*]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[.\s]+$/g, '');
+
+  const utf8BaseName = (cleaned || 'presentation').slice(0, 120);
+
+  // ASCII fallback for older user agents
+  const asciiBaseName = utf8BaseName
+    .normalize('NFKD')
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80) || 'presentation';
+
+  return {
+    asciiBaseName,
+    utf8BaseNameEncoded: encodeRFC5987ValueChars(utf8BaseName)
+  };
+}
+
+function encodeRFC5987ValueChars(str) {
+  return encodeURIComponent(str)
+    .replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())
+    .replace(/\*/g, '%2A');
+}
+
 // ─── Template generation helpers ─────────────────────────────────────────────
 
-const PPT_TEMPLATES_DIR = path.resolve(__dirname, '..', 'ppt-templates');
+const PPT_TEMPLATES_DIR = path.resolve(__dirname, 'ppt-templates');
 const PYTHON_GENERATE_SCRIPT = path.join(PPT_TEMPLATES_DIR, 'generate.py');
 const PYTHON_BIN = process.env.PYTHON_BIN || 'python3';
 const PYTHON_GENERATE_TIMEOUT_MS = 30000; // 30 seconds
@@ -2118,22 +2624,32 @@ function generatePptxFromTemplate(payload) {
       reject(new Error('Python subprocess timed out after 30s'));
     }, PYTHON_GENERATE_TIMEOUT_MS);
 
-    const child = execFile(
-      PYTHON_BIN,
-      [PYTHON_GENERATE_SCRIPT],
-      { maxBuffer: 50 * 1024 * 1024 }, // 50MB – generous for large PPTX
-      (err, stdout, stderr) => {
-        clearTimeout(timeoutHandle);
-        if (stderr) {
-          console.log('[Python]', stderr.trim());
-        }
-        if (err) {
-          return reject(new Error(`Python subprocess failed (exit ${err.code}): ${stderr || err.message}`));
-        }
-        resolve(Buffer.from(stdout, 'binary'));
-      }
-    );
+    const child = spawn(PYTHON_BIN, [PYTHON_GENERATE_SCRIPT]);
 
+    const chunks = [];
+    let stderr = '';
+
+    child.stdout.on('data', (chunk) => chunks.push(chunk));
+    child.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
+
+    child.on('close', (code) => {
+      clearTimeout(timeoutHandle);
+      if (stderr) {
+        console.log('[Python]', stderr.trim());
+      }
+      if (code !== 0) {
+        return reject(new Error(`Python subprocess failed (exit ${code}): ${stderr}`));
+      }
+      resolve(Buffer.concat(chunks));
+    });
+
+    child.on('error', (err) => {
+      clearTimeout(timeoutHandle);
+      reject(new Error(`Python subprocess error: ${err.message}`));
+    });
+
+    // Prevent EPIPE crash if child exits before we finish writing
+    child.stdin.on('error', () => {});
     child.stdin.write(input);
     child.stdin.end();
   });
@@ -2142,9 +2658,24 @@ function generatePptxFromTemplate(payload) {
 // Template catalogue — extend as more templates are added
 const AVAILABLE_TEMPLATES = [
   {
-    id: 'presentation_generator_v1',
-    name: 'Default',
-    description: 'Clean professional template'
+    id: 'navy',
+    name: 'Navy Professional',
+    description: 'Classic dark navy theme with clean layouts',
+  },
+  {
+    id: 'emerald',
+    name: 'Emerald Fresh',
+    description: 'Vibrant green theme with modern design',
+  },
+  {
+    id: 'executive_gold',
+    name: 'Executive Gold',
+    description: 'Sophisticated gold accents for premium presentations',
+  },
+  {
+    id: 'executive_green',
+    name: 'Executive Green',
+    description: 'Professional green palette for business excellence',
   }
 ];
 

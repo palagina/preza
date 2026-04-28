@@ -1,6 +1,7 @@
 // Helper to fetch limits from backend
+import { getBackendUrl } from './config';
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+const BACKEND_URL = getBackendUrl();
 
 export interface LimitsResponse {
   remaining: { hourly: number; monthly: number };
@@ -42,105 +43,83 @@ export async function fetchLimitsFromBackend(): Promise<LimitsResponse> {
 }
 
 /**
- * Get user identifier for rate limiting.
- * Priority:
- * 1. Google account ID (via chrome.identity) - persistent across reinstalls/devices
- * 2. Fallback to random UUID stored locally
+ * Get or create an installation ID for rate limiting.
+ * Uses chrome.storage.local for persistence across extension updates.
+ * Falls back to in-memory ID if storage is unavailable.
  */
 export async function getOrCreateInstallationId(): Promise<string> {
-  const googleId = await getGoogleAccountId();
-  if (googleId) {
-    return `google:${googleId}`;
-  }
-  // Persistent fallback via localStorage (no Chrome permissions required)
-  const persisted = getPersistedInstallationId();
+  // Try chrome.storage.local first (persists across extension updates)
+  const persisted = await getPersistedInstallationId();
   if (persisted) {
     return persisted;
   }
   const newId = `local:${generateUUID()}`;
-  persistInstallationId(newId);
+  await persistInstallationId(newId);
   return newId;
 }
 
 /**
- * Get Google account ID using chrome.identity API
- * Returns null if not available or user not signed in
- */
-function getGoogleAccountId(): Promise<string | null> {
-  return new Promise((resolve) => {
-    // Check if chrome.identity is available
-    if (typeof chrome === 'undefined' || !chrome.identity || !chrome.identity.getProfileUserInfo) {
-      resolve(null);
-      return;
-    }
-    
-    try {
-      // Request with accountStatus to get signed-in account info
-      chrome.identity.getProfileUserInfo(
-        { accountStatus: chrome.identity.AccountStatus.ANY },
-        (userInfo) => {
-          if (chrome.runtime.lastError) {
-            resolve(null);
-            return;
-          }
-          // userInfo.id is a unique identifier for the Google account
-          if (userInfo && userInfo.id) {
-            resolve(userInfo.id);
-          } else {
-            resolve(null);
-          }
-        }
-      );
-    } catch (error) {
-      resolve(null);
-    }
-  });
-}
-
-/**
- * Generate a browser fingerprint (not for security, just for rate limit persistence)
- */
-// Removed browser fingerprinting to reduce privacy review risk
-
-/**
- * Simple UUID v4 generator fallback
+ * Simple UUID v4 generator
  */
 function generateUUID(): string {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
     try {
       return crypto.randomUUID();
-    } catch (e) {
+    } catch {
       // Fallback if randomUUID fails
     }
   }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-    var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
-    return v.toString(16);
+  // Fallback using crypto.getRandomValues
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant 1
+    const hex = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  throw new Error('No crypto API available for UUID generation');
+}
+
+/**
+ * Get persisted installation ID from chrome.storage.local
+ */
+function getPersistedInstallationId(): Promise<string | null> {
+  return new Promise((resolve) => {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+        chrome.storage.local.get('installationId', (result) => {
+          if (chrome.runtime?.lastError) {
+            resolve(null);
+            return;
+          }
+          resolve(result?.installationId || null);
+        });
+      } else {
+        resolve(null);
+      }
+    } catch {
+      resolve(null);
+    }
   });
 }
 
 /**
- * Fallback: Get or create a local installation ID
- * Uses multiple persistence layers for better tracking
+ * Persist installation ID to chrome.storage.local
  */
-function getPersistedInstallationId(): string | null {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      return localStorage.getItem('installationId');
+function persistInstallationId(id: string): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+        chrome.storage.local.set({ installationId: id }, () => {
+          resolve();
+        });
+      } else {
+        resolve();
+      }
+    } catch {
+      resolve();
     }
-  } catch (_) {
-    // ignore storage access errors
-  }
-  return null;
-}
-
-function persistInstallationId(id: string): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('installationId', id);
-    }
-  } catch (_) {
-    // ignore storage access errors
-  }
+  });
 }
   

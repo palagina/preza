@@ -10,7 +10,7 @@ AI-powered document to presentation converter. Transform documents, images, and 
 
 - 📄 **Multiple Input Formats**: DOCX, images (PNG, JPG, GIF, WebP), and plain text
 - 🤖 **AI-Powered**: Uses Google Gemini 1.5 Flash for intelligent slide generation
-- 🎨 **Professional Layouts**: Auto-generates title slides, bullet points, quotes, big numbers, and more
+- 🎨 **Professional Layouts**: PowerPoint template-based generation with 15+ slide layouts (title, content, comparison, section headers, and more)
 - 🌍 **Multi-Language**: Supports 7 languages (EN, RU, ES, DE, FR, ZH, JA)
 - 💾 **PowerPoint Export**: Downloads as .pptx files
 - 🔒 **Secure**: API key protected on backend with rate limiting
@@ -52,8 +52,11 @@ cd preza
 ```bash
 cd backend
 
-# Install dependencies
+# Install Node dependencies
 npm install
+
+# Install Python dependencies (for PPTX template generation)
+pip3 install -r ppt-templates/requirements.txt
 
 # Create .env file
 echo "GEMINI_API_KEY=your_api_key_here" > .env
@@ -111,7 +114,7 @@ npm run build
 3. New Web Service → Connect your repo
 4. Configure:
    - **Root Directory**: `backend`
-   - **Build Command**: `npm install`
+   - **Build Command**: `npm install && pip3 install -r ppt-templates/requirements.txt`
    - **Start Command**: `npm start`
    - **Environment Variable**: `GEMINI_API_KEY`
 5. Deploy!
@@ -141,20 +144,28 @@ Upload `preza-extension.zip` to Chrome Web Store!
 
 ```
 preza/
-├── backend/              # Express.js API server
-│   ├── api/
-│   │   └── generate.js   # Main API endpoint
-│   ├── server.js         # Express server
+├── backend/                # Express.js API server
+│   ├── server.js           # Express server & API routes
+│   ├── prompts.js          # Gemini AI prompts
+│   ├── imageService.js     # Pexels image search
+│   ├── ppt-templates/      # PowerPoint template pipeline
+│   │   ├── generate.py     # Python PPTX renderer (python-pptx)
+│   │   ├── navy_theme.pptx # PowerPoint template file
+│   │   ├── mappings/       # Layout → placeholder mappings
+│   │   └── requirements.txt
+│   ├── __tests__/
 │   └── package.json
-├── frontend/             # React Chrome Extension
+├── frontend/               # React Chrome Extension
 │   ├── src/
-│   │   ├── sidepanel/    # Main UI
-│   │   ├── background/   # Service worker
-│   │   ├── lib/          # Utilities (Gemini, parsers, PPTX)
-│   │   └── i18n/         # Translations
-│   ├── manifest.json     # Extension manifest
-│   └── standalone.html   # Browser test mode
-└── render.yaml           # Render deployment config
+│   │   ├── sidepanel/      # Main UI (App.tsx)
+│   │   ├── background/     # Service worker
+│   │   ├── lib/            # API client, parsers
+│   │   └── i18n/           # Translations
+│   ├── public/
+│   │   └── manifest.json   # Extension manifest
+│   └── standalone.html     # Browser test mode
+├── docs/                   # Project documentation
+└── render.yaml             # Render deployment config
 ```
 
 ---
@@ -166,23 +177,24 @@ preza/
 - Vite + CRXJS (Chrome Extension)
 - Tailwind CSS
 - i18next (internationalization)
-- PptxGenJS (PowerPoint generation)
 - Mammoth.js (DOCX parsing)
 
 ### Backend
 - Node.js + Express
 - Google Gemini 1.5 Flash
-- In-memory rate limiting
+- Python + python-pptx (PPTX template rendering)
+- Pexels API (stock images)
+- MongoDB (rate limiting & usage tracking)
 - CORS enabled
 
 ---
 
 ## 📖 Documentation
 
+- [Architecture](docs/ARCHITECTURE.md) - System architecture & pipeline
 - [Frontend README](frontend/README.md) - Detailed setup and features
 - [Backend README](backend/README.md) - Deployment guide
-- [Deployment Guide](frontend/requirements/DEPLOYMENT.md)
-- [Security Guide](frontend/requirements/SECURITY.md)
+- [Security](docs/SECURITY.md) - Security considerations
 
 ---
 
@@ -235,8 +247,9 @@ MIT License - feel free to use and modify!
 ## 🙏 Credits
 
 - Google Gemini AI for content generation
-- PptxGenJS for PowerPoint creation
+- python-pptx for PowerPoint template rendering
 - Mammoth.js for DOCX parsing
+- Pexels for stock images
 - React, Vite, and the open source community
 
 ---

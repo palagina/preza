@@ -5,15 +5,15 @@
   },
   "instructions": {
     "title": "Cómo crear tu presentación",
-    "description": "• Escribe o pega el material de tu presentación.\n• Opcionalmente, sube documentos de Word e imágenes.\n• Haz clic en \"Generar presentación\".\n• Tu presentación se descargará automáticamente.",
-    "supportedFormats": "Formatos compatibles: DOCX, JPG, PNG, GIF, WebP"
+    "description": "• Selecciona el diseño.\n• Escribe o pega el material de tu presentación.\n• Opcionalmente, sube documentos de Word e imágenes (formatos compatibles: DOCX, JPG, PNG, GIF, WebP).\n• Haz clic en \"Generar presentación\".\n• Tu presentación se descargará automáticamente.\n• No dudes en contactarnos en caso de cualquier problema: limbotools@gmail.com"
   },
   "inputs": {
     "textPlaceholder": "Introduce o pega tu contenido aquí...",
     "chooseFiles": "Elegir archivos",
     "uploadButton": "Elegir archivos",
     "selectedFiles": "Archivos seleccionados",
-    "removeFile": "Eliminar"
+    "removeFile": "Eliminar",
+    "maxFilesReached": "Número máximo de archivos alcanzado (10/10)"
   },
   "buttons": {
     "generate": "Generar presentación",
@@ -31,7 +31,8 @@
     "finalizingPresentation": "Finalizando presentación...",
     "downloaded": "¡Presentación descargada con éxito!",
     "error": "Ocurrió un error",
-    "dismiss": "Descartar"
+    "dismiss": "Descartar",
+    "errorHint": "Puede modificar su entrada e intentarlo de nuevo"
   },
   "errors": {
     "noContent": "No se pudo extraer contenido de las entradas proporcionadas",
@@ -53,6 +54,16 @@
   "language": {
     "select": "Idioma"
   },
+  "theme": {
+    "select": "Selecciona tu diseño",
+    "descriptions": {
+      "botanical": "Diseño natural y orgánico con hermosos fondos botánicos",
+      "corporate": "Diseño empresarial profesional con composiciones limpias",
+      "coffeeBreak": "Diseño moderno minimalista con tonos neutros",
+      "notes": "Estilo informal manuscrito con tipografías divertidas",
+      "evergreen": "Diseño moderno de degradado con tonos verde azulado y melocotón"
+    }
+  },
   "rateLimit": "Presentaciones restantes:",
   "perMonth": "/ mes",
   "perHour": "/ hora",
@@ -61,11 +72,22 @@
   "resets": "Se renueva",
   "monthlyResets": "Límite mensual se renueva:",
   "showInDownloads": "Abrir página de Descargas",
+  "pleaseWait": "Por favor espera mientras procesamos tu solicitud",
   "rateUs": "Califícanos",
-  "rateUsPromo": "¿Quieres +10 presentaciones gratis? ¡Califícanos!",
   "alerts": {
     "hourlyLimit": "Has alcanzado el límite de presentaciones por hora (10). Inténtalo de nuevo más tarde.",
-    "monthlyLimit": "Has alcanzado el límite mensual de presentaciones (15). El límite se renovará el {{resetDate}}."  },
+    "monthlyLimit": "Has alcanzado el límite mensual de presentaciones (15). El límite se renovará el {{resetDate}}.",
+    "pdfNotSupported": "Los archivos PDF no son compatibles. Utiliza documentos de Word (.docx) en su lugar: {{fileList}}",
+    "maxFilesExceeded": "Máximo 10 archivos permitidos. Actualmente tienes {{currentCount}} archivo(s) seleccionado(s). Elimina algunos archivos o selecciona solo {{remainingSlots}} más.",
+    "fileTooLarge": "Los siguientes archivos superan el límite de 10MB: {{fileList}}. Comprímelos o usa versiones más pequeñas.",
+    "docNotSupported": "Nota: Los archivos .doc antiguos no son compatibles. Conviértelos al formato .docx. Los demás archivos se procesarán normalmente.",
+    "fileProcessingFailed": "Advertencia: No se pudieron procesar algunos archivos: {{fileList}}. Continuando con el contenido restante.",
+    "noTextEntered": "Introduce un texto que describa lo que deseas en tu presentación. Los archivos solos no son suficientes: añade instrucciones o un tema.",
+    "generationTimeout": "La generación de la presentación tardó demasiado. Inténtalo de nuevo.",
+    "downloadFailed": "Error al descargar la presentación. Inténtalo de nuevo.",
+    "enterTextTooltip": "Introduce texto para generar una presentación",
+    "noContent": "No se proporcionó contenido. Introduce texto o sube archivos."
+  },
   "feedback": {
     "question": "¿La presentación generada cumplió con sus expectativas?",
     "yes": "Sí",
@@ -77,5 +99,30 @@
     "pleaseRateUs": "Por favor califíquenos",
     "back": "Atrás"
   },
-  "appCredit": "Creado con AI Presentation Maker (Extensión gratuita de Chrome)"
+  "appCredit": "Creado con AI Presentation Maker (Extensión gratuita de Chrome)",
+  "template": {
+    "navy": {
+      "name": "Azul Marino Profesional",
+      "description": "Tema clásico azul marino oscuro con diseños limpios"
+    },
+    "emerald": {
+      "name": "Esmeralda Fresca",
+      "description": "Tema verde vibrante con diseño moderno"
+    },
+    "gold": {
+      "name": "Oro Ejecutivo",
+      "description": "Acentos de oro sofisticados para presentaciones premium"
+    },
+    "exegreen": {
+      "name": "Verde Ejecutivo",
+      "description": "Paleta verde profesional para la excelencia empresarial"
+    }
+  },
+  "privacyNotice": "Su contenido es procesado por Google Gemini AI para generar presentaciones.",
+  "privacyPolicy": "Política de privacidad",
+  "errorBoundary": {
+    "title": "Algo salió mal",
+    "description": "Ocurrió un error inesperado. Por favor, inténtelo de nuevo.",
+    "retry": "Reintentar"
+  }
 }

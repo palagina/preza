@@ -156,14 +156,14 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
                   if (newWindow) newWindow.opener = null;
                 }
               }}
-              className="text-emerald-600 underline hover:text-emerald-700 font-semibold text-xs mt-2 inline-block"
+              className="text-teal-800 underline hover:text-teal-900 font-semibold text-xs mt-2 inline-block"
               style={{ marginTop: 8 }}
             >
               {t('showInDownloads')}
             </button>
           )}
           {status.stage === 'error' || (status.stage === 'idle' && status.statusKey === 'error') ? (
-            <p className="text-xs text-red-700 mt-1.5 font-medium">You can modify your input and try again</p>
+            <p className="text-xs text-red-700 mt-1.5 font-medium">{t('status.errorHint')}</p>
           ) : null}
         </div>
         {isDismissable && onDismiss && (

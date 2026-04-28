@@ -22,9 +22,18 @@ global.chrome = {
   },
   storage: {
     local: {
-      get: vi.fn(() => Promise.resolve({})),
-      set: vi.fn(() => Promise.resolve()),
-      remove: vi.fn(() => Promise.resolve()),
+      get: vi.fn((_key: string, callback?: (result: any) => void) => {
+        if (callback) callback({});
+        return Promise.resolve({});
+      }),
+      set: vi.fn((_data: any, callback?: () => void) => {
+        if (callback) callback();
+        return Promise.resolve();
+      }),
+      remove: vi.fn((_key: string, callback?: () => void) => {
+        if (callback) callback();
+        return Promise.resolve();
+      }),
     },
   },
   sidePanel: {

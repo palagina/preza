@@ -1,27 +1,33 @@
 // Gemini API Client using backend proxy
 import type { GeminiResponse } from '../types';
 import { getOrCreateInstallationId } from './limitsUtil';
+import { BACKEND_URL } from './config';
 import i18n from '../i18n/config';
 
-// Validate backend URL - enforce HTTPS everywhere (except localhost)
-const getBackendUrl = () => {
-  const url = import.meta.env.VITE_BACKEND_URL || 'https://preza.onrender.com';
-  
-  // Allow http for localhost
-  if (url.includes('localhost') || url.includes('127.0.0.1')) {
-    return url;
-  }
-  
-  // Always enforce HTTPS for remote
-  if (!url.startsWith('https://')) {
-    console.error('Security Error: Backend URL must use HTTPS');
-    throw new Error('Invalid backend configuration - HTTPS required');
-  }
-  
-  return url;
-};
+function filenameFromContentDisposition(disposition: string, fallback = 'presentation.pptx'): string {
+  if (!disposition) return fallback;
 
-const BACKEND_URL = getBackendUrl();
+  // Prefer RFC 5987 filename* (UTF-8 + percent-encoding)
+  // Example: filename*=UTF-8''My%20Deck.pptx
+  const starMatch = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  if (starMatch && starMatch[1]) {
+    try {
+      const decoded = decodeURIComponent(starMatch[1].trim());
+      const base = decoded.split(/[/\\]/).pop() || decoded;
+      return base.toLowerCase().endsWith('.pptx') ? base : `${base}.pptx`;
+    } catch {
+      // Fall through to filename="..." parsing
+    }
+  }
+
+  const quotedMatch = disposition.match(/filename="([^"]+)"/i);
+  if (quotedMatch && quotedMatch[1]) {
+    const base = quotedMatch[1].trim().split(/[/\\]/).pop() || quotedMatch[1].trim();
+    return base.toLowerCase().endsWith('.pptx') ? base : `${base}.pptx`;
+  }
+
+  return fallback;
+}
 
 export class GeminiClient {
 
@@ -30,19 +36,13 @@ export class GeminiClient {
     images?: string[], 
     fileName?: string, 
     imageNames?: string[],
-    language?: string,
-    themeId?: string
+    language?: string
   ): Promise<GeminiResponse> {
     const hasImages = !!(images && images.length > 0);
     const imageCount = hasImages ? images!.length : 0;
     
     try {
       const installationId = await getOrCreateInstallationId();
-      
-      // Log theme in development
-      if (themeId) {
-        console.log(`[GeminiClient] Sending themeId to backend: "${themeId}"`);
-      }
       
       // Prepare request body
       const requestBody = {
@@ -52,8 +52,7 @@ export class GeminiClient {
         imageCount,
         fileName: fileName || undefined,
         imageNames: imageNames || undefined,
-        language: language || 'en',
-        themeId: themeId || undefined,
+        language: language || 'en'
       };
       
       // Calculate payload size (rough estimate)
@@ -129,15 +128,13 @@ export class GeminiClient {
       throw new Error(message + errorCode);
     }
 
-    if (!data.slides || !data.theme) {
+    if (!data.slides) {
       const received = `Received: ${JSON.stringify(Object.keys(data)).substring(0, 100)}`;
       throw new Error(i18n.t('errors.invalidResponse', { received }));
     }
 
     return {
       slides: data.slides,
-      theme: data.theme,
-      themeId: data.themeId,
       remaining: data.remaining ? {
         hourly: data.remaining.hourlyLeft ?? 10,
         monthly: data.remaining.monthlyLeft ?? 15
@@ -186,8 +183,7 @@ export class GeminiClient {
     templateId: string,
     fileName?: string,
     imageNames?: string[],
-    language?: string,
-    themeId?: string
+    language?: string
   ): Promise<{ blob: Blob; filename: string; hourlyLeft?: number; monthlyLeft?: number }> {
     const hasImages = !!(images && images.length > 0);
     const imageCount = hasImages ? images!.length : 0;
@@ -204,7 +200,6 @@ export class GeminiClient {
       fileName: fileName || undefined,
       imageNames: imageNames || undefined,
       language: language || 'en',
-      themeId: themeId || undefined,
     };
 
     const payloadSize = new Blob([JSON.stringify(requestBody)]).size;
@@ -253,8 +248,7 @@ export class GeminiClient {
 
       // Extract filename from Content-Disposition header
       const disposition = response.headers.get('content-disposition') || '';
-      const match = disposition.match(/filename="([^"]+)"/);
-      const filename = match ? match[1] : 'presentation.pptx';
+      const filename = filenameFromContentDisposition(disposition, 'presentation.pptx');
 
       const hourlyLeftRaw  = response.headers.get('x-hourly-left');
       const monthlyLeftRaw = response.headers.get('x-monthly-left');

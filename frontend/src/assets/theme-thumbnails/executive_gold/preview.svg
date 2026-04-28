@@ -1,0 +1,19 @@
+<svg width="320" height="180" viewBox="0 0 320 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="320" height="180" rx="16" fill="#FFFFFF"/>
+
+  <!-- Left: dark slide -->
+  <rect x="16" y="24" width="136" height="132" rx="10" fill="#8B6914" stroke="#E5E7EB"/>
+  <rect x="30" y="40" width="76" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.92"/>
+  <rect x="30" y="66" width="94" height="6" rx="3" fill="#FFFFFF" fill-opacity="0.50"/>
+  <rect x="30" y="80" width="64" height="6" rx="3" fill="#FFD700" fill-opacity="0.78"/>
+  <rect x="30" y="94" width="84" height="6" rx="3" fill="#FFFFFF" fill-opacity="0.50"/>
+  <rect x="30" y="108" width="72" height="6" rx="3" fill="#FFFFFF" fill-opacity="0.50"/>
+
+  <!-- Right: light slide -->
+  <rect x="168" y="24" width="136" height="132" rx="10" fill="#F0F4F8" stroke="#E5E7EB"/>
+  <rect x="182" y="40" width="76" height="10" rx="5" fill="#8B6914" fill-opacity="0.90"/>
+  <rect x="182" y="66" width="94" height="6" rx="3" fill="#B8860B" fill-opacity="0.52"/>
+  <rect x="182" y="80" width="64" height="6" rx="3" fill="#FFD700" fill-opacity="0.78"/>
+  <rect x="182" y="94" width="84" height="6" rx="3" fill="#B8860B" fill-opacity="0.52"/>
+  <rect x="182" y="108" width="72" height="6" rx="3" fill="#B8860B" fill-opacity="0.52"/>
+</svg>

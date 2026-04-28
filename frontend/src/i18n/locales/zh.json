@@ -5,15 +5,15 @@
   },
   "instructions": {
     "title": "如何创建演示文稿",
-    "description": "• 输入或粘贴您的演示文稿材料。\n• 可选择上传 Word 文档和图片。\n• 点击\"生成演示文稿\"。\n• 您的演示文稿将自动下载。",
-    "supportedFormats": "支持的格式：DOCX、JPG、PNG、GIF、WebP"
+    "description": "• 选择设计。\n• 输入或粘贴您的演示文稿材料。\n• 可选择上传 Word 文档和图片（支持的格式：DOCX、JPG、PNG、GIF、WebP）。\n• 点击\"生成演示文稿\"。\n• 您的演示文稿将自动下载。\n• 如有任何问题，请随时联系我们：limbotools@gmail.com"
   },
   "inputs": {
     "textPlaceholder": "在此输入或粘贴内容...",
     "chooseFiles": "选择文件",
     "uploadButton": "选择文件",
     "selectedFiles": "已选择的文件",
-    "removeFile": "移除"
+    "removeFile": "移除",
+    "maxFilesReached": "已达到最大文件数（10/10）"
   },
   "buttons": {
     "generate": "生成演示文稿",
@@ -31,7 +31,8 @@
     "finalizingPresentation": "正在完成演示文稿...",
     "downloaded": "演示文稿下载成功！",
     "error": "发生错误",
-    "dismiss": "关闭"
+    "dismiss": "关闭",
+    "errorHint": "您可以修改输入并重试"
   },
   "errors": {
     "noContent": "无法从提供的输入中提取内容",
@@ -50,8 +51,16 @@
   },
   "language": {
     "select": "语言"
-  },
-  "rateLimit": "剩余演示文稿:",
+  },  "theme": {
+    "select": "选择您的设计",
+    "descriptions": {
+      "botanical": "自然有机设计，搭配精美的植物背景",
+      "corporate": "专业商务设计，布局简洁清晰",
+      "coffeeBreak": "极简现代设计，采用中性色调",
+      "notes": "休闲手写风格，字体活泼有趣",
+      "evergreen": "现代渐变设计，融合蓝绿与桃色调"
+    }
+  },  "rateLimit": "剩余演示文稿:",
   "perMonth": "/ 月",
   "perHour": "/ 小时",
   "resetIn": "限额将更新于",
@@ -59,11 +68,21 @@
   "resets": "重置于",
   "monthlyResets": "每月限制重置：",
   "showInDownloads": "打开下载页面",
+  "pleaseWait": "请稍候，正在处理您的请求",
   "rateUs": "为我们评分",
-  "rateUsPromo": "想要 +10 个免费演示文稿吗？给我们评分！",
   "alerts": {
     "hourlyLimit": "您已達到每小時示範次數上限（10次）。請稍後再試.",
-    "monthlyLimit": "您已达到每月演示文稿次数上限（15次）。限额将于{{resetDate}}补充。"
+    "monthlyLimit": "您已达到每月演示文稿次数上限（15次）。限额将于{{resetDate}}补充。",
+    "pdfNotSupported": "不支持PDF文件。请使用Word文档（.docx）：{{fileList}}",
+    "maxFilesExceeded": "最多允许10个文件。您当前已选择{{currentCount}}个文件。请删除一些文件或仅再选择{{remainingSlots}}个文件。",
+    "fileTooLarge": "以下文件超过10MB限制：{{fileList}}。请压缩文件或使用较小版本。",
+    "docNotSupported": "注意：不支持旧版.doc文件。请转换为.docx格式。其他文件将继续处理。",
+    "fileProcessingFailed": "警告：无法处理某些文件：{{fileList}}。将继续处理其余内容。",
+    "noTextEntered": "请输入文字描述您希望在演示文稿中包含的内容。仅有文件是不够的——请添加说明或主题。",
+    "generationTimeout": "演示文稿生成超时。请重试。",
+    "downloadFailed": "演示文稿下载失败。请重试。",
+    "enterTextTooltip": "请输入文字以生成演示文稿",
+    "noContent": "未提供内容。请输入文字或上传文件。"
   },
   "feedback": {
     "question": "生成的演示文稿是否符合您的预期？",
@@ -76,5 +95,30 @@
     "pleaseRateUs": "请给我们评分）",
     "back": "返回"
   },
-  "appCredit": "使用 AI Presentation Maker 创建（免费 Chrome 扩展程序）"
+  "appCredit": "使用 AI Presentation Maker 创建（免费 Chrome 扩展程序）",
+  "template": {
+    "navy": {
+      "name": "专业藏青",
+      "description": "经典深藏青主题，简洁布局"
+    },
+    "emerald": {
+      "name": "清新翡翠",
+      "description": "充满活力的绿色主题，现代设计"
+    },
+    "gold": {
+      "name": "尊贵金色",
+      "description": "精致金色点缀，打造高端演示文稿"
+    },
+    "exegreen": {
+      "name": "高端绿色",
+      "description": "专业绿色配色，展现卓越商业品质"
+    }
+  },
+  "privacyNotice": "您的内容由 Google Gemini AI 处理以生成演示文稿。",
+  "privacyPolicy": "隐私政策",
+  "errorBoundary": {
+    "title": "出了点问题",
+    "description": "发生了意外错误，请重试。",
+    "retry": "重试"
+  }
 }
