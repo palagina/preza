@@ -103,20 +103,28 @@
   "appCredit": "Created with AI Presentation Maker (Free Chrome Extension)",
   "template": {
     "navy": {
-      "name": "Navy Professional",
-      "description": "Classic dark navy theme with clean layouts"
+      "name": "Sapphire Night",
+      "description": "Deep navy elegance for corporate excellence and timeless authority"
     },
     "emerald": {
-      "name": "Emerald Fresh",
-      "description": "Vibrant green theme with modern design"
+      "name": "Jade Garden",
+      "description": "Fresh emerald green theme that energizes innovation and growth"
     },
     "gold": {
-      "name": "Executive Gold",
-      "description": "Sophisticated gold accents for premium presentations"
+      "name": "Golden Lotus",
+      "description": "Luxurious gold accents radiating prestige and premium quality"
     },
     "exegreen": {
-      "name": "Executive Green",
-      "description": "Professional green palette for business excellence"
+      "name": "Verdant Peace",
+      "description": "Refined green sophistication for visionary business leaders"
+    },
+    "purple": {
+      "name": "Orchid Twilight",
+      "description": "Bold royal purple commanding attention and creative vision"
+    },
+    "red": {
+      "name": "Rose Passion",
+      "description": "Striking scarlet energy that ignites passion and decisive action"
     }
   },
   "privacyNotice": "Your content is processed by Google Gemini AI to generate presentations.",

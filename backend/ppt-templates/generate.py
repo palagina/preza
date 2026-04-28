@@ -37,7 +37,7 @@ from PIL import Image
 
 from pptx import Presentation
 from pptx.util import Inches, Pt
-from pptx.enum.text import PP_ALIGN
+from pptx.enum.text import PP_ALIGN, MSO_AUTO_SIZE
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.dml.color import RGBColor
 from pptx.oxml.ns import qn
@@ -169,6 +169,8 @@ def set_placeholder_text(placeholder, text: str,
     """Clear a placeholder and fill with a single styled run."""
     tf = placeholder.text_frame
     tf.clear()
+    tf.word_wrap = True
+    tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE  # Shrink text to fit placeholder
     p = tf.paragraphs[0]
     if alignment:
         p.alignment = alignment
@@ -189,6 +191,7 @@ def set_placeholder_bullets(placeholder, items: list):
     tf = placeholder.text_frame
     tf.clear()
     tf.word_wrap = True
+    tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE  # Shrink text to fit placeholder
     for i, item in enumerate(items):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.text = str(item)
@@ -198,20 +201,9 @@ def set_placeholder_bullets(placeholder, items: list):
 # ─── Layout renderers ─────────────────────────────────────────────────────────
 
 def render_title_slide(prs: Presentation, slide_data: dict, layout_cfg: dict):
-    """TITLE layout — big centred title + optional subtitle."""
+    """TITLE layout — big centred title + optional subtitle/body."""
     template_layout = prs.slide_layouts[layout_cfg["layoutIndex"]]
     slide = prs.slides.add_slide(template_layout)
-
-    # Optional full-slide background image (behind placeholders)
-    if slide_data.get("backgroundImage") and slide_data.get("imageData"):
-        img_stream = decode_image(slide_data.get("imageData"))
-        bg = slide.shapes.add_picture(
-            img_stream,
-            Inches(0), Inches(0),
-            width=Inches(SLIDE_W),
-            height=Inches(SLIDE_H),
-        )
-        send_to_back(slide, bg)
 
     title   = slide_data.get("title", "")
     content = slide_data.get("content") or []
@@ -220,8 +212,11 @@ def render_title_slide(prs: Presentation, slide_data: dict, layout_cfg: dict):
     title_ph = slide.placeholders[layout_cfg["title"]["idx"]]
     set_placeholder_text(title_ph, title)
 
-    subtitle_ph = slide.placeholders[layout_cfg["subtitle"]["idx"]]
-    set_placeholder_text(subtitle_ph, subtitle)
+    # Some templates use "subtitle", others use "body" for the second placeholder
+    subtitle_key = "subtitle" if "subtitle" in layout_cfg else "body"
+    if subtitle_key in layout_cfg:
+        subtitle_ph = slide.placeholders[layout_cfg[subtitle_key]["idx"]]
+        set_placeholder_text(subtitle_ph, subtitle)
 
     return slide
 
@@ -272,7 +267,8 @@ def render_section_header(prs: Presentation, slide_data: dict, layout_cfg: dict)
     slide = prs.slides.add_slide(template_layout)
 
     # Optional full-slide background image (behind placeholders)
-    if slide_data.get("backgroundImage") and slide_data.get("imageData"):
+    has_bg_image = slide_data.get("backgroundImage") and slide_data.get("imageData")
+    if has_bg_image:
         img_stream = decode_image(slide_data.get("imageData"))
         bg = slide.shapes.add_picture(
             img_stream,
@@ -282,16 +278,54 @@ def render_section_header(prs: Presentation, slide_data: dict, layout_cfg: dict)
         )
         send_to_back(slide, bg)
 
+        # Dark semi-transparent overlay behind text for readability
+        title_top = layout_cfg.get("title", {}).get("top", 1.87)
+        if "body" in layout_cfg:
+            body_top = layout_cfg["body"].get("top", 5.02)
+            body_h   = layout_cfg["body"].get("height", 1.64)
+            overlay_bottom = body_top + body_h
+        else:
+            title_h = layout_cfg.get("title", {}).get("height", 3.12)
+            overlay_bottom = title_top + title_h
+        pad = 0.3  # vertical padding around text area
+        full_height = overlay_bottom - title_top + 2 * pad
+        reduced_height = full_height * 0.6
+        # Centre the reduced overlay vertically around the text area
+        center_y = title_top - pad + full_height / 2
+        overlay = slide.shapes.add_shape(
+            1,  # rectangle
+            Inches(0), Inches(center_y - reduced_height / 2),
+            Inches(SLIDE_W), Inches(reduced_height),
+        )
+        overlay.fill.solid()
+        overlay.fill.fore_color.rgb = COLOR_OVERLAY
+        overlay.line.fill.background()  # no border
+        # Set 50% opacity
+        sp = overlay._element
+        spPr = sp.find(qn("p:spPr"))
+        solid_fill = spPr.find(".//" + qn("a:solidFill"))
+        if solid_fill is not None:
+            srgb = solid_fill.find(qn("a:srgbClr"))
+            if srgb is not None:
+                alpha_elem = etree.SubElement(srgb, qn("a:alpha"))
+                alpha_elem.set("val", str(50 * 1000))  # 50% opacity
+        # Place overlay behind placeholders but in front of background image
+        sp_tree = slide.shapes._spTree
+        sp_tree.remove(overlay._element)
+        sp_tree.insert(3, overlay._element)  # position 3 = after bg image at 2
+
     title   = slide_data.get("title", "")
     content = slide_data.get("content") or []
     subtitle = content[0] if content else ""
 
     title_ph = slide.placeholders[layout_cfg["title"]["idx"]]
-    set_placeholder_text(title_ph, title)
+    set_placeholder_text(title_ph, title,
+                         color=COLOR_WHITE if has_bg_image else None)
 
     if "body" in layout_cfg:
         body_ph = slide.placeholders[layout_cfg["body"]["idx"]]
-        set_placeholder_text(body_ph, subtitle)
+        set_placeholder_text(body_ph, subtitle,
+                             color=COLOR_WHITE if has_bg_image else None)
 
     return slide
 
@@ -315,10 +349,21 @@ def render_comparison(prs: Presentation, slide_data: dict, layout_cfg: dict):
     right_items  = right_half[1:] if len(right_half) > 1 else [""]
 
     set_placeholder_text(slide.placeholders[layout_cfg["title"]["idx"]], title)
-    set_placeholder_text(slide.placeholders[layout_cfg["left_header"]["idx"]], left_header)
-    set_placeholder_bullets(slide.placeholders[layout_cfg["left_body"]["idx"]], left_items)
-    set_placeholder_text(slide.placeholders[layout_cfg["right_header"]["idx"]], right_header)
-    set_placeholder_bullets(slide.placeholders[layout_cfg["right_body"]["idx"]], right_items)
+    
+    # Some templates have separate header/body, others combine them in header placeholders
+    if "left_body" in layout_cfg and "right_body" in layout_cfg:
+        # Standard layout with separate headers and bodies
+        set_placeholder_text(slide.placeholders[layout_cfg["left_header"]["idx"]], left_header)
+        set_placeholder_bullets(slide.placeholders[layout_cfg["left_body"]["idx"]], left_items)
+        set_placeholder_text(slide.placeholders[layout_cfg["right_header"]["idx"]], right_header)
+        set_placeholder_bullets(slide.placeholders[layout_cfg["right_body"]["idx"]], right_items)
+    else:
+        # Simplified layout - headers hold both title and content
+        # Combine header text with bullets
+        left_combined = [left_header] + left_items if left_header else left_items
+        right_combined = [right_header] + right_items if right_header else right_items
+        set_placeholder_bullets(slide.placeholders[layout_cfg["left_header"]["idx"]], left_combined)
+        set_placeholder_bullets(slide.placeholders[layout_cfg["right_header"]["idx"]], right_combined)
 
     return slide
 
@@ -342,8 +387,10 @@ def render_content_with_caption(prs: Presentation, slide_data: dict, layout_cfg:
     set_placeholder_text(slide.placeholders[layout_cfg["title"]["idx"]], title)
     set_placeholder_text(slide.placeholders[layout_cfg["body"]["idx"]], caption)
     
-    # Right side content: if single item, render as text; if multiple, render as bullets
-    right_ph = slide.placeholders[layout_cfg["content"]["idx"]]
+    # Right side content placeholder — some templates map it as "content", others only have "body"
+    # If "content" key is missing, use "body" as fallback (single-pane layout)
+    right_key = "content" if "content" in layout_cfg else "body"
+    right_ph = slide.placeholders[layout_cfg[right_key]["idx"]]
     fallback_text = caption or title
 
     # Special fallback: caption text (left) + image in body area (right)
@@ -505,24 +552,27 @@ def render_image_text(prs: Presentation, slide_data: dict, layout_map: dict):
     body_ph = slide.placeholders[layout_cfg["body"]["idx"]]
     set_placeholder_bullets(body_ph, content if content else [""])
 
-    # Picture placeholder (right side) — insert image
+    # Picture placeholder (right side) — insert image with proper aspect-fit scaling
     img_ph = slide.placeholders[layout_cfg["image"]["idx"]]
     img_stream = decode_image(image_data)
 
-    # Some templates expose the target as a generic SlidePlaceholder (OBJECT) rather than
-    # a PicturePlaceholder, in which case python-pptx doesn't provide insert_picture.
-    # Fall back to placing the image in the mapped box.
-    if hasattr(img_ph, "insert_picture"):
-        img_ph.insert_picture(img_stream)
-    else:
-        cfg = layout_cfg["image"]
-        slide.shapes.add_picture(
-            img_stream,
-            Inches(cfg["left"]),
-            Inches(cfg["top"]),
-            Inches(cfg["width"]),
-            Inches(cfg["height"]),
-        )
+    # Get placeholder dimensions
+    box_left_in = img_ph.left / 914400
+    box_top_in = img_ph.top / 914400
+    box_w_in = img_ph.width / 914400
+    box_h_in = img_ph.height / 914400
+
+    # Calculate fitted dimensions (maintain aspect ratio, center within placeholder)
+    lo, to, w, h = fit_image_contain(img_stream, box_w_in, box_h_in)
+    
+    # Add image with proper scaling
+    slide.shapes.add_picture(
+        img_stream,
+        Inches(box_left_in + lo),
+        Inches(box_top_in + to),
+        Inches(w),
+        Inches(h),
+    )
 
     return slide
 
@@ -568,6 +618,7 @@ def render_image_full(prs: Presentation, slide_data: dict, layout_map: dict):
     )
     tf = title_box.text_frame
     tf.word_wrap = True
+    tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE  # Shrink text to fit box
     p = tf.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
     run = p.add_run()

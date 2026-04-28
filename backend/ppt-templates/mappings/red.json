@@ -1,0 +1,317 @@
+{
+  "templateId": "red",
+  "file": "templates/red.pptx",
+  "slideWidth_in": 13.33,
+  "slideHeight_in": 7.5,
+  "layouts": {
+    "title_slide": {
+      "layoutIndex": 0,
+      "layoutName": "Title Slide",
+      "title": {
+        "idx": 0,
+        "type": "CENTER_TITLE (3)",
+        "left": 1.92,
+        "top": 2.27,
+        "width": 9.49,
+        "height": 1.91
+      },
+      "content": {
+        "idx": 1,
+        "type": "SUBTITLE (4)",
+        "left": 1.92,
+        "top": 4.27,
+        "width": 9.49,
+        "height": 1.45
+      }
+    },
+    "title_and_content": {
+      "layoutIndex": 1,
+      "layoutName": "Title and Content",
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.66,
+        "top": 1.98,
+        "width": 4.38,
+        "height": 3.21
+      },
+      "body": {
+        "idx": 1,
+        "type": "OBJECT (7)",
+        "left": 5.81,
+        "top": 0.88,
+        "width": 6.87,
+        "height": 5.74
+      }
+    },
+    "1_title_and_content": {
+      "layoutIndex": 2,
+      "layoutName": "1_Title and Content",
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 1.03,
+        "top": 0.37,
+        "width": 10.95,
+        "height": 1.32
+      },
+      "body": {
+        "idx": 1,
+        "type": "OBJECT (7)",
+        "left": 1.19,
+        "top": 2.19,
+        "width": 10.95,
+        "height": 4.74
+      }
+    },
+    "section_header": {
+      "layoutIndex": 3,
+      "layoutName": "Section Header",
+      "title": {
+        "idx": 0,
+        "type": "CENTER_TITLE (3)",
+        "left": 0.76,
+        "top": 3.15,
+        "width": 10.05,
+        "height": 1.9
+      },
+      "content": {
+        "idx": 1,
+        "type": "SUBTITLE (4)",
+        "left": 0.76,
+        "top": 5.57,
+        "width": 10.04,
+        "height": 1.22
+      }
+    },
+    "two_content": {
+      "layoutIndex": 4,
+      "layoutName": "Two Content",
+      "left": {
+        "idx": 1,
+        "type": "OBJECT (7)",
+        "left": 0.92,
+        "top": 2.0,
+        "width": 5.67,
+        "height": 4.76
+      },
+      "right": {
+        "idx": 2,
+        "type": "OBJECT (7)",
+        "left": 6.75,
+        "top": 2.0,
+        "width": 5.67,
+        "height": 4.76
+      },
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 1.03,
+        "top": 0.37,
+        "width": 10.95,
+        "height": 1.32
+      }
+    },
+    "title_only": {
+      "layoutIndex": 5,
+      "layoutName": "Title Only",
+      "title": {
+        "idx": 0,
+        "type": "CENTER_TITLE (3)",
+        "left": 2.22,
+        "top": 2.79,
+        "width": 9.49,
+        "height": 1.91
+      }
+    },
+    "quote": {
+      "layoutIndex": 6,
+      "layoutName": "Quote",
+      "body": {
+        "idx": 11,
+        "type": "BODY (2)",
+        "left": 7.12,
+        "top": 5.22,
+        "width": 4.44,
+        "height": 0.59
+      },
+      "styledInCode": true
+    },
+    "big_number": {
+      "layoutIndex": 7,
+      "layoutName": "Big number",
+      "body": {
+        "idx": 10,
+        "type": "BODY (2)",
+        "left": 2.07,
+        "top": 1.4,
+        "width": 8.97,
+        "height": 0.68
+      },
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 4.2,
+        "top": 3.17,
+        "width": 4.13,
+        "height": 1.8
+      },
+      "subtitle": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 2.81,
+        "top": 6.06,
+        "width": 7.49,
+        "height": 0.68
+      },
+      "number": {
+        "idx": 10,
+        "type": "BODY (2)",
+        "left": 2.07,
+        "top": 1.4,
+        "width": 8.97,
+        "height": 0.68
+      }
+    },
+    "content_with_caption": {
+      "layoutIndex": 8,
+      "layoutName": "Content with Caption",
+      "content": {
+        "idx": 1,
+        "type": "OBJECT (7)",
+        "left": 6.44,
+        "top": 2.63,
+        "width": 5.98,
+        "height": 4.34
+      },
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 0.92,
+        "top": 2.63,
+        "width": 4.82,
+        "height": 4.34
+      },
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 1.03,
+        "top": 0.58,
+        "width": 10.95,
+        "height": 1.32
+      }
+    },
+    "picture_with_caption": {
+      "layoutIndex": 9,
+      "layoutName": "Picture with Caption",
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 0.92,
+        "top": 2.63,
+        "width": 5.29,
+        "height": 4.34
+      },
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 1.03,
+        "top": 0.58,
+        "width": 10.95,
+        "height": 1.32
+      },
+      "number": {
+        "idx": 10,
+        "type": "BITMAP (9)",
+        "left": 6.98,
+        "top": 2.63,
+        "width": 5.95,
+        "height": 4.34
+      }
+    },
+    "picture_with_caption_revert": {
+      "layoutIndex": 10,
+      "layoutName": "Picture with Caption_revert",
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 7.64,
+        "top": 2.63,
+        "width": 5.29,
+        "height": 4.34
+      },
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 1.03,
+        "top": 0.58,
+        "width": 10.95,
+        "height": 1.32
+      },
+      "number": {
+        "idx": 10,
+        "type": "BITMAP (9)",
+        "left": 1.03,
+        "top": 2.64,
+        "width": 5.95,
+        "height": 4.33
+      }
+    },
+    "1_picture_with_caption_revert": {
+      "layoutIndex": 11,
+      "layoutName": "1_Picture with Caption_revert",
+      "image": {
+        "idx": 1,
+        "type": "PICTURE (18)",
+        "left": 0.76,
+        "top": 1.19,
+        "width": 5.56,
+        "height": 5.33
+      },
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 7.24,
+        "top": 4.17,
+        "width": 5.04,
+        "height": 2.51
+      },
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 7.36,
+        "top": 0.65,
+        "width": 4.71,
+        "height": 3.21
+      }
+    },
+    "1_picture_with_caption": {
+      "layoutIndex": 12,
+      "layoutName": "1_Picture with Caption",
+      "image": {
+        "idx": 1,
+        "type": "PICTURE (18)",
+        "left": 6.9,
+        "top": 1.09,
+        "width": 5.56,
+        "height": 5.33
+      },
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 0.76,
+        "top": 4.34,
+        "width": 5.04,
+        "height": 2.51
+      },
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.88,
+        "top": 0.82,
+        "width": 4.71,
+        "height": 3.21
+      }
+    }
+  }
+}

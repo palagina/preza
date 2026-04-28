@@ -16,6 +16,13 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config();
 
+// Shared regexes (hoisted to avoid re-allocating inside hot loops)
+// Big number auto-fix: capture a short metric token (digits/%, currency, K/M/B abbreviations)
+const BIG_NUMBER_AUTOFIX_RE = /(\$?[\d,]+(?:\.\d+)?%?|\d+%|\$\d+[BMK]?|[\d.]+[BMK])/;
+// Diversity enforcement: detect and extract candidate metric tokens from text slides
+const DIVERSITY_NUMBER_RE = /\d+%|\$\d+|\d+\$|[\d,]+(?:\.\d+)?[KMB]?%?|\d+ (billion|million|thousand|users|customers|companies|year|years|percent)/i;
+const DIVERSITY_EXTRACT_NUMBER_RE = /\$?[\d,]+(?:\.\d+)?[KMB]?%?|\d+%|[\d.]+[BMK]/;
+
 // Monetize placeholders (set real values later)
 const MONETIZE_ENABLED = process.env.MONETIZE_ENABLED === 'true';
 const MONETIZE_PROJECT_PUBLIC_KEY = process.env.MONETIZE_PROJECT_PUBLIC_KEY || '';
@@ -1551,7 +1558,7 @@ app.post('/api/generate', async (req, res) => {
               '1_reverse_picture_with_caption': '1_image_reverse',
             };
 
-            const BACKGROUND_IMAGE_LAYOUTS = new Set(['title_slide', 'section_header']);
+            const BACKGROUND_IMAGE_LAYOUTS = new Set(['section_header']);
 
             parsedResponse.slides.forEach((slide, idx) => {
               if (slide && typeof slide === 'object' && typeof slide.layout === 'string') {
@@ -1561,8 +1568,7 @@ app.post('/api/generate', async (req, res) => {
                   slide.layout = normalized;
                 }
 
-                // Accept background images only on title_slide / section_header.
-                // If the model emits backgroundImage elsewhere, ignore it.
+                // Accept background images only on section_header (not title_slide).
                 if (slide.backgroundImage === true && !BACKGROUND_IMAGE_LAYOUTS.has(slide.layout)) {
                   delete slide.backgroundImage;
                 }
@@ -1798,6 +1804,70 @@ app.post('/api/generate', async (req, res) => {
 
             parsedResponse.slides = splitOverflowBullets(parsedResponse.slides);
 
+            // If a slide's content looks like a big_number triplet (label, short number, context)
+            // but the slide layout is not big_number, normalize it to big_number.
+            // This prevents slides that *look* like big_number but render with the wrong template.
+            const IMAGE_TEXT_LAYOUTS_FOR_BIG_NUMBER_FIX = new Set([
+              'picture_with_caption',
+              '1_picture_with_caption',
+              'image_reverse',
+              '1_image_reverse'
+            ]);
+
+            const isBigNumberTriplet = (content) => {
+              if (!Array.isArray(content) || content.length !== 3) return false;
+              const label = typeof content[0] === 'string' ? content[0].trim() : String(content[0] ?? '').trim();
+              const numberText = typeof content[1] === 'string' ? content[1].trim() : String(content[1] ?? '').trim();
+              const context = typeof content[2] === 'string' ? content[2].trim() : String(content[2] ?? '').trim();
+
+              if (!label || !numberText || !context) return false;
+              if (numberText.length > 5) return false;
+              if (!BIG_NUMBER_AUTOFIX_RE.test(numberText)) return false;
+
+              // Keep this heuristic conservative: both label/context should be short-ish phrases.
+              const labelWords = label.split(/\s+/).filter(Boolean).length;
+              const contextWords = context.split(/\s+/).filter(Boolean).length;
+              if (labelWords > 10) return false;
+              if (contextWords > 16) return false;
+              return true;
+            };
+
+            const stripImageFieldsInPlace = (slide) => {
+              if (!slide || typeof slide !== 'object') return;
+              if (slide.useImage) slide.useImage = false;
+              delete slide.imageIndex;
+              delete slide.imageData;
+              delete slide.imageCredit;
+              delete slide.imageCreditUrl;
+              delete slide.imageSearch;
+              delete slide.imageSearchUsed;
+              delete slide.bodyUseImage;
+              // Ensure background image flag doesn't linger on non-image slide
+              if (slide.backgroundImage) slide.backgroundImage = false;
+            };
+
+            parsedResponse.slides.forEach((slide, idx) => {
+              if (!slide || typeof slide !== 'object') return;
+
+              // Skip special slides
+              const title = typeof slide.title === 'string' ? slide.title.toLowerCase() : '';
+              if (title.includes('sources') || title.includes('question')) return;
+              if (slide.layout === 'title_slide' || slide.layout === 'title_only') return;
+              if (slide.layout === 'big_number') return;
+
+              if (!isBigNumberTriplet(slide.content)) return;
+
+              // Prefer converting image-text layouts (the most common failure mode)
+              // but allow conversion from any non-image layout as well.
+              const wasImageText = IMAGE_TEXT_LAYOUTS_FOR_BIG_NUMBER_FIX.has(slide.layout);
+              slide.layout = 'big_number';
+              // Keep content as-is: [label, number, context]
+              // Remove image fields if present; big_number templates generally don't support images.
+              stripImageFieldsInPlace(slide);
+
+              console.log(`[AI] 🔁 Normalized slide ${idx + 1} ("${slide.title}")${wasImageText ? ' (image-text)' : ''} to big_number: ${JSON.stringify(slide.content)}`);
+            });
+
             // Convert title_and_content to 1_title_and_content if word count is low
             parsedResponse.slides.forEach((slide, idx) => {
               if (slide.layout === 'title_and_content' && slide.content && Array.isArray(slide.content)) {
@@ -1841,15 +1911,73 @@ app.post('/api/generate', async (req, res) => {
                 }
               }
 
-              // Validate big_number slides - must have exactly 3 content items
+              // Validate and auto-correct big_number slides
+              // Format: content[0]=top title (3-8 words), content[1]=number (max 5 chars), content[2]=bottom context (4-10 words)
               if (slide.layout === 'big_number' && slide.content && Array.isArray(slide.content)) {
-                if (slide.content.length !== 3 || 
-                    (slide.content[0] && slide.content[0].length > 5) ||
-                    (slide.content[1] && slide.content[1].split(/\s+/).length < 2 || slide.content[1].split(/\s+/).length > 6) ||
-                    (slide.content[2] && slide.content[2].split(/\s+/).length < 3 || slide.content[2].split(/\s+/).length > 8)) {
-                  console.warn(`[AI] ⚠️  Slide ${idx + 1} ("${slide.title}"): big_number has invalid content (should be [number (max 5 chars), title (3-6 words), subtitle (4-8 words)]). Converting to title_and_content.`);
-                  console.warn(`     Current content:`, slide.content);
-                  slide.layout = 'title_and_content';
+                let isValid = slide.content.length === 3 && 
+                              slide.content[1] && 
+                              String(slide.content[1]).length <= 5;
+
+                if (!isValid) {
+                  // Try to auto-correct common formatting issues
+                  let fixedContent = null;
+
+                  if (slide.content.length === 1) {
+                    // Single item - try to extract number and title from it
+                    const text = String(slide.content[0]);
+                    const match = text.match(BIG_NUMBER_AUTOFIX_RE);
+                    if (match) {
+                      // Extract number and use title as label
+                      const number = match[0];
+                      const remaining = text.replace(match[0], '').trim();
+                      fixedContent = [slide.title || 'Metric', number, remaining || 'Data point'];
+                    }
+                  } else if (slide.content.length === 2) {
+                    // Two items - check which one has the number
+                    const item0 = String(slide.content[0]);
+                    const item1 = String(slide.content[1]);
+                    const match0 = item0.match(BIG_NUMBER_AUTOFIX_RE);
+                    const match1 = item1.match(BIG_NUMBER_AUTOFIX_RE);
+
+                    if (match0 && !match1) {
+                      // Number in first item - reorder to [title, number, description]
+                      fixedContent = [item1, match0[0], ''];
+                    } else if (match1 && !match0) {
+                      // Number in second item - good order already, add empty description
+                      fixedContent = [item0, match1[0], ''];
+                    } else if (match0 && match1) {
+                      // Both have numbers - take shorter as number
+                      const num0 = match0[0];
+                      const num1 = match1[0];
+                      if (num0.length <= num1.length && num0.length <= 5) {
+                        fixedContent = [item1, num0, ''];
+                      } else if (num1.length <= 5) {
+                        fixedContent = [item0, num1, ''];
+                      }
+                    }
+                  } else if (slide.content.length > 3) {
+                    // More than 3 items - try to find number and consolidate
+                    for (let i = 0; i < slide.content.length; i++) {
+                      const item = String(slide.content[i]);
+                      const match = item.match(BIG_NUMBER_AUTOFIX_RE);
+                      if (match && match[0].length <= 5) {
+                        const title = slide.content[i - 1] ? String(slide.content[i - 1]) : slide.title;
+                        const description = slide.content[i + 1] ? String(slide.content[i + 1]) : '';
+                        fixedContent = [title, match[0], description];
+                        break;
+                      }
+                    }
+                  }
+
+                  if (fixedContent && fixedContent[1] && String(fixedContent[1]).length <= 5) {
+                    console.log(`[AI] 🔧 Auto-corrected big_number slide ${idx + 1} ("${slide.title}"): ${JSON.stringify(slide.content)} → ${JSON.stringify(fixedContent)}`);
+                    slide.content = fixedContent;
+                    isValid = true;
+                  } else {
+                    console.warn(`[AI] ⚠️  Slide ${idx + 1} ("${slide.title}"): big_number has invalid content (should be [title, number (max 5 chars), context]). Converting to title_and_content.`);
+                    console.warn(`     Original content:`, slide.content);
+                    slide.layout = 'title_and_content';
+                  }
                 }
               }
 
@@ -2080,15 +2208,78 @@ app.post('/api/generate', async (req, res) => {
         }
       });
     }
+
+    // ── Early enforcement: Max 3 text-only slides in a row ──────────────────
+    // This runs BEFORE Pexels fetching so new imageSearch keywords can be processed.
+    const IMAGE_LAYOUTS_EARLY = new Set(['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank']);
+    const CAPTION_BODY_IMAGE_LAYOUTS_EARLY = new Set(['content_with_caption', '1_content_with_caption']);
+    const BACKGROUND_IMAGE_LAYOUTS_EARLY = new Set(['section_header']);
+    
+    const layoutFamilyEarly = (layout) => {
+      if (typeof layout !== 'string') return '';
+      return layout.startsWith('1_') ? layout.slice(2) : layout;
+    };
+    
+    const isTextOnlySlideEarly = (slide) => {
+      if (!slide || typeof slide !== 'object') return true;
+      if (slide.backgroundImage === true && BACKGROUND_IMAGE_LAYOUTS_EARLY.has(slide.layout) && slide.imageData) return false;
+      if (CAPTION_BODY_IMAGE_LAYOUTS_EARLY.has(slide.layout) && slide.bodyUseImage === true && slide.imageData) return false;
+      if (IMAGE_LAYOUTS_EARLY.has(slide.layout) && slide.imageData) return false;
+      if (slide.imageData) return false;
+      return true;
+    };
+    
+    const enforceMaxTwoTextOnlyInRowEarly = (slides) => {
+      let fixes = 0;
+      for (let i = 2; i < slides.length; i++) {
+        const a = slides[i - 2];
+        const b = slides[i - 1];
+        const c = slides[i];
+        
+        // Three consecutive text-only slides → convert 3rd to image layout
+        if (isTextOnlySlideEarly(a) && isTextOnlySlideEarly(b) && isTextOnlySlideEarly(c)) {
+          if (!c || typeof c !== 'object') continue;
+          
+          // Convert to picture_with_caption layout (most versatile image layout)
+          const converted = { ...c };
+          converted.layout = c.layout?.startsWith('1_') ? '1_picture_with_caption' : 'picture_with_caption';
+          
+          // Keep title, convert content to caption bullets
+          if (Array.isArray(c.content) && c.content.length > 0) {
+            const bullets = c.content.slice(0, 3).filter(Boolean);
+            converted.content = bullets.length > 0 ? bullets : [c.title || ''];
+          } else {
+            converted.content = [c.title || ''];
+          }
+          
+          // Mark for Pexels image search
+          converted.imageSearch = c.title || 'business presentation';
+          delete converted.imageData;
+          delete converted.useImage;
+          delete converted.imageIndex;
+          
+          slides[i] = converted;
+          fixes++;
+        }
+      }
+      if (fixes > 0) {
+        console.log(`\x1b[36m[Mix] ℹ️  Converted ${fixes} slide(s) to image layouts (max 2 text-only in a row)\x1b[0m`);
+      }
+      return slides;
+    };
+
+    if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
+      parsedResponse.slides = enforceMaxTwoTextOnlyInRowEarly(parsedResponse.slides);
+    }
     
     // Fetch images from Pexels for slides with imageSearch keywords
     if (process.env.PEXELS_API_KEY) {
       // Layouts that REQUIRE images (not just support them)
       const imageLayouts = ['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank'];
       const captionBodyImageLayouts = ['content_with_caption', '1_content_with_caption'];
-      const backgroundImageLayouts = ['title_slide', 'section_header'];
+      const backgroundImageLayouts = ['section_header'];
 
-      // Auto-enable background photos for the main title slide and section headers.
+      // Auto-enable background photos for section headers (not main title).
       // If we fail to fetch a photo, we revert them back to text-only later.
       parsedResponse.slides.forEach((slide, idx) => {
         if (!slide || typeof slide !== 'object') return;
@@ -2098,9 +2289,10 @@ app.post('/api/generate', async (req, res) => {
         const hasTitle = typeof slide.title === 'string' && slide.title.trim().length > 0;
         if (!hasTitle) return;
 
-        // Slide 1 title and all section headers are eligible.
+        // Section headers are eligible (skip first slide which is title_slide).
         // Allow the model to explicitly disable by setting backgroundImage=false.
         if (slide.backgroundImage === false) return;
+        if (idx === 0) return; // Never enable for first slide (title_slide)
         slide.backgroundImage = true;
       });
       
@@ -2126,8 +2318,7 @@ app.post('/api/generate', async (req, res) => {
       parsedResponse.slides.forEach((slide) => {
         // Check if slide needs images but lacks proper imageSearch (empty string or missing)
         const needsStockImage = imageLayouts.includes(slide.layout)
-          || (captionBodyImageLayouts.includes(slide.layout) && slide.bodyUseImage === true)
-          || (backgroundImageLayouts.includes(slide.layout) && slide.backgroundImage === true);
+          || (captionBodyImageLayouts.includes(slide.layout) && slide.bodyUseImage === true);
 
         const needsAutoGen = needsStockImage
           && !slide.useImage
@@ -2240,12 +2431,58 @@ app.post('/api/generate', async (req, res) => {
 
         if (successCount > 0) {
           console.log(`\x1b[32m[Images] ✓ Added ${successCount} unique stock photo${successCount > 1 ? 's' : ''} (no duplicates)\x1b[0m`);
+          // Log per-slide image assignments
+          queryResults.forEach(({ query, slidesForQuery, fetchedImages }) => {
+            slidesForQuery.forEach(({ slide, index }, i) => {
+              if (fetchedImages[i]) {
+                const credit = fetchedImages[i].credit || 'unknown';
+                console.log(`\x1b[36m[Images]   Slide ${index + 1} (${slide.layout}): "${query}" → ${credit}\x1b[0m`);
+              } else {
+                console.log(`\x1b[33m[Images]   Slide ${index + 1} (${slide.layout}): "${query}" → ✗ no image found\x1b[0m`);
+              }
+            });
+          });
         } else {
           console.log(`\x1b[33m[Images] ⚠️  No photos added (all ${slidesNeedingImages.length} requests failed)\x1b[0m`);
         }
       } else {
         // No slides needed images after auto-generation/user images
         console.log(`\x1b[36m[Images] ℹ️  No stock photos needed (slides use user images or text-only layouts)\x1b[0m`);
+      }
+      
+      // Final safeguard: Detect and remove any duplicate imageData across all slides
+      const seenImageData = new Map(); // imageData -> first slide index
+      const duplicatesRemoved = [];
+      
+      parsedResponse.slides.forEach((slide, index) => {
+        if (!slide || !slide.imageData) return;
+        
+        // Use a combination of start + middle + end + length for a more reliable hash
+        // (first 100 chars are identical for all JPEGs due to shared JPEG header)
+        const data = slide.imageData;
+        const len = data.length;
+        const imageHash = `${len}:${data.substring(0, 50)}:${data.substring(Math.floor(len / 2), Math.floor(len / 2) + 50)}:${data.substring(len - 50)}`;
+        
+        if (seenImageData.has(imageHash)) {
+          const firstIndex = seenImageData.get(imageHash);
+          console.log(`\x1b[33m[Images] ⚠️  Duplicate image detected on slide ${index + 1} (same as slide ${firstIndex + 1}) - removing\x1b[0m`);
+          
+          // Clear image data
+          delete slide.imageData;
+          delete slide.imageCredit;
+          delete slide.imageCreditUrl;
+          delete slide.imageSearchUsed;
+          if (slide.useImage) slide.useImage = false;
+          delete slide.imageIndex;
+          
+          duplicatesRemoved.push(index);
+        } else {
+          seenImageData.set(imageHash, index);
+        }
+      });
+      
+      if (duplicatesRemoved.length > 0) {
+        console.log(`\x1b[33m[Images] ⚠️  Removed ${duplicatesRemoved.length} duplicate image(s) to ensure uniqueness\x1b[0m`);
       }
       
       // Replace image layouts with non-image alternatives if no image is available
@@ -2270,7 +2507,7 @@ app.post('/api/generate', async (req, res) => {
         }
       });
 
-      // Background images for title/section slides: if requested but not available, revert to text-only.
+      // Background images for section headers: if requested but not available, revert to text-only.
       let removedBgCount = 0;
       parsedResponse.slides.forEach((slide) => {
         if (!slide || typeof slide !== 'object') return;
@@ -2289,18 +2526,19 @@ app.post('/api/generate', async (req, res) => {
       });
 
       if (removedBgCount > 0) {
-        console.log(`\x1b[33m[Images] ⚠️  Removed background images from ${removedBgCount} title/section slide(s) (no photo available)\x1b[0m`);
+        console.log(`\x1b[33m[Images] ⚠️  Removed background images from ${removedBgCount} section header(s) (no photo available)\x1b[0m`);
       }
     }
 
     // ── Slide-mix enforcement ───────────────────────────────────────────────
     // Requirements:
     // - No more than 2 slides of the same type in a row (treat 1_ variants as same type)
+    // - No more than 2 light slides or 2 dark slides in a row
     // - At least 30% of slides must be text-only (even if we prefer image-heavy decks)
 
     const IMAGE_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank']);
     const CAPTION_BODY_IMAGE_LAYOUTS = new Set(['content_with_caption', '1_content_with_caption']);
-    const BACKGROUND_IMAGE_LAYOUTS = new Set(['title_slide', 'section_header']);
+    const BACKGROUND_IMAGE_LAYOUTS = new Set(['section_header']);
 
     const layoutFamily = (layout) => {
       if (typeof layout !== 'string') return '';
@@ -2463,12 +2701,447 @@ app.post('/api/generate', async (req, res) => {
       return slides;
     };
 
+    const removeImagesFromQuestionsAndSources = (slides) => {
+      // Questions and Sources slides should never have images
+      let fixed = 0;
+      for (let i = 0; i < slides.length; i++) {
+        const slide = slides[i];
+        const title = slide?.title?.toLowerCase() || '';
+        
+        // Detect Questions or Sources slide by title
+        const isQuestions = title.includes('question') || title === 'q&a' || title === 'qa';
+        const isSources = title.includes('source') || title.includes('reference') || title.includes('bibliograph');
+        
+        if (isQuestions || isSources) {
+          // Remove any image fields
+          if (slide.imageSearch || slide.useImage) {
+            delete slide.imageSearch;
+            delete slide.useImage;
+            fixed++;
+          }
+        }
+      }
+      if (fixed > 0) {
+        console.log(`\x1b[36m[Validation] ℹ️  Removed images from ${fixed} Questions/Sources slide(s)\x1b[0m`);
+      }
+      return slides;
+    };
+
+    const enforceNoMoreThanThreeDarkInRow = (slides) => {
+      let fixes = 0;
+      // Layouts that have light variants (1_)
+      const hasLightVariant = new Set(['title_and_content', 'content_with_caption', 'picture_with_caption', 'image_reverse', 'two_content', 'comparison']);
+      
+      const isDark = (s) => s?.layout && !s.layout.startsWith('1_');
+      
+      // Multiple passes until no more violations
+      for (let pass = 0; pass < 20; pass++) {
+        let foundViolation = false;
+        
+        // Count consecutive dark slides at each position
+        let darkCount = 0;
+        for (let i = 0; i < slides.length; i++) {
+          if (isDark(slides[i])) {
+            darkCount++;
+          } else {
+            darkCount = 0;
+          }
+          
+          // When we hit 4 consecutive dark slides, fix it
+          if (darkCount >= 4) {
+            // Look backwards from current position to find best slide to convert
+            // Try the slide 2 positions back first (creates pattern: D, D, L, D)
+            let converted = false;
+            
+            // Preferred: convert slide at i-1 (3rd dark in run)
+            for (const offset of [1, 2, 0, 3]) {
+              const target = i - offset;
+              if (target < 0 || target >= slides.length) continue;
+              if (!isDark(slides[target])) continue;
+              
+              const base = layoutFamily(slides[target].layout);
+              if (hasLightVariant.has(base)) {
+                slides[target] = { ...slides[target], layout: `1_${slides[target].layout}` };
+                fixes++;
+                converted = true;
+                foundViolation = true;
+                break;
+              }
+            }
+            
+            if (converted) {
+              // Restart counting from current position
+              darkCount = isDark(slides[i]) ? 1 : 0;
+              // Recount: how many dark slides directly before i?
+              let recount = 0;
+              for (let j = i; j >= 0 && isDark(slides[j]); j--) {
+                recount++;
+              }
+              darkCount = isDark(slides[i]) ? recount : 0;
+            }
+          }
+        }
+        
+        if (!foundViolation) break;
+      }
+      
+      if (fixes > 0) {
+        console.log(`\x1b[36m[Mix] ℹ️  Converted ${fixes} dark slide(s) to light to prevent 4+ dark in a row\x1b[0m`);
+      }
+      return slides;
+    };
+
+    const enforceQuoteSlideContent = (slides) => {
+      // Quote slides must only have [quote text, "— Author"] — no extra content
+      // Also remove quote slides that appear to be fabricated (no "—" author attribution)
+      let removed = 0;
+      let fixed = 0;
+      const result = slides.filter((slide) => {
+        if (slide?.layout !== 'quote') return true;
+        const content = slide.content || [];
+        // Must have exactly 2 items: quote text and author attribution
+        if (content.length < 2) {
+          removed++;
+          return false; // Remove malformed quote slides
+        }
+        const author = String(content[1] || '');
+        // Author line must contain "—" or "-" attribution marker
+        if (!author.includes('—') && !author.includes('-') && !author.includes('–')) {
+          removed++;
+          return false; // Remove fabricated quotes without real attribution
+        }
+        // Trim to exactly 2 items if more were given
+        if (content.length > 2) {
+          slide.content = [String(content[0]), String(content[1])];
+          fixed++;
+        }
+        return true;
+      });
+
+      if (removed > 0) {
+        console.log(`\x1b[36m[Validation] ℹ️  Removed ${removed} malformed/fabricated quote slide(s)\x1b[0m`);
+      }
+      if (fixed > 0) {
+        console.log(`\x1b[36m[Validation] ℹ️  Trimmed ${fixed} quote slide(s) to 2 content items\x1b[0m`);
+      }
+      return result;
+    };
+
+    const enforceTitleSlideSubtitle = (slides) => {
+      // Ensure the title slide (first slide) always has a subtitle in content[0]
+      if (!slides.length) return slides;
+      const first = slides[0];
+      if (first.layout === 'title_slide') {
+        if (!Array.isArray(first.content) || !first.content[0] || String(first.content[0]).trim() === '') {
+          first.content = [`A comprehensive overview of ${first.title || 'this topic'}`];
+          console.log(`\x1b[36m[Validation] ℹ️  Injected missing subtitle into title slide\x1b[0m`);
+        }
+      }
+      return slides;
+    };
+
+    const enforceOnlyOneQuestionsAndSources = (slides) => {
+      // Ensure there's only one Questions slide and one Sources slide (remove duplicates)
+      let questionsCount = 0;
+      let sourcesCount = 0;
+      let fixed = 0;
+      
+      const slidesToRemove = new Set();
+      
+      for (let i = 0; i < slides.length; i++) {
+        const title = slides[i]?.title?.toLowerCase() || '';
+        const isQuestions = title.includes('question') || title === 'q&a' || title === 'qa';
+        const isSources = title.includes('source') || title.includes('reference') || title.includes('bibliograph');
+        
+        if (isQuestions) {
+          questionsCount++;
+          if (questionsCount > 1) {
+            // Keep first Questions slide, remove duplicates
+            slidesToRemove.add(i);
+            fixed++;
+          }
+        } else if (isSources) {
+          sourcesCount++;
+          if (sourcesCount > 1) {
+            // Keep first Sources slide, remove duplicates
+            slidesToRemove.add(i);
+            fixed++;
+          }
+        }
+      }
+      
+      // Remove duplicate slides (iterate backwards to maintain indices)
+      for (let i = slides.length - 1; i >= 0; i--) {
+        if (slidesToRemove.has(i)) {
+          slides.splice(i, 1);
+        }
+      }
+      
+      if (fixed > 0) {
+        console.log(`\x1b[36m[Validation] ℹ️  Removed ${fixed} duplicate Questions/Sources slide(s) - keeping only 1 of each\x1b[0m`);
+      }
+      return slides;
+    };
+
+    const enforceQuestionsAndSourcesLayouts = (slides) => {
+      // Ensure Questions is title_only and Sources is title_and_content
+      // Also avoid content_with_caption on purple/red templates (incomplete mappings)
+      let fixes = 0;
+      
+      for (let i = 0; i < slides.length; i++) {
+        const slide = slides[i];
+        const title = slide?.title?.toLowerCase() || '';
+        
+        // Force Questions to be title_only
+        if (title.includes('question') || title === 'q&a' || title === 'qa') {
+          if (slide.layout !== 'title_only') {
+            slide.layout = 'title_only';
+            slide.content = [];
+            slide.imageSearch = undefined;
+            slide.useImage = undefined;
+            fixes++;
+          }
+        }
+        // Force Sources to be title_and_content
+        else if (title.includes('source') || title.includes('reference') || title.includes('bibliograph')) {
+          if (slide.layout !== 'title_and_content' && slide.layout !== '1_title_and_content') {
+            slide.layout = 'title_and_content';
+            if (!Array.isArray(slide.content)) slide.content = [];
+            slide.imageSearch = undefined;
+            slide.useImage = undefined;
+            fixes++;
+          }
+        }
+      }
+      
+      if (fixes > 0) {
+        console.log(`\x1b[36m[Validation] ℹ️  Fixed ${fixes} slide layout(s) for Questions/Sources/template compatibility\x1b[0m`);
+      }
+      return slides;
+    };
+
+    const enforceBigNumberAndQuotePresence = (slides) => {
+      // Ensure at least 1 big_number and 1 quote layout exists for diversity
+      // Skip if presentation is very short (< 6 slides)
+      if (slides.length < 6) return slides;
+      
+      let hasBigNumber = false;
+      let hasQuote = false;
+      
+      for (const slide of slides) {
+        if (slide.layout === 'big_number') hasBigNumber = true;
+        if (slide.layout === 'quote') hasQuote = true;
+      }
+      
+      // If missing big_number or quote, try to convert some title_and_content slides
+      // (pick ones that aren't Questions/Sources and aren't too short)
+      let converted = 0;
+      
+      if (!hasBigNumber) {
+        // Find a title_and_content slide with numbered content and convert to big_number
+        for (let i = slides.length - 2; i > 0; i--) { // avoid Questions/Sources
+          const slide = slides[i];
+          if (slide.layout === 'title_and_content' || slide.layout === '1_title_and_content') {
+            const content = slide.content || [];
+            if (content.length === 0) continue;
+
+            // Find which content item contains the number
+            let numberIdx = content.findIndex(c => DIVERSITY_NUMBER_RE.test(String(c)));
+            if (numberIdx === -1) continue;
+
+            const numberItem = String(content[numberIdx]);
+            const numberMatch = numberItem.match(DIVERSITY_EXTRACT_NUMBER_RE);
+            if (!numberMatch) continue;
+
+            // Only use this as big_number if the extracted number is <= 5 chars
+            const extractedNumber = numberMatch[0];
+            if (extractedNumber.length > 5) continue;
+
+            slide.layout = 'big_number';
+            // big_number format: [label, number, description]
+            if (content.length >= 3 && numberIdx === 1) {
+              // Content is already in [label, number, description] form — keep as-is
+              slide.content = content.slice(0, 3).map(String);
+            } else {
+              // Restructure: label before number, number, rest as description
+              const label = content.slice(0, numberIdx).join(' ') || slide.title;
+              const description = content.slice(numberIdx + 1).join(' ').slice(0, 60).trim();
+              slide.content = [label, extractedNumber, description];
+            }
+            console.log(`[AI] 🔄 Injected big_number slide from title_and_content #${i + 1} ("${slide.title}"): [${slide.content[0]}, ${slide.content[1]}, ${slide.content[2]}]`);
+            converted++;
+            hasBigNumber = true;
+            break;
+          }
+        }
+      }
+      
+      if (!hasQuote) {
+        // Only inject a quote if there's a clear attributed statement in the content
+        // (do not fabricate — skip silently)
+      }
+      
+      if (converted > 0) {
+        console.log(`\x1b[36m[Mix] ℹ️  Injected ${converted} big_number/quote slide(s) for visual diversity\x1b[0m`);
+      }
+      return slides;
+    };
+
+    const enforceMinimumImageRatio = (slides) => {
+      const total = slides.length;
+      if (total === 0) return slides;
+
+      const IMAGE_SLIDE_LAYOUTS = new Set([
+        'picture_with_caption', '1_picture_with_caption',
+        'image_reverse', '1_image_reverse',
+        'blank',
+      ]);
+
+      const isImageSlide = (s) => {
+        if (!s) return false;
+        if (IMAGE_SLIDE_LAYOUTS.has(s.layout)) return true;
+        if (s.backgroundImage === true && BACKGROUND_IMAGE_LAYOUTS.has(s.layout)) return true;
+        return false;
+      };
+
+      const countImages = () => slides.filter(isImageSlide).length;
+
+      const minImages = Math.max(5, Math.ceil(total * 0.50));
+      let current = countImages();
+      if (current >= minImages) return slides;
+
+      // Convert eligible text-only title_and_content / 1_title_and_content slides to picture_with_caption
+      // Pick slides that are not Questions/Sources, not the title slide, not big_number/quote
+      const skipLayouts = new Set(['title_slide', 'title_only', 'big_number', 'quote', 'section_header', '1_section_header']);
+      let converted = 0;
+
+      for (let i = 1; i < slides.length - 2 && current < minImages; i++) {
+        const slide = slides[i];
+        if (!slide) continue;
+        if (isImageSlide(slide)) continue;
+        if (skipLayouts.has(slide.layout)) continue;
+
+        const title = slide.title?.toLowerCase() || '';
+        if (title.includes('question') || title.includes('source') || title.includes('reference')) continue;
+
+        // Convert to picture_with_caption with imageSearch derived from title
+        const isLight = slide.layout?.startsWith('1_');
+        slide.layout = isLight ? '1_picture_with_caption' : 'picture_with_caption';
+        if (!slide.imageSearch) {
+          // Generate search keyword from slide title
+          slide.imageSearch = (slide.title || 'business professional').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+        }
+        converted++;
+        current = countImages();
+      }
+
+      if (converted > 0) {
+        console.log(`\x1b[36m[Mix] ℹ️  Converted ${converted} text slide(s) to image layouts — now ${current}/${total} image slides\x1b[0m`);
+      } else if (current < minImages) {
+        console.log(`\x1b[33m[Mix] ⚠️  Could not reach min image ratio — have ${current}/${total} image slides (target: ${minImages})\x1b[0m`);
+      }
+      return slides;
+    };
+
+    // Convert short content_with_caption slides to title_and_content
+    const convertShortCaptionSlides = (slides) => {
+      let conversions = 0;
+      for (let i = 0; i < slides.length; i++) {
+        const slide = slides[i];
+        if (!slide) continue;
+        
+        const isCaption = slide.layout === 'content_with_caption' || slide.layout === '1_content_with_caption';
+        if (!isCaption) continue;
+        
+        const content = slide.content || [];
+        if (content.length !== 2) continue;
+        
+        const caption = String(content[0] || '');
+        const body = String(content[1] || '');
+        const combined = caption + body;
+        
+        // If combined text is short (< 300 chars), convert to title_and_content
+        if (combined.length < 300) {
+          const isLight = slide.layout.startsWith('1_');
+          
+          // Split body into bullet points if it contains line breaks or bullets
+          let bulletPoints = [];
+          if (body.includes('\n') || body.includes('•')) {
+            bulletPoints = body
+              .split(/\n+/)
+              .map(line => line.trim().replace(/^[•\-\*]\s*/, ''))
+              .filter(line => line.length > 0);
+          } else {
+            bulletPoints = [body];
+          }
+          
+          // Add caption as first bullet if it's substantial
+          if (caption.length > 5) {
+            bulletPoints.unshift(caption);
+          }
+          
+          slides[i] = {
+            ...slide,
+            layout: isLight ? '1_title_and_content' : 'title_and_content',
+            content: bulletPoints,
+          };
+          
+          // Remove bodyUseImage if it exists (not applicable to title_and_content)
+          delete slides[i].bodyUseImage;
+          
+          conversions++;
+        }
+      }
+      if (conversions > 0) {
+        console.log(`\x1b[36m[Mix] ℹ️  Converted ${conversions} short caption slide(s) to title_and_content\x1b[0m`);
+      }
+      return slides;
+    };
+
     if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
+      parsedResponse.slides = enforceTitleSlideSubtitle(parsedResponse.slides);
+      parsedResponse.slides = enforceQuoteSlideContent(parsedResponse.slides);
+      parsedResponse.slides = enforceOnlyOneQuestionsAndSources(parsedResponse.slides);
+      parsedResponse.slides = enforceQuestionsAndSourcesLayouts(parsedResponse.slides);
+      parsedResponse.slides = enforceBigNumberAndQuotePresence(parsedResponse.slides);
+      parsedResponse.slides = enforceMinimumImageRatio(parsedResponse.slides);
+      parsedResponse.slides = convertShortCaptionSlides(parsedResponse.slides);
+      parsedResponse.slides = removeImagesFromQuestionsAndSources(parsedResponse.slides);
       parsedResponse.slides = enforceMinimumTextOnlyRatio(parsedResponse.slides, 0.30);
       parsedResponse.slides = enforceNoMoreThanTwoSameTypeInRow(parsedResponse.slides);
+      parsedResponse.slides = enforceNoMoreThanThreeDarkInRow(parsedResponse.slides);
     }
     
     presentationData.slideCount = parsedResponse.slides?.length || 0;
+    
+    // Generate filename from first slide title
+    let filename = 'presentation.pptx';
+    let filenameEncoded = 'presentation.pptx';
+    if (parsedResponse.slides && parsedResponse.slides.length > 0) {
+      const firstSlideTitle = parsedResponse.slides[0]?.title || '';
+      if (firstSlideTitle) {
+        // Sanitize: remove or replace problematic chars, limit length
+        const sanitized = firstSlideTitle
+          .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')  // Remove filesystem-invalid chars
+          .replace(/\s+/g, '_')                    // Replace spaces with underscores
+          .replace(/_{2,}/g, '_')                  // Collapse multiple underscores
+          .trim()
+          .substring(0, 100);                      // Max 100 chars
+        
+        if (sanitized && sanitized.length > 0) {
+          filename = `${sanitized}.pptx`;
+          // RFC 5987 encoding for international characters
+          filenameEncoded = encodeURIComponent(sanitized).replace(/['()]/g, escape).replace(/\*/g, '%2A') + '.pptx';
+          console.log(`[Filename] Generated: "${filename}" from title: "${firstSlideTitle.substring(0, 50)}..."`);
+        } else {
+          console.log(`[Filename] ⚠️  Title sanitized to empty string from: "${firstSlideTitle.substring(0, 50)}..." - using default`);
+        }
+      } else {
+        console.log(`[Filename] ⚠️  First slide has no title - using default filename`);
+      }
+    }
+    presentationData.filename = filename;
+    presentationData.filenameEncoded = filenameEncoded;
     
     // Success logging
     const inputDetails = [];
@@ -2523,14 +3196,15 @@ app.post('/api/generate', async (req, res) => {
     const elapsed = Date.now() - t0;
     console.log(`[Template] ✅ PPTX generated in ${elapsed}ms, size=${pptxBuffer.length} bytes`);
 
-    const presentationTitle = parsedResponse.slides[0]?.title || 'presentation';
-    const { asciiBaseName, utf8BaseNameEncoded } = makeSafeDownloadBasenames(presentationTitle);
-
     if (res.headersSent) return;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+    
+    // Use both ASCII filename and RFC 5987 filename* for better compatibility
+    const asciiFilename = presentationData.filename || 'presentation.pptx';
+    const encodedFilename = presentationData.filenameEncoded || 'presentation.pptx';
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="${asciiBaseName}.pptx"; filename*=UTF-8''${utf8BaseNameEncoded}.pptx`
+      `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`
     );
     if (shouldTrack) {
       res.setHeader('X-Hourly-Left',  String(installationCheck.hourlyLeft));
@@ -2659,23 +3333,33 @@ function generatePptxFromTemplate(payload) {
 const AVAILABLE_TEMPLATES = [
   {
     id: 'navy',
-    name: 'Navy Professional',
-    description: 'Classic dark navy theme with clean layouts',
+    name: 'Sapphire Night',
+    description: 'Deep navy elegance for corporate excellence and timeless authority',
   },
   {
     id: 'emerald',
-    name: 'Emerald Fresh',
-    description: 'Vibrant green theme with modern design',
+    name: 'Jade Garden',
+    description: 'Fresh emerald green theme that energizes innovation and growth',
   },
   {
     id: 'executive_gold',
-    name: 'Executive Gold',
-    description: 'Sophisticated gold accents for premium presentations',
+    name: 'Golden Lotus',
+    description: 'Luxurious gold accents radiating prestige and premium quality',
   },
   {
     id: 'executive_green',
-    name: 'Executive Green',
-    description: 'Professional green palette for business excellence',
+    name: 'Verdant Peace',
+    description: 'Refined green sophistication for visionary business leaders',
+  },
+  {
+    id: 'purple',
+    name: 'Orchid Twilight',
+    description: 'Bold royal purple commanding attention and creative vision',
+  },
+  {
+    id: 'red',
+    name: 'Rose Passion',
+    description: 'Striking scarlet energy that ignites passion and decisive action',
   }
 ];
 

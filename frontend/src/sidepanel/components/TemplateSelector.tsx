@@ -1,22 +1,34 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import navySlide1 from '../../assets/theme-thumbnails/navy/slide1.svg';
-import navySlide2 from '../../assets/theme-thumbnails/navy/slide2.svg';
-import navySlide3 from '../../assets/theme-thumbnails/navy/slide3.svg';
+import navySlide1 from '../../assets/theme-thumbnails/navy/1.png';
+import navySlide2 from '../../assets/theme-thumbnails/navy/2.png';
+import navySlide3 from '../../assets/theme-thumbnails/navy/3.png';
 
 import emeraldSlide1 from '../../assets/theme-thumbnails/emerald/1.png';
 import emeraldSlide2 from '../../assets/theme-thumbnails/emerald/2.png';
 import emeraldSlide3 from '../../assets/theme-thumbnails/emerald/3.png';
 
-import executiveGoldSlide1 from '../../assets/theme-thumbnails/executive_gold/slide1.svg';
-import executiveGoldSlide2 from '../../assets/theme-thumbnails/executive_gold/slide2.svg';
-import executiveGoldSlide3 from '../../assets/theme-thumbnails/executive_gold/slide3.svg';
+import executiveGoldSlide1 from '../../assets/theme-thumbnails/executive_gold/1.png';
+import executiveGoldSlide2 from '../../assets/theme-thumbnails/executive_gold/2.png';
+import executiveGoldSlide3 from '../../assets/theme-thumbnails/executive_gold/3.png';
+
+import executiveGreenSlide1 from '../../assets/theme-thumbnails/executive_green/1.png';
+import executiveGreenSlide2 from '../../assets/theme-thumbnails/executive_green/2.png';
+import executiveGreenSlide3 from '../../assets/theme-thumbnails/executive_green/3.png';
+
+import purpleSlide1 from '../../assets/theme-thumbnails/purple/1.png';
+import purpleSlide2 from '../../assets/theme-thumbnails/purple/2.png';
+import purpleSlide3 from '../../assets/theme-thumbnails/purple/3.png';
+
+import redSlide1 from '../../assets/theme-thumbnails/red/1.png';
+import redSlide2 from '../../assets/theme-thumbnails/red/2.png';
+import redSlide3 from '../../assets/theme-thumbnails/red/3.png';
+
 
 interface TemplateConfig {
   id: string;
   nameKey: string;
-  descriptionKey: string;
   thumbnails: [string, string, string];
 }
 
@@ -24,22 +36,69 @@ const TEMPLATES: TemplateConfig[] = [
   {
     id: 'navy',
     nameKey: 'template.navy.name',
-    descriptionKey: 'template.navy.description',
     thumbnails: [navySlide1, navySlide2, navySlide3],
   },
   {
     id: 'emerald',
     nameKey: 'template.emerald.name',
-    descriptionKey: 'template.emerald.description',
     thumbnails: [emeraldSlide1, emeraldSlide2, emeraldSlide3],
   },
   {
     id: 'executive_gold',
     nameKey: 'template.gold.name',
-    descriptionKey: 'template.gold.description',
     thumbnails: [executiveGoldSlide1, executiveGoldSlide2, executiveGoldSlide3],
   },
+  {
+    id: 'executive_green',
+    nameKey: 'template.exegreen.name',
+    thumbnails: [executiveGreenSlide1, executiveGreenSlide2, executiveGreenSlide3],
+  },
+  {
+    id: 'purple',
+    nameKey: 'template.purple.name',
+    thumbnails: [purpleSlide1, purpleSlide2, purpleSlide3],
+  },
+  {
+    id: 'red',
+    nameKey: 'template.red.name',
+    thumbnails: [redSlide1, redSlide2, redSlide3],
+  },
 ];
+
+// Memoized Thumbnails component to prevent re-renders
+const Thumbnails = React.memo<{
+  thumbnails: [string, string, string];
+  interactive?: boolean;
+  onShowPreview?: (src: string, target: HTMLElement) => void;
+  onHidePreview?: () => void;
+}>(({ thumbnails, interactive = false, onShowPreview, onHidePreview }) => {
+  return (
+    <div
+      className="flex gap-2 flex-shrink-0"
+      onMouseLeave={interactive ? onHidePreview : undefined}
+    >
+      {thumbnails.map((src, index) => (
+        <img
+          key={`${src}-${index}`}
+          src={src}
+          alt=""
+          aria-hidden="true"
+          className={`w-20 h-[45px] object-cover rounded border border-gray-200 ${
+            interactive ? 'cursor-zoom-in' : ''
+          }`}
+          loading="lazy"
+          onMouseEnter={
+            interactive && onShowPreview
+              ? (e) => onShowPreview(src, e.currentTarget)
+              : undefined
+          }
+        />
+      ))}
+    </div>
+  );
+});
+
+Thumbnails.displayName = 'Thumbnails';
 
 interface TemplateSelectorProps {
   selectedTemplateId: string;
@@ -93,50 +152,28 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
     setIsOpen(false);
   };
 
-  const Thumbnails: React.FC<{ thumbnails: TemplateConfig['thumbnails']; interactive?: boolean }> = ({
-    thumbnails,
-    interactive = false,
-  }) => {
-    const PREVIEW_W = 320;
-    const PREVIEW_H = 192;
-    const PADDING = 8;
+  const PREVIEW_W = 320;
+  const PREVIEW_H = 192;
+  const PADDING = 8;
 
-    const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-    const showPreview = (src: string, target: HTMLElement) => {
-      const rect = target.getBoundingClientRect();
-      const preferredLeft = rect.right + 12;
-      const preferredTop = rect.top;
-      const maxLeft = window.innerWidth - PREVIEW_W - PADDING;
-      const maxTop = window.innerHeight - PREVIEW_H - PADDING;
+  const handleShowPreview = React.useCallback((src: string, target: HTMLElement) => {
+    const rect = target.getBoundingClientRect();
+    const preferredLeft = rect.right + 12;
+    const preferredTop = rect.top;
+    const maxLeft = window.innerWidth - PREVIEW_W - PADDING;
+    const maxTop = window.innerHeight - PREVIEW_H - PADDING;
 
-      const left = clamp(preferredLeft, PADDING, Math.max(PADDING, maxLeft));
-      const top = clamp(preferredTop, PADDING, Math.max(PADDING, maxTop));
+    const left = clamp(preferredLeft, PADDING, Math.max(PADDING, maxLeft));
+    const top = clamp(preferredTop, PADDING, Math.max(PADDING, maxTop));
 
-      setHoverPreview({ src, left, top });
-    };
+    setHoverPreview({ src, left, top });
+  }, []);
 
-    return (
-      <div
-        className="flex gap-2 flex-shrink-0"
-        onMouseLeave={interactive ? () => setHoverPreview(null) : undefined}
-      >
-        {thumbnails.map((src, index) => (
-          <img
-            key={`${src}-${index}`}
-            src={src}
-            alt=""
-            aria-hidden="true"
-            className={`w-20 h-[45px] object-cover rounded border border-gray-200 ${
-              interactive ? 'cursor-zoom-in' : ''
-            }`}
-            loading="lazy"
-            onMouseEnter={interactive ? (e) => showPreview(src, e.currentTarget) : undefined}
-          />
-        ))}
-      </div>
-    );
-  };
+  const handleHidePreview = React.useCallback(() => {
+    setHoverPreview(null);
+  }, []);
 
   return (
     <div
@@ -184,7 +221,12 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
               }`}
             >
               <div className="flex items-center gap-3">
-                <Thumbnails thumbnails={tpl.thumbnails} interactive />
+                <Thumbnails
+                  thumbnails={tpl.thumbnails}
+                  interactive
+                  onShowPreview={handleShowPreview}
+                  onHidePreview={handleHidePreview}
+                />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-gray-900">
@@ -194,9 +236,6 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
                       <span className="text-xs text-emerald-600 font-medium">✓</span>
                     )}
                   </div>
-                  <p className="text-xs text-gray-600 line-clamp-2">
-                    {t(tpl.descriptionKey, 'Clean dark navy theme with teal accents')}
-                  </p>
                 </div>
               </div>
             </button>

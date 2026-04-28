@@ -7,125 +7,463 @@
     "title_slide": {
       "layoutIndex": 0,
       "layoutName": "Title Slide",
-      "title": { "idx": 0, "type": "CENTER_TITLE", "left": 1.67, "top": 1.23, "width": 10.0, "height": 2.61 },
-      "subtitle": { "idx": 1, "type": "SUBTITLE", "left": 1.67, "top": 3.94, "width": 10.0, "height": 1.81 }
+      "title": {
+        "idx": 0,
+        "type": "CENTER_TITLE (3)",
+        "left": 1.67,
+        "top": 1.23,
+        "width": 10.0,
+        "height": 2.61
+      },
+      "content": {
+        "idx": 1,
+        "type": "SUBTITLE (4)",
+        "left": 1.67,
+        "top": 3.94,
+        "width": 10.0,
+        "height": 1.81
+      }
     },
     "title_and_content": {
       "layoutIndex": 1,
       "layoutName": "Title and Content",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.4, "width": 11.5, "height": 1.45 },
-      "body": { "idx": 1, "type": "OBJECT", "left": 0.92, "top": 2.0, "width": 11.5, "height": 4.76 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 0.4,
+        "width": 11.5,
+        "height": 1.45
+      },
+      "body": {
+        "idx": 1,
+        "type": "OBJECT (7)",
+        "left": 0.92,
+        "top": 2.46,
+        "width": 11.5,
+        "height": 4.43
+      }
     },
     "1_title_and_content": {
       "layoutIndex": 2,
       "layoutName": "1_Title and Content",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.4, "width": 11.5, "height": 1.45 },
-      "body": { "idx": 1, "type": "OBJECT", "left": 0.92, "top": 2.0, "width": 11.5, "height": 4.76 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 0.4,
+        "width": 11.5,
+        "height": 1.45
+      },
+      "body": {
+        "idx": 1,
+        "type": "OBJECT (7)",
+        "left": 0.92,
+        "top": 2.51,
+        "width": 11.5,
+        "height": 4.76
+      }
     },
     "section_header": {
       "layoutIndex": 3,
       "layoutName": "Section Header",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.91, "top": 1.87, "width": 11.5, "height": 3.12 },
-      "body": { "idx": 1, "type": "BODY", "left": 0.91, "top": 5.02, "width": 11.5, "height": 1.64 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.91,
+        "top": 1.87,
+        "width": 11.5,
+        "height": 3.12
+      },
+      "body": {
+        "idx": 1,
+        "type": "BODY (2)",
+        "left": 0.91,
+        "top": 5.02,
+        "width": 11.5,
+        "height": 1.64
+      }
     },
     "two_content": {
       "layoutIndex": 4,
       "layoutName": "Two Content",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.4, "width": 11.5, "height": 1.45 },
-      "left": { "idx": 1, "type": "OBJECT", "left": 0.92, "top": 2.0, "width": 5.67, "height": 4.76 },
-      "right": { "idx": 2, "type": "OBJECT", "left": 6.75, "top": 2.0, "width": 5.67, "height": 4.76 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 0.4,
+        "width": 11.5,
+        "height": 1.45
+      },
+      "left": {
+        "idx": 1,
+        "type": "OBJECT (7)",
+        "left": 0.92,
+        "top": 2.2,
+        "width": 5.53,
+        "height": 4.76
+      },
+      "right": {
+        "idx": 2,
+        "type": "OBJECT (7)",
+        "left": 6.87,
+        "top": 2.2,
+        "width": 5.53,
+        "height": 4.76
+      }
     },
     "1_two_content": {
       "layoutIndex": 5,
       "layoutName": "1_Two Content",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.4, "width": 11.5, "height": 1.45 },
-      "left": { "idx": 1, "type": "OBJECT", "left": 0.92, "top": 2.0, "width": 5.67, "height": 4.76 },
-      "right": { "idx": 2, "type": "OBJECT", "left": 6.75, "top": 2.0, "width": 5.67, "height": 4.76 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 0.4,
+        "width": 11.5,
+        "height": 1.45
+      },
+      "left": {
+        "idx": 1,
+        "type": "OBJECT (7)",
+        "left": 0.92,
+        "top": 2.24,
+        "width": 5.55,
+        "height": 4.76
+      },
+      "right": {
+        "idx": 2,
+        "type": "OBJECT (7)",
+        "left": 6.87,
+        "top": 2.24,
+        "width": 5.55,
+        "height": 4.76
+      }
     },
     "comparison": {
       "layoutIndex": 6,
       "layoutName": "Comparison",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.4, "width": 11.5, "height": 1.45 },
-      "left_header": { "idx": 1, "type": "BODY", "left": 0.92, "top": 1.84, "width": 5.64, "height": 0.9 },
-      "left_body": { "idx": 2, "type": "OBJECT", "left": 0.92, "top": 2.74, "width": 5.64, "height": 4.03 },
-      "right_header": { "idx": 3, "type": "BODY", "left": 6.75, "top": 1.84, "width": 5.67, "height": 0.9 },
-      "right_body": { "idx": 4, "type": "OBJECT", "left": 6.75, "top": 2.74, "width": 5.67, "height": 4.03 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 0.4,
+        "width": 11.5,
+        "height": 1.45
+      },
+      "left_header": {
+        "idx": 1,
+        "type": "BODY (2)",
+        "left": 0.92,
+        "top": 1.84,
+        "width": 5.64,
+        "height": 0.9
+      },
+      "left_body": {
+        "idx": 2,
+        "type": "OBJECT (7)",
+        "left": 0.92,
+        "top": 2.74,
+        "width": 5.64,
+        "height": 4.03
+      },
+      "right_header": {
+        "idx": 3,
+        "type": "BODY (2)",
+        "left": 6.75,
+        "top": 1.84,
+        "width": 5.67,
+        "height": 0.9
+      },
+      "right_body": {
+        "idx": 4,
+        "type": "OBJECT (7)",
+        "left": 6.75,
+        "top": 2.74,
+        "width": 5.67,
+        "height": 4.03
+      }
     },
     "1_comparison": {
       "layoutIndex": 7,
       "layoutName": "1_Comparison",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.4, "width": 11.5, "height": 1.45 },
-      "left_header": { "idx": 1, "type": "BODY", "left": 0.92, "top": 1.84, "width": 5.64, "height": 0.9 },
-      "left_body": { "idx": 2, "type": "OBJECT", "left": 0.92, "top": 2.74, "width": 5.64, "height": 4.03 },
-      "right_header": { "idx": 3, "type": "BODY", "left": 6.75, "top": 1.84, "width": 5.67, "height": 0.9 },
-      "right_body": { "idx": 4, "type": "OBJECT", "left": 6.75, "top": 2.74, "width": 5.67, "height": 4.03 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 0.4,
+        "width": 11.5,
+        "height": 1.45
+      },
+      "left_header": {
+        "idx": 1,
+        "type": "BODY (2)",
+        "left": 0.92,
+        "top": 1.84,
+        "width": 5.64,
+        "height": 0.9
+      },
+      "left_body": {
+        "idx": 2,
+        "type": "OBJECT (7)",
+        "left": 0.92,
+        "top": 2.74,
+        "width": 5.64,
+        "height": 4.03
+      },
+      "right_header": {
+        "idx": 3,
+        "type": "BODY (2)",
+        "left": 6.75,
+        "top": 1.84,
+        "width": 5.67,
+        "height": 0.9
+      },
+      "right_body": {
+        "idx": 4,
+        "type": "OBJECT (7)",
+        "left": 6.75,
+        "top": 2.74,
+        "width": 5.67,
+        "height": 4.03
+      }
     },
     "title_only": {
       "layoutIndex": 8,
       "layoutName": "Title Only",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.4, "width": 11.5, "height": 1.45 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 3.03,
+        "width": 11.5,
+        "height": 1.45
+      }
     },
     "quote": {
       "layoutIndex": 9,
       "layoutName": "Quote",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.4, "width": 11.5, "height": 1.45 },
-      "body": { "idx": 2, "type": "BODY", "left": 0.92, "top": 2.0, "width": 11.5, "height": 4.76 },
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 2.05,
+        "width": 11.5,
+        "height": 2.73
+      },
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 3.1,
+        "top": 5.62,
+        "width": 7.13,
+        "height": 0.68
+      },
       "styledInCode": true
     },
     "big_number": {
       "layoutIndex": 10,
       "layoutName": "Big number",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 3.26, "width": 11.5, "height": 1.8 },
-      "subtitle": { "idx": 2, "type": "BODY", "left": 0.92, "top": 5.69, "width": 11.5, "height": 0.68 },
-      "number": { "idx": 10, "type": "BODY", "left": 0.92, "top": 1.81, "width": 11.5, "height": 0.68 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 3.26,
+        "width": 11.5,
+        "height": 1.8
+      },
+      "body": {
+        "idx": 10,
+        "type": "BODY (2)",
+        "left": 0.92,
+        "top": 1.81,
+        "width": 11.5,
+        "height": 0.68
+      },
+      "subtitle": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 0.92,
+        "top": 5.69,
+        "width": 11.5,
+        "height": 0.68
+      },
+      "number": {
+        "idx": 10,
+        "type": "BODY (2)",
+        "left": 0.92,
+        "top": 1.81,
+        "width": 11.5,
+        "height": 0.68
+      }
     },
     "content_with_caption": {
       "layoutIndex": 11,
       "layoutName": "Content with Caption",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.5, "width": 4.3, "height": 1.75 },
-      "content": { "idx": 1, "type": "OBJECT", "left": 5.67, "top": 1.08, "width": 6.75, "height": 5.33 },
-      "body": { "idx": 2, "type": "BODY", "left": 0.92, "top": 2.25, "width": 4.3, "height": 4.17 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.91,
+        "top": 0.64,
+        "width": 4.3,
+        "height": 1.97
+      },
+      "content": {
+        "idx": 1,
+        "type": "OBJECT (7)",
+        "left": 5.66,
+        "top": 1.58,
+        "width": 6.75,
+        "height": 5.33
+      },
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 0.91,
+        "top": 3.16,
+        "width": 4.3,
+        "height": 3.75
+      }
     },
     "1_content_with_caption": {
       "layoutIndex": 12,
       "layoutName": "1_Content with Caption",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.5, "width": 4.3, "height": 1.75 },
-      "content": { "idx": 1, "type": "OBJECT", "left": 5.67, "top": 1.08, "width": 6.75, "height": 5.33 },
-      "body": { "idx": 2, "type": "BODY", "left": 0.92, "top": 2.25, "width": 4.3, "height": 4.17 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 0.58,
+        "width": 4.3,
+        "height": 2.09
+      },
+      "content": {
+        "idx": 1,
+        "type": "OBJECT (7)",
+        "left": 5.66,
+        "top": 1.4,
+        "width": 6.75,
+        "height": 5.72
+      },
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 0.92,
+        "top": 3.17,
+        "width": 4.3,
+        "height": 3.96
+      }
     },
     "picture_with_caption": {
       "layoutIndex": 13,
       "layoutName": "Picture with Caption",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.5, "width": 4.3, "height": 1.75 },
-      "image": { "idx": 1, "type": "PICTURE", "left": 5.67, "top": 1.08, "width": 6.75, "height": 5.33 },
-      "body": { "idx": 2, "type": "BODY", "left": 0.92, "top": 2.25, "width": 4.3, "height": 4.17 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 0.63,
+        "width": 5.75,
+        "height": 1.84
+      },
+      "image": {
+        "idx": 1,
+        "type": "PICTURE (18)",
+        "left": 7.32,
+        "top": 1.13,
+        "width": 5.1,
+        "height": 5.33
+      },
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 0.92,
+        "top": 2.93,
+        "width": 5.75,
+        "height": 4.01
+      }
     },
     "1_picture_with_caption": {
       "layoutIndex": 14,
       "layoutName": "1_Picture with Caption",
-      "title": { "idx": 0, "type": "TITLE", "left": 0.92, "top": 0.5, "width": 4.3, "height": 1.75 },
-      "image": { "idx": 1, "type": "PICTURE", "left": 5.67, "top": 1.08, "width": 6.75, "height": 5.33 },
-      "body": { "idx": 2, "type": "BODY", "left": 0.92, "top": 2.25, "width": 4.3, "height": 4.17 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 0.92,
+        "top": 0.66,
+        "width": 5.31,
+        "height": 1.75
+      },
+      "image": {
+        "idx": 1,
+        "type": "PICTURE (18)",
+        "left": 6.88,
+        "top": 1.16,
+        "width": 5.53,
+        "height": 5.33
+      },
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 0.92,
+        "top": 2.91,
+        "width": 5.31,
+        "height": 3.93
+      }
     },
-    "image_reverse": {
+    "picture_with_caption_reverse": {
       "layoutIndex": 15,
       "layoutName": "Picture with Caption_reverse",
-      "title": { "idx": 0, "type": "TITLE", "left": 6.54, "top": 0.61, "width": 5.75, "height": 1.84 },
-      "image": { "idx": 1, "type": "PICTURE", "left": 0.84, "top": 1.09, "width": 5.1, "height": 5.33 },
-      "body": { "idx": 2, "type": "BODY", "left": 6.54, "top": 2.93, "width": 5.75, "height": 4.01 }
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 6.54,
+        "top": 0.61,
+        "width": 5.75,
+        "height": 1.84
+      },
+      "image": {
+        "idx": 1,
+        "type": "PICTURE (18)",
+        "left": 0.84,
+        "top": 1.09,
+        "width": 5.1,
+        "height": 5.33
+      },
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 6.54,
+        "top": 2.93,
+        "width": 5.75,
+        "height": 4.01
+      }
     },
-    "1_image_reverse": {
+    "2_picture_with_caption_reverse": {
       "layoutIndex": 16,
       "layoutName": "2_Picture with Caption_reverse",
-      "title": { "idx": 0, "type": "TITLE", "left": 6.99, "top": 0.77, "width": 5.71, "height": 1.75 },
-      "image": { "idx": 1, "type": "PICTURE", "left": 0.63, "top": 1.27, "width": 5.58, "height": 5.33 },
-      "body": { "idx": 2, "type": "BODY", "left": 6.99, "top": 3.11, "width": 5.71, "height": 3.93 }
-    },
-    "blank": {
-      "layoutIndex": 8,
-      "layoutName": "Title Only",
-      "programmatic": true,
-      "note": "No placeholders. Image, overlay, and title are added programmatically at full slide dimensions."
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 6.99,
+        "top": 0.77,
+        "width": 5.71,
+        "height": 1.75
+      },
+      "image": {
+        "idx": 1,
+        "type": "PICTURE (18)",
+        "left": 0.63,
+        "top": 1.27,
+        "width": 5.58,
+        "height": 5.33
+      },
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 6.99,
+        "top": 3.11,
+        "width": 5.71,
+        "height": 3.93
+      }
     }
   }
 }
