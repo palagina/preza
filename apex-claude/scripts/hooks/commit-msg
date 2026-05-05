@@ -1,0 +1,37 @@
+#!/bin/sh
+# APEX — Commit Message Hook
+# ============================================================
+# Validates commit message format: <type>(<scope>): <description>
+# Types: feat, fix, docs, test, refactor, chore, style, perf, ci, build, revert
+# ============================================================
+
+COMMIT_MSG_FILE="$1"
+
+if [ ! -f "$COMMIT_MSG_FILE" ]; then
+  echo "[APEX] ERROR: Commit message file not found."
+  exit 1
+fi
+
+FIRST_LINE=$(head -1 "$COMMIT_MSG_FILE")
+
+# Allow merge commits
+case "$FIRST_LINE" in
+  Merge\ *) exit 0 ;;
+  Revert\ *) exit 0 ;;
+esac
+
+# Validate conventional commit format
+if echo "$FIRST_LINE" | grep -qE '^(feat|fix|docs|test|refactor|chore|style|perf|ci|build|revert)(\(.+\))?: .{1,72}$'; then
+  exit 0
+fi
+
+echo ""
+echo "[APEX] TIER-1: Commit message format invalid."
+echo ""
+echo "  Expected: <type>(<scope>): <description>"
+echo "  Got:      $FIRST_LINE"
+echo ""
+echo "  Types: feat, fix, docs, test, refactor, chore, style, perf, ci, build, revert"
+echo "  Example: feat(auth): add parental gate for settings"
+echo ""
+exit 1

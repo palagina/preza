@@ -1,0 +1,7 @@
+# Business Analyst Role Configuration
+role: business-analyst
+modules: [core-policies, phase-workflow, requirements-engineering]
+personas: [business-analyst]
+secondary_personas: [architect, quality-engineer]
+phase_ownership: [design, specification]
+sdlc_loops: [requirements, acceptance]

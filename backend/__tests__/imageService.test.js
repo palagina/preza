@@ -121,7 +121,7 @@ describe('imageService', () => {
       
       mockFetch.mockResolvedValue({
         ok: true,
-        buffer: async () => mockImageBuffer,
+        arrayBuffer: async () => mockImageBuffer,
         headers: {
           get: (key) => key === 'content-type' ? 'image/jpeg' : null,
         },

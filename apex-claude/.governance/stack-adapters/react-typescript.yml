@@ -1,0 +1,9 @@
+# React + TypeScript Stack Adapter
+stack: react-typescript
+languages: [typescript]
+frameworks: [react, next.js]
+testing: [vitest, playwright, testing-library]
+build: [npm, vite]
+coverage_tool: istanbul
+lint: [eslint, prettier]
+ci: [github-actions]

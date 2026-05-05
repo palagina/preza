@@ -5,15 +5,15 @@
   },
   "instructions": {
     "title": "So erstellen Sie Ihre Präsentation",
-    "description": "• Geben Sie Ihr Präsentationsmaterial ein oder fügen Sie es ein.\n• Optional können Sie Word-Dokumente und Bilder hochladen.\n• Klicken Sie auf \"Präsentation erstellen\".\n• Ihre Präsentation wird automatisch heruntergeladen.",
-    "supportedFormats": "Unterstützte Formate: DOCX, JPG, PNG, GIF, WebP"
+    "description": "• Wähle das Design.\n• Geben Sie Ihr Präsentationsmaterial ein oder fügen Sie es ein.\n• Optional können Sie Word-Dokumente und Bilder hochladen (unterstützte Formate: DOCX, JPG, PNG, GIF, WebP).\n• Klicken Sie auf \"Präsentation erstellen\".\n• Ihre Präsentation wird automatisch heruntergeladen.\n• Kontaktieren Sie uns bei Problemen: limbotools@gmail.com"
   },
   "inputs": {
     "textPlaceholder": "Geben Sie hier Ihren Inhalt ein oder fügen Sie ihn ein...",
     "chooseFiles": "Dateien auswählen",
     "uploadButton": "Dateien auswählen",
     "selectedFiles": "Ausgewählte Dateien",
-    "removeFile": "Entfernen"
+    "removeFile": "Entfernen",
+    "maxFilesReached": "Maximale Dateianzahl erreicht (10/10)"
   },
   "buttons": {
     "generate": "Präsentation erstellen",
@@ -31,7 +31,8 @@
     "finalizingPresentation": "Finalisiere Präsentation...",
     "downloaded": "Präsentation erfolgreich heruntergeladen!",
     "error": "Ein Fehler ist aufgetreten",
-    "dismiss": "Schließen"
+    "dismiss": "Schließen",
+    "errorHint": "Sie können Ihre Eingabe ändern und es erneut versuchen"
   },
   "errors": {
     "noContent": "Aus den bereitgestellten Eingaben konnte kein Inhalt extrahiert werden",
@@ -53,6 +54,16 @@
   "language": {
     "select": "Sprache"
   },
+  "theme": {
+    "select": "Wähle dein Design",
+    "descriptions": {
+      "botanical": "Natürliches organisches Design mit wunderschönen botanischen Hintergründen",
+      "corporate": "Professionelles Geschäftsdesign mit klaren Layouts",
+      "coffeeBreak": "Minimalistisches modernes Design in neutralen Tönen",
+      "notes": "Lässiger handgeschriebener Stil mit verspielten Schriften",
+      "evergreen": "Modernes Verlaufsdesign in Blaugrün- und Pfirsichtönen"
+    }
+  },
   "rateLimit": "Verbleibende Präsentationen:",
   "perMonth": "/ Monat",
   "perHour": "/ Stunde",
@@ -61,11 +72,21 @@
   "resets": "Zurückgesetzt",
   "monthlyResets": "Monatliches Limit wird zurückgesetzt:",
   "showInDownloads": "Downloads-Seite öffnen",
+  "pleaseWait": "Bitte warten Sie, während Ihre Anfrage bearbeitet wird",
   "rateUs": "Bewerten Sie uns",
-  "rateUsPromo": "Möchten Sie +10 kostenlose Präsentationen? Bewerten Sie uns!",
   "alerts": {
     "hourlyLimit": "Sie haben das stündliche Präsentationslimit erreicht (10). Bitte versuchen Sie es später erneut.",
-    "monthlyLimit": "Sie haben das monatliche Präsentationslimit erreicht (15). Das Limit wird am {{resetDate}} erneuert."
+    "monthlyLimit": "Sie haben das monatliche Präsentationslimit erreicht (15). Das Limit wird am {{resetDate}} erneuert.",
+    "pdfNotSupported": "PDF-Dateien werden nicht unterstützt. Bitte verwenden Sie Word-Dokumente (.docx): {{fileList}}",
+    "maxFilesExceeded": "Maximal 10 Dateien erlaubt. Sie haben derzeit {{currentCount}} Datei(en) ausgewählt. Bitte entfernen Sie einige Dateien oder wählen Sie nur noch {{remainingSlots}} weitere Datei(en).",
+    "fileTooLarge": "Die folgenden Datei(en) überschreiten das 10MB-Limit: {{fileList}}. Bitte komprimieren Sie sie oder verwenden Sie kleinere Versionen.",
+    "docNotSupported": "Hinweis: Alte .doc-Dateien werden nicht unterstützt. Bitte konvertieren Sie in das .docx-Format. Andere Dateien werden weiterhin verarbeitet.",
+    "fileProcessingFailed": "Warnung: Einige Dateien konnten nicht verarbeitet werden: {{fileList}}. Fortfahren mit verbleibendem Inhalt.",
+    "noTextEntered": "Bitte geben Sie einen Text ein, der beschreibt, was Sie in Ihrer Präsentation möchten. Dateien allein reichen nicht aus – fügen Sie Anweisungen oder ein Thema hinzu.",
+    "generationTimeout": "Zeitüberschreitung bei der Erstellung der Präsentation. Bitte versuchen Sie es erneut.",
+    "downloadFailed": "Herunterladen der Präsentation fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "enterTextTooltip": "Bitte geben Sie Text ein, um eine Präsentation zu erstellen",
+    "noContent": "Es wurde kein Inhalt bereitgestellt. Bitte geben Sie Text ein oder laden Sie Dateien hoch."
   },
   "feedback": {
     "question": "Hat die generierte Präsentation Ihre Erwartungen erfüllt?",
@@ -78,5 +99,30 @@
     "pleaseRateUs": "Bitte bewerten Sie uns",
     "back": "Zurück"
   },
-  "appCredit": "Erstellt mit AI Presentation Maker (kostenlose Chrome-Erweiterung)"
+  "appCredit": "Erstellt mit AI Presentation Maker (kostenlose Chrome-Erweiterung)",
+  "template": {
+    "navy": {
+      "name": "Marine Professional",
+      "description": "Klassisches dunkles Marine-Thema mit sauberen Layouts"
+    },
+    "emerald": {
+      "name": "Smaragd Frisch",
+      "description": "Lebendiges grünes Thema mit modernem Design"
+    },
+    "gold": {
+      "name": "Executive Gold",
+      "description": "Raffinierte Goldakzente für Premium-Präsentationen"
+    },
+    "exegreen": {
+      "name": "Executive Grün",
+      "description": "Professionelle grüne Palette für geschäftliche Exzellenz"
+    }
+  },
+  "privacyNotice": "Ihre Inhalte werden von KI (OpenAI GPT oder Google Gemini) verarbeitet, um Präsentationen zu erstellen.",
+  "privacyPolicy": "Datenschutzrichtlinie",
+  "errorBoundary": {
+    "title": "Etwas ist schiefgelaufen",
+    "description": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
+    "retry": "Erneut versuchen"
+  }
 }

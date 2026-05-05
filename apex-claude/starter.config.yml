@@ -1,0 +1,47 @@
+# APEX — Project Configuration
+# ============================================================
+# Customize for your project. This file is read by personas
+# and governance modules to adapt behavior.
+# ============================================================
+
+project:
+  name: "school-o-lingo"
+  version: "0.1.0"
+  description: "Educational Android app for children"
+  type: "mobile-app"        # web-app | mobile-app | api | library | cli
+
+team:
+  size: solo                 # solo | small (2-5) | medium (6-15) | large (16+)
+  roles:                     # Active roles on the project
+    - developer
+    # - business-analyst
+    # - quality-engineer
+    # - devops
+    # - project-manager
+    # - tech-lead
+
+stack:
+  adapter: kotlin-compose    # kotlin-compose | react-typescript | python-django | generic
+  languages:
+    - kotlin
+  frameworks:
+    - jetpack-compose
+    - material3
+  testing:
+    - junit5
+    - mockk
+    - turbine
+
+governance:
+  phase-model: 4             # 4 (Design/Build/Verify/Ship) or 7 (expanded)
+  sdlc-loops: collapsed      # full (BA/Dev/QA separate) | collapsed (solo dev + AI)
+  enforcement:
+    tier0: true              # Always on — secrets, protected files
+    tier1: true              # Commit format, coverage (when tests exist)
+    tier2: false             # Registry consistency, changelog (enable when stable)
+    tier3: false             # Decision reminders (enable after first sprint)
+
+compliance:
+  coppa: true                # Children's app — COPPA rules active
+  # gdpr: false
+  # hipaa: false

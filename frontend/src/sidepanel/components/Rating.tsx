@@ -18,7 +18,7 @@ const isValidExternalUrl = (url: string): boolean => {
 };
 
 if (!isValidExternalUrl(feedbackFormUrl) || !isValidExternalUrl(reviewUrlBase)) {
-  console.error('Invalid external URL configuration');
+  throw new Error('Invalid external URL configuration');
 }
 
 interface RatingProps {
@@ -30,7 +30,7 @@ export default function Rating({ onStarClick }: RatingProps) {
   const [hovered, setHovered] = useState<number | null>(null);
   const reviewUrl = `${reviewUrlBase}?hl=${i18n.language}`;
   return (
-    <div className="mt-10">
+    <div>
       <div className="flex flex-row items-center gap-3 justify-center">
         <span className="text-emerald-900 font-semibold text-base">{t('rateUs')}</span>
         <div className="flex items-center gap-1" role="group" aria-label="Rate our extension">

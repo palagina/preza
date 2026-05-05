@@ -1,0 +1,57 @@
+// Helper for generating presentations with OpenAI
+export async function generateWithOpenAI({ openai, systemPrompt, userPrompt, model = 'gpt-4o-mini', maxRetries = 3, opts = {} }) {
+  if (!openai) throw new Error('OpenAI client instance required');
+
+  const exponentialDelay = (retryCount) => {
+    const baseDelay = 2000;
+    const maxDelay = 16000;
+    const delay = Math.min(baseDelay * Math.pow(2, retryCount), maxDelay);
+    return new Promise(resolve => setTimeout(resolve, delay));
+  };
+
+  let retries = 0;
+  while (retries <= maxRetries) {
+    try {
+      const completion = await openai.chat.completions.create({
+        model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ],
+        response_format: { type: 'json_object' },
+        temperature: opts.temperature ?? 0.9,
+        top_p: opts.top_p ?? 0.95,
+        max_tokens: opts.max_tokens ?? 4096,
+      });
+
+      const generatedText = completion?.choices?.[0]?.message?.content;
+      if (!generatedText || typeof generatedText !== 'string') {
+        throw new Error('OpenAI returned empty content');
+      }
+
+      return { generatedText, usedModel: model };
+    } catch (err) {
+      const isRateLimit = err?.status === 429 || err?.message?.includes('rate limit') || err?.message?.includes('quota');
+      const isServiceUnavailable = err?.status === 503 || err?.message?.includes('503') || err?.message?.includes('overloaded');
+
+      if (isRateLimit || isServiceUnavailable) {
+        retries++;
+        if (retries > maxRetries) {
+          const status = isRateLimit ? 429 : 503;
+          const msg = 'OpenAI service temporarily unavailable';
+          const e = new Error(msg);
+          e.status = status;
+          throw e;
+        }
+
+        await exponentialDelay(retries - 1);
+        continue;
+      }
+
+      // JSON parse related errors should bubble up to allow caller to attempt repair
+      throw err;
+    }
+  }
+
+  throw new Error('OpenAI generation failed');
+}

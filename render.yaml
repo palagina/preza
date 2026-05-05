@@ -6,7 +6,7 @@ services:
     region: frankfurt
     plan: free
     rootDir: backend
-    buildCommand: npm install
+    buildCommand: npm install && pip3 install -r ppt-templates/requirements.txt --break-system-packages || pip3 install -r ppt-templates/requirements.txt
     startCommand: npm start
     envVars:
       - key: GEMINI_API_KEY

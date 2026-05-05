@@ -1,0 +1,17 @@
+# APEX — Governance Audit Log
+# ============================================================
+# Append-only. Each entry records a governance file modification.
+# Written automatically by scripts/hooks/checks/governance-change-guard.sh
+# Do NOT manually edit existing entries. Only append new ones.
+# ============================================================
+
+entries:
+  - timestamp: "2026-04-13T00:00:00Z"
+    gcr_id: "GCR-20260413-001"
+    action: "bootstrap"
+    files_changed:
+      - ".governance/modules/core-policies.md"
+      - ".governance/modules/governance-change-management.md"
+      - "scripts/hooks/checks/protected-files.sh"
+    committer: "system"
+    notes: "Initial governance change management system bootstrap"
