@@ -211,3 +211,103 @@ describe('Server API Logic', () => {
     delete process.env.MONGODB_URI;
   });
 });
+
+// ─── User images ─────────────────────────────────────────────────────────────
+import { validateImages, validateText } from '../utils.js';
+
+describe('User image validation', () => {
+  it('accepts an array of valid base64 data URIs', () => {
+    const images = [
+      'data:image/jpeg;base64,/9j/abc123',
+      'data:image/png;base64,iVBORw0KGgo=',
+    ];
+    expect(validateImages(images)).toEqual({ valid: true });
+  });
+
+  it('accepts an empty array (no user images)', () => {
+    expect(validateImages([])).toEqual({ valid: true });
+  });
+
+  it('accepts undefined (images field omitted)', () => {
+    expect(validateImages(undefined)).toEqual({ valid: true });
+  });
+
+  it('rejects a non-array value', () => {
+    const result = validateImages('data:image/jpeg;base64,abc');
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/array/i);
+  });
+
+  it('rejects an image that does not start with data:image/', () => {
+    const result = validateImages(['https://example.com/photo.jpg']);
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/invalid image format/i);
+  });
+
+  it('rejects if more than 50 images are supplied', () => {
+    const images = Array.from({ length: 51 }, () => 'data:image/jpeg;base64,abc');
+    const result = validateImages(images);
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/too many/i);
+  });
+
+  it('rejects a non-string entry inside the array', () => {
+    const result = validateImages([42]);
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/must be a string/i);
+  });
+});
+
+// ─── Document mode — text validation & isDocument detection ──────────────────
+describe('Document mode — text validation', () => {
+  it('accepts document text within the 50 000-char limit', () => {
+    const docText = 'A'.repeat(45000);
+    expect(validateText(docText)).toEqual({ valid: true });
+  });
+
+  it('rejects text exceeding the 50 000-char limit', () => {
+    const longText = 'A'.repeat(50001);
+    const result = validateText(longText);
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/maximum 50,000/i);
+  });
+
+  it('rejects text shorter than 10 characters', () => {
+    const result = validateText('short');
+    expect(result.valid).toBe(false);
+    expect(result.error).toMatch(/minimum 10/i);
+  });
+
+  describe('isDocument detection (mirrors server.js logic)', () => {
+    const isDocumentFileName = (fileName) =>
+      !!(fileName && /\.(docx?|pdf|txt)$/i.test(fileName));
+
+    it('detects .docx as a document', () => {
+      expect(isDocumentFileName('report.docx')).toBe(true);
+    });
+
+    it('detects .doc as a document', () => {
+      expect(isDocumentFileName('legacy.doc')).toBe(true);
+    });
+
+    it('detects .pdf as a document', () => {
+      expect(isDocumentFileName('brief.pdf')).toBe(true);
+    });
+
+    it('detects .txt as a document', () => {
+      expect(isDocumentFileName('notes.txt')).toBe(true);
+    });
+
+    it('does not flag an image file as a document', () => {
+      expect(isDocumentFileName('photo.jpg')).toBe(false);
+    });
+
+    it('does not flag undefined as a document', () => {
+      expect(isDocumentFileName(undefined)).toBe(false);
+    });
+
+    it('is case-insensitive for the extension', () => {
+      expect(isDocumentFileName('REPORT.DOCX')).toBe(true);
+    });
+  });
+});

@@ -258,9 +258,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Request timeout middleware (120 seconds for AI generation)
+// Request timeout middleware (240 seconds for AI generation)
 app.use((req, res, next) => {
-  const timeout = 120000; // 2 minutes
+  const timeout = 240000; // 4 minutes
   req.setTimeout(timeout, () => {
     console.error(`[${req.id}] Request timeout`);
     if (!res.headersSent) {
@@ -1316,9 +1316,10 @@ app.post('/api/generate', async (req, res) => {
       return res.status(500).json({ error: 'Server configuration error: GEMINI_API_KEY not configured' });
     }
 
-    const config = { hasImages: hasImages || false, imageCount: imageCount || 0 };
+    const isDocument = !!(fileName && /\.(docx?|pdf|txt)$/i.test(fileName));
+    const config = { hasImages: hasImages || false, imageCount: imageCount || 0, isDocument };
     const systemPrompt = getSystemPrompt(config);
-    const userPrompt = getUserPrompt(text, config);
+    const userPrompt = getUserPrompt(text, config, fileName);
 
     let parsedResponse;
     const genResult = aiProvider === 'gemini'
@@ -1711,7 +1712,8 @@ app.post('/api/generate', async (req, res) => {
               if (slide.layout === 'big_number' && slide.content && Array.isArray(slide.content)) {
                 let isValid = slide.content.length === 3 && 
                               slide.content[1] && 
-                              String(slide.content[1]).length <= 5;
+                              String(slide.content[1]).length <= 5 &&
+                              BIG_NUMBER_AUTOFIX_RE.test(String(slide.content[1]));
 
                 if (!isValid) {
                   // Try to auto-correct common formatting issues
@@ -2001,9 +2003,55 @@ app.post('/api/generate', async (req, res) => {
         slide.backgroundImage = true;
       });
       
-      // Count user-uploaded images that are already assigned to slides (PRIORITY)
+      // ── Embed user-uploaded images into slide.imageData ─────────────────────
+      // Runs AFTER enforcement so image-layout slots created by enforceMinimumImageRatio are available.
+      if (actualUserImageCount > 0) {
+        const USER_IMAGE_LAYOUTS = ['picture_with_caption', '1_picture_with_caption', 'picture_with_caption_reverse', '1_picture_with_caption_reverse'];
+
+        // Pass 1: embed imageData for slides the AI already assigned user images to
+        const embeddedIndices = new Set();
+        parsedResponse.slides.forEach((slide, idx) => {
+          if (!slide.useImage || slide.imageIndex === undefined) return;
+          const index = slide.imageIndex;
+          if (index >= 0 && index < actualUserImageCount) {
+            slide.imageData = images[index];
+            embeddedIndices.add(index);
+            console.log(`\x1b[36m[Images] 📎 Embedded user image ${index} → slide ${idx + 1} ("${slide.title}")\x1b[0m`);
+          }
+        });
+
+        // Pass 2: distribute any user images the AI didn't assign to eligible image-layout slides
+        const unusedIndices = [];
+        for (let i = 0; i < actualUserImageCount; i++) {
+          if (!embeddedIndices.has(i)) unusedIndices.push(i);
+        }
+        if (unusedIndices.length > 0) {
+          console.log(`\x1b[33m[Images] ⚠️  ${unusedIndices.length} user image(s) not assigned by AI — distributing to eligible slides\x1b[0m`);
+          const eligibleSlides = parsedResponse.slides.filter(s => {
+            if (!s || !USER_IMAGE_LAYOUTS.includes(s.layout)) return false;
+            if (s.imageData) return false;
+            const t = (s.title || '').toLowerCase();
+            return !t.includes('source') && !t.includes('reference') && !t.includes('question') && !t.includes('bibliograph');
+          });
+          unusedIndices.forEach((imgIndex, i) => {
+            if (i < eligibleSlides.length) {
+              const slide = eligibleSlides[i];
+              slide.useImage = true;
+              slide.imageIndex = imgIndex;
+              slide.imageData = images[imgIndex];
+              delete slide.imageSearch;
+              delete slide.imageSearchUsed;
+              console.log(`\x1b[36m[Images] 📎 Distributed user image ${imgIndex} → slide "${slide.title}"\x1b[0m`);
+            } else {
+              console.log(`\x1b[33m[Images] ⚠️  No eligible slide for user image ${imgIndex} — not used\x1b[0m`);
+            }
+          });
+        }
+      }
+
+      // Count user-uploaded images embedded into slides (for logging)
       const slidesWithUserImages = actualUserImageCount > 0
-        ? parsedResponse.slides.filter(s => s.useImage && s.imageIndex !== undefined).length
+        ? parsedResponse.slides.filter(s => s.useImage && s.imageData).length
         : 0;
       if (slidesWithUserImages > 0) {
         console.log(`\x1b[36m[Images] 📁 Using ${slidesWithUserImages} user-uploaded image${slidesWithUserImages > 1 ? 's' : ''} (priority)\x1b[0m`);
@@ -2647,6 +2695,13 @@ app.post('/api/generate', async (req, res) => {
         for (let i = slides.length - 2; i > 0; i--) { // avoid Questions/Sources
           const slide = slides[i];
           if (slide.layout === 'title_and_content' || slide.layout === '1_title_and_content') {
+            // Skip slides that are conceptually wrong as big_number (summary, conclusion, intro, etc.)
+            const titleLower = (slide.title || '').toLowerCase();
+            const isConclusionSlide = titleLower.includes('summary') || titleLower.includes('conclusion')
+              || titleLower.includes('conclusion') || titleLower.includes('overview')
+              || titleLower.includes('introduction') || titleLower.includes('agenda')
+              || titleLower.includes('takeaway') || titleLower.includes('recap');
+            if (isConclusionSlide) continue;
             const content = slide.content || [];
             if (content.length === 0) continue;
 
@@ -2717,7 +2772,7 @@ app.post('/api/generate', async (req, res) => {
 
       // Convert eligible text-only title_and_content / 1_title_and_content slides to picture_with_caption
       // Pick slides that are not Questions/Sources, not the title slide, not big_number/quote
-      const skipLayouts = new Set(['title_slide', 'title_only', 'big_number', 'quote', 'section_header', '1_section_header']);
+      const skipLayouts = new Set(['title_slide', 'title_only', 'big_number', 'quote', 'section_header', '1_section_header', 'two_content', '1_two_content', 'comparison', '1_comparison']);
       let converted = 0;
 
       for (let i = 1; i < slides.length - 2 && current < minImages; i++) {

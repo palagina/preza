@@ -11,10 +11,10 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 // ─── Regex patterns ───────────────────────────────────────────────────────────
 
 // Big number auto-fix: capture a short metric token (digits/%, currency, K/M/B abbreviations)
-export const BIG_NUMBER_AUTOFIX_RE = /(\$?[\d,]+(?:\.\d+)?%?|\d+%|\$\d+[BMK]?|[\d.]+[BMK])/;
+export const BIG_NUMBER_AUTOFIX_RE = /(\$?\d[\d,]*(?:\.\d+)?%?|\d+%|\$\d+[BMK]?|[\d.]+[BMK])/;
 // Diversity enforcement: detect candidate metric tokens from text slides
-export const DIVERSITY_NUMBER_RE = /\d+%|\$\d+|\d+\$|[\d,]+(?:\.\d+)?[KMB]?%?|\d+ (billion|million|thousand|users|customers|companies|year|years|percent)/i;
-export const DIVERSITY_EXTRACT_NUMBER_RE = /\$?[\d,]+(?:\.\d+)?[KMB]?%?|\d+%|[\d.]+[BMK]/;
+export const DIVERSITY_NUMBER_RE = /\d+%|\$\d+|\d+\$|\d[\d,]*(?:\.\d+)?[KMB]?%?|\d+ (billion|million|thousand|users|customers|companies|year|years|percent)/i;
+export const DIVERSITY_EXTRACT_NUMBER_RE = /\$?\d[\d,]*(?:\.\d+)?[KMB]?%?|\d+%|[\d.]+[BMK]/;
 
 // ─── Monetize config ──────────────────────────────────────────────────────────
 
@@ -58,7 +58,7 @@ export const ALLOWED_EXTENSION_IDS = [
 export const PPT_TEMPLATES_DIR = path.resolve(__dirname, 'ppt-templates');
 export const PYTHON_GENERATE_SCRIPT = path.join(PPT_TEMPLATES_DIR, 'generate.py');
 export const PYTHON_BIN = process.env.PYTHON_BIN || 'python3';
-export const PYTHON_GENERATE_TIMEOUT_MS = 30000; // 30 seconds
+export const PYTHON_GENERATE_TIMEOUT_MS = 90000; // 90 seconds
 
 // ─── Template catalogue ───────────────────────────────────────────────────────
 

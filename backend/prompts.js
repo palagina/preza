@@ -1,7 +1,7 @@
 // LLM prompts for presentation generation
 
 function getSystemPrompt(config) {
-  const { hasImages, imageCount } = config;
+  const { hasImages, imageCount, isDocument } = config;
 
   return `You are a professional presentation designer. Create a stunning presentation${hasImages ? ' using the provided images' : ''}.
 
@@ -13,7 +13,7 @@ function getSystemPrompt(config) {
   - Follow user-specified structure EXACTLY. Verify every topic appears before finalizing.
   - If the user gives specific instructions for slide structure, content, or layout, follow them to the letter. Do not deviate or improvise.
   - If the user tells to make presentation on his text or document, don't add any information that is not in the provided text. Do not use any external information or common knowledge.
-  - If the user asks to make a presentation on some topic but does not give much content, external sources are allowed.
+  ${isDocument ? '- DOCUMENT MODE: The input is an uploaded document. Use ONLY the document content. External sources, general knowledge, and invented data are strictly forbidden. Every claim on every slide must come directly from the document.' : '- If the user asks to make a presentation on some topic but does not give much content, external sources are allowed.'}
   
   OUTPUT (return ONLY valid JSON, no markdown):
   { "slides": [{ "title": "Title (max 45 chars, 3-7 words)", "layout": "<type>", "content": ["Point 1", "Point 2"], "backgroundImage": false, ${hasImages ? '"useImage": true, "imageIndex": 0,' : '"imageSearch": "topic keywords",'} "speakerNotes": "Talking points" }] }
@@ -48,7 +48,7 @@ function getSystemPrompt(config) {
   - Follow user-specified structure for the middle slides. If no structure, use title_and_content for main points, interspersed with big_number, quote and image slides for variety.
   - Third-to-last: Summary/conclusion (title_and_content).
   - Second-to-last: EXACTLY ONE title_only "Questions?" (in presentation language). NO CONTENT, NO IMAGES, NO imageSearch, NO useImage.
-  - Last: EXACTLY ONE title_and_content "Sources" (in presentation language) with ACTUAL bullet-point references (reports, publications, studies, URLs, citations). Each bullet should be a specific source with details. If the input text explicitly mentions sources/references, list them. If external knowledge was used, cite it. If truly no sources to list, use empty content array. NEVER put just the word "Sources" or generic phrases in content — only actual bibliographic references. NO IMAGES, NO imageSearch, NO useImage.
+  - Last: EXACTLY ONE title_and_content "Sources" (in presentation language).${isDocument ? ' List only sources explicitly mentioned in the document. If the document lists no sources, use an empty content array — do NOT invent citations.' : ' Include ACTUAL bullet-point references (reports, publications, studies, URLs, citations). If external knowledge was used, cite it. If truly no sources to list, use empty content array.'} NEVER put just the word "Sources" or generic phrases in content. NO IMAGES, NO imageSearch, NO useImage.
 
   LAYOUT MIX:
   - REQUIRED: Include at least 1 big_number slide , if there is appropriate data — pick the single most impactful statistic or metric from the content.
@@ -86,8 +86,24 @@ ${hasImages ? `  ${imageCount} USER IMAGES — MUST USE ALL ${imageCount}. Creat
   JSON: Valid parseable JSON only. Escape \\n, \\", \\\\. No trailing commas. No markdown.`;
 }
 
-function getUserPrompt(text, config) {
+function getUserPrompt(text, config, fileName) {
   const { hasImages, imageCount } = config;
+
+  const isDocument = fileName && /\.(docx?|pdf|txt)$/i.test(fileName);
+
+  if (isDocument) {
+    // Document mode: the text already contains "--- Document: filename ---\n[content]"
+    // and optionally "USER INSTRUCTIONS: ..."
+    // Use a clean, direct prompt — no generic filler. The system prompt already
+    // provides all layout/format rules.
+    const imageInstructions = hasImages
+      ? `\n\nYou have ${imageCount} user-uploaded image${imageCount !== 1 ? 's' : ''}. Use ALL of them with unique imageIndex (0 to ${imageCount - 1}). Distribute evenly throughout the presentation.`
+      : `\n\nNo user images available. Only use image layouts (picture_with_caption / 1_picture_with_caption / image_reverse / 1_image_reverse / title_only) when the slide content explicitly calls for an illustrative image, and include an "imageSearch" field with TOPIC-SPECIFIC ENGLISH keywords.`;
+
+    return `Turn the document below into a presentation. Base EVERY slide strictly on the document content — do NOT add information from external sources or general knowledge.
+
+${text}${imageInstructions}`;
+  }
 
   const basePrompt = `Create a visually engaging presentation from this content. Include ALL information provided - no omissions. If content specifies slide structure, follow exactly. For any slide using content_with_caption or 1_content_with_caption, return exactly two strings in content: [caption, body].
 

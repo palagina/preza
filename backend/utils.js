@@ -22,8 +22,8 @@ export function validateText(text) {
   if (text.length < 10) {
     return { valid: false, error: 'Text too short (minimum 10 characters)' };
   }
-  if (text.length > 15000) {
-    return { valid: false, error: 'Text too long (maximum 15,000 characters)' };
+  if (text.length > 50000) {
+    return { valid: false, error: 'Text too long (maximum 50,000 characters)' };
   }
   if (text.includes('<script>') || text.includes('javascript:')) {
     return { valid: false, error: 'Text contains unsafe content' };
