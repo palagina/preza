@@ -1,7 +1,0 @@
-# Developer Role Configuration
-role: developer
-modules: [core-policies, development-workflow, testing-quality]
-personas: [developer]
-secondary_personas: [quality-engineer, contrarian]
-phase_ownership: [build, ship]
-sdlc_loops: [implementation, verification]

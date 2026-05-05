@@ -1,20 +1,21 @@
 {
   "rateUs": "評価する",
+  "rateUsPromo": "無料のプレゼンテーションを+10回分入手しますか？評価してください！",
   "app": {
     "title": "Preza - AI Presentation Maker",
     "subtitle": "ドキュメント、画像、テキストをプロフェッショナルなプレゼンテーションに変換"
   },
   "instructions": {
     "title": "プレゼンテーションの作成方法",
-    "description": "• デザインを選択。\n• プレゼンテーション資料を入力または貼り付けます。\n• オプションで Word ドキュメントや画像をアップロードします（対応形式：DOCX、JPG、PNG、GIF、WebP）。\n• 「プレゼンテーションを生成」をクリックします。\n• プレゼンテーションが自動的にダウンロードされます。\n• 問題がある場合はお気軽にお問い合わせください：limbotools@gmail.com"
+    "description": "• プレゼンテーション資料を入力または貼り付けます。\n• オプションで Word ドキュメントや画像をアップロードします。\n• 「プレゼンテーションを生成」をクリックします。\n• プレゼンテーションが自動的にダウンロードされます。",
+    "supportedFormats": "対応形式：PDF、DOCX、JPG、PNG、GIF、WebP"
   },
   "inputs": {
     "textPlaceholder": "ここにコンテンツを入力または貼り付けてください...",
     "chooseFiles": "ファイルを選択",
     "uploadButton": "ファイルを選択",
     "selectedFiles": "選択されたファイル",
-    "removeFile": "削除",
-    "maxFilesReached": "最大ファイル数に達しました（10/10）"
+    "removeFile": "削除"
   },
   "buttons": {
     "generate": "プレゼンテーションを生成",
@@ -32,8 +33,7 @@
     "finalizingPresentation": "プレゼンテーションを完成中...",
     "downloaded": "プレゼンテーションのダウンロードが完了しました！",
     "error": "エラーが発生しました",
-    "dismiss": "閉じる",
-    "errorHint": "入力を修正して再試行できます"
+    "dismiss": "閉じる"
   },
   
   "errors": {
@@ -56,16 +56,6 @@
   "language": {
     "select": "言語"
   },
-  "theme": {
-    "select": "デザインを選択",
-    "descriptions": {
-      "botanical": "美しいボタニカル背景を使った自然で有機的なデザイン",
-      "corporate": "クリーンなレイアウトのプロフェッショナルなビジネスデザイン",
-      "coffeeBreak": "ニュートラルトーンのミニマルでモダンなデザイン",
-      "notes": "遊び心のあるフォントを使ったカジュアルな手書きスタイル",
-      "evergreen": "ティールとピーチトーンのモダングラデーションデザイン"
-    }
-  },
   "rateLimit": "残りのプレゼンテーション:",
   "perMonth": "/ 月",
   "perHour": "/ 時間",
@@ -74,20 +64,9 @@
   "resets": "リセット",
   "monthlyResets": "月間制限リセット：",
   "showInDownloads": "ダウンロードページを開く",
-  "pleaseWait": "リクエストを処理中です。しばらくお待ちください",
   "alerts": {
     "hourlyLimit": "1時間あたりのプレゼンテーション数の制限に達しました。しばらくしてからもう一度お試しください。",
-    "monthlyLimit": "月間プレゼンテーション数の制限 (15) に達しました。制限は{{resetDate}}に補充されます。",
-    "pdfNotSupported": "PDFファイルはサポートされていません。代わりにWordドキュメント（.docx）をご利用ください: {{fileList}}",
-    "maxFilesExceeded": "最大10ファイルまでです。現在{{currentCount}}ファイルが選択されています。ファイルを削除するか、あと{{remainingSlots}}ファイルのみ選択してください。",
-    "fileTooLarge": "以下のファイルが10MBの制限を超えています: {{fileList}}。圧縮するか、より小さなバージョンを使用してください。",
-    "docNotSupported": "注意: 古い.docファイルはサポートされていません。.docx形式に変換してください。他のファイルは引き続き処理されます。",
-    "fileProcessingFailed": "警告: 一部のファイルを処理できませんでした: {{fileList}}。残りのコンテンツで続行します。",
-    "noTextEntered": "プレゼンテーションに何を入れたいかを説明するテキストを入力してください。ファイルだけでは不十分です — 指示やトピックを追加してください。",
-    "generationTimeout": "プレゼンテーションの生成がタイムアウトしました。もう一度お試しください。",
-    "downloadFailed": "プレゼンテーションのダウンロードに失敗しました。もう一度お試しください。",
-    "enterTextTooltip": "プレゼンテーションを生成するにはテキストを入力してください",
-    "noContent": "コンテンツが提供されていません。テキストを入力するか、ファイルをアップロードしてください。"
+    "monthlyLimit": "月間プレゼンテーション数の制限 (15) に達しました。制限は{{resetDate}}に補充されます。"
   },
   "feedback": {
     "question": "生成されたプレゼンテーションは期待に応えましたか？",
@@ -100,30 +79,5 @@
     "pleaseRateUs": "評価してください",
     "back": "戻る"
   },
-  "appCredit": "AI Presentation Maker で作成（無料の Chrome 拡張機能）",
-  "template": {
-    "navy": {
-      "name": "ネイビー プロフェッショナル",
-      "description": "クラシックなダークネイビーテーマ、クリーンなレイアウト"
-    },
-    "emerald": {
-      "name": "エメラルド フレッシュ",
-      "description": "モダンなデザインの鮮やかなグリーンテーマ"
-    },
-    "gold": {
-      "name": "エグゼクティブ ゴールド",
-      "description": "プレミアムプレゼンテーション向けの洗練されたゴールドアクセント"
-    },
-    "exegreen": {
-      "name": "エグゼクティブ グリーン",
-      "description": "ビジネスエクセレンスのための専門的なグリーンパレット"
-    }
-  },
-  "privacyNotice": "プレゼンテーションの生成には AI（OpenAI GPT または Google Gemini）が使用されます。",
-  "privacyPolicy": "プライバシーポリシー",
-  "errorBoundary": {
-    "title": "問題が発生しました",
-    "description": "予期しないエラーが発生しました。もう一度お試しください。",
-    "retry": "再試行"
-  }
+  "appCredit": "AI Presentation Maker で作成（無料の Chrome 拡張機能）"
 }

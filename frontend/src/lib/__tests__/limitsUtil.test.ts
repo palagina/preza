@@ -10,48 +10,45 @@ describe('limitsUtil', () => {
     vi.stubGlobal('chrome', {
       storage: {
         local: {
-          get: vi.fn((_key: string, callback: (result: any) => void) => {
-            callback({ installationId: 'test-installation-id' });
-          }),
-          set: vi.fn((_data: any, callback: () => void) => {
-            callback();
-          }),
+          get: vi.fn(),
+          set: vi.fn(),
         },
       },
     });
   });
 
   describe('getOrCreateInstallationId', () => {
-    it('should return existing installation ID from chrome.storage.local', async () => {
+    it('should return existing installation ID', async () => {
       const mockId = 'existing-id-123';
-      // Mock chrome.storage.local with existing ID
-      (chrome.storage.local.get as any).mockImplementation((_key: string, callback: (result: any) => void) => {
-        callback({ installationId: mockId });
-      });
+      // Mock localStorage with existing ID
+      const localStorageMock = {
+        getItem: vi.fn().mockReturnValue(mockId),
+        setItem: vi.fn(),
+      };
+      vi.stubGlobal('localStorage', localStorageMock);
 
       const result = await getOrCreateInstallationId();
 
       expect(result).toBe(mockId);
+      expect(localStorageMock.setItem).not.toHaveBeenCalled();
     });
 
     it('should create new installation ID if none exists', async () => {
-      // Mock chrome.storage.local with no existing ID
-      (chrome.storage.local.get as any).mockImplementation((_key: string, callback: (result: any) => void) => {
-        callback({});
-      });
-      (chrome.storage.local.set as any).mockImplementation((_data: any, callback: () => void) => {
-        callback();
-      });
+      (chrome.storage.local.get as any).mockResolvedValue({});
+      // Mock localStorage
+      const localStorageMock = {
+        getItem: vi.fn().mockReturnValue(null),
+        setItem: vi.fn(),
+      };
+      vi.stubGlobal('localStorage', localStorageMock);
 
       const result = await getOrCreateInstallationId();
 
       // Should return ID in format "local:uuid"
       expect(result).toMatch(/^local:[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);
-      expect(chrome.storage.local.set).toHaveBeenCalledWith(
-        expect.objectContaining({
-          installationId: expect.stringMatching(/^local:/)
-        }),
-        expect.any(Function)
+      expect(localStorageMock.setItem).toHaveBeenCalledWith(
+        'installationId',
+        expect.stringMatching(/^local:/)
       );
     });
   });

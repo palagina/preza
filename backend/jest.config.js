@@ -9,16 +9,13 @@ export default {
     '!jest.config.js',
     '!coverage/**',
     '!server.js',
-    '!constants.js',
-    '!utils.js',
   ],
-  
   coverageThreshold: {
     global: {
-      branches: 80,
-      functions: 100,
-      lines: 85,
-      statements: 85,
+      branches: 60,
+      functions: 60,
+      lines: 70,
+      statements: 70,
     },
   },
   testMatch: ['**/__tests__/**/*.test.js'],

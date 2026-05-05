@@ -10,7 +10,7 @@ describe('prompts', () => {
       const config = { hasImages: false, imageCount: 0 };
       const prompt = getSystemPrompt(config);
       
-      expect(prompt).toContain('NO USER IMAGES');
+      expect(prompt).toContain('STOCK PHOTOS (no user images)');
       expect(prompt).toContain('JSON');
       expect(prompt).toContain('presentation');
     });
@@ -19,7 +19,7 @@ describe('prompts', () => {
       const config = { hasImages: true, imageCount: 3 };
       const prompt = getSystemPrompt(config);
       
-      expect(prompt).toContain('MUST USE ALL 3');
+      expect(prompt).toContain('USER IMAGES (3 provided)');
       expect(prompt).toContain('useImage');
     });
 
@@ -36,32 +36,16 @@ describe('prompts', () => {
       const config = { hasImages: false, imageCount: 0 };
       const prompt = getSystemPrompt(config);
       
-      expect(prompt).toContain('LAYOUT TYPES');
-      expect(prompt).toContain('title_and_content');
-      expect(prompt).toContain('picture_with_caption');
-    });
-
-    it('should forbid light/dark duplicate slides', () => {
-      const config = { hasImages: false, imageCount: 0 };
-      const prompt = getSystemPrompt(config);
-
-      expect(prompt).toContain('NEVER create two slides');
-      expect(prompt).toContain('prefer the light "1_" layout');
-    });
-
-    it('should require two content items for captioned layouts', () => {
-      const config = { hasImages: false, imageCount: 0 };
-      const prompt = getSystemPrompt(config);
-
-      expect(prompt).toContain('content_with_caption');
-      expect(prompt).toContain('exactly 2 string items');
+      expect(prompt).toContain('DESIGN GUIDELINES');
+      expect(prompt).toContain('bullet_points');
+      expect(prompt).toContain('image_text');
     });
 
     it('should include language rules', () => {
       const config = { hasImages: false, imageCount: 0 };
       const prompt = getSystemPrompt(config);
       
-      expect(prompt).toContain('Generate ALL content');
+      expect(prompt).toContain('LANGUAGE RULE');
       expect(prompt).toContain('SAME language as the input text');
     });
   });
@@ -89,14 +73,6 @@ describe('prompts', () => {
       
       expect(prompt).toContain('imageSearch');
       expect(prompt).toContain('TOPIC-SPECIFIC');
-    });
-
-    it('should require caption and body for captioned layouts', () => {
-      const config = { hasImages: false, imageCount: 0 };
-      const prompt = getUserPrompt('Content about climate change', config);
-
-      expect(prompt).toContain('content_with_caption');
-      expect(prompt).toContain('[caption, body]');
     });
   });
 });

@@ -14,9 +14,9 @@ Create a `.env` file in the `backend` directory:
 cp .env.example .env
 ```
 
-Edit `.env` and add your OpenAI API key:
+Edit `.env` and add your Gemini API key:
 ```
-OPENAI_API_KEY=your_openai_api_key_here
+GEMINI_API_KEY=your_actual_gemini_api_key_here
 ```
 
 3. **Start Development Server**
@@ -61,8 +61,8 @@ git push origin main
 
 4. **Add Environment Variables**
 In the "Environment" section, add:
-- **Key**: `OPENAI_API_KEY`
-- **Value**: Your OpenAI API key
+- **Key**: `GEMINI_API_KEY`
+- **Value**: Your actual Gemini API key
 
 5. **Deploy**
 - Click "Create Web Service"

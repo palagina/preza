@@ -1,29 +1,42 @@
 // Type definitions for the Preza Chrome Extension
 
+export interface PresentationTheme {
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  textColor: string;
+}
+
 export interface Slide {
   title: string;
-  layout:
-    | 'title_slide'
-    | 'title_and_content' | '1_title_and_content'
-    | 'section_header'
-    | 'two_content' | '1_two_content'
-    | 'comparison' | '1_comparison'
-    | 'title_only'
-    | 'content_with_caption' | '1_content_with_caption'
-    | 'picture_with_caption' | '1_picture_with_caption'
-    | 'blank'
-    | 'big_number'
-    | 'quote';
+  layout: 'title_slide' | 'bullet_points' | 'two_column' | 'quote' | 'big_number' | 'image_text' | 'image_full' | 'conclusion' | 'questions';
   content: string[];
   useImage?: boolean;
   imageIndex?: number;
   imageSearch?: string;
   imageCredit?: string;
+  emphasis?: 'title' | 'content' | 'balanced';
   speakerNotes?: string;
-  imageData?: string;
+  backgroundColor?: string;
+  accentColor?: string;
+  imageData?: string; // base64 image data for slides with images (user-uploaded or fetched from Pexels)
 }
 
-export interface AIResponse {
+export interface PresentationData {
+  title: string;
+  slides: Slide[];
+  metadata?: {
+    author?: string;
+    date?: string;
+    theme?: string;
+    company?: string;
+    subject?: string;
+  };
+}
+
+export interface GeminiResponse {
+  theme: PresentationTheme;
+  themeId?: string;
   slides: Slide[];
   remaining?: {
     hourly: number;
@@ -39,8 +52,6 @@ export interface AIResponse {
   };
 }
 
-export type GeminiResponse = AIResponse;
-
 export interface ParsedDocument {
   text: string;
   images?: string[]; // Base64 encoded images
@@ -52,8 +63,7 @@ export interface ParsedDocument {
 }
 
 export interface ApiKeyConfig {
-  provider: 'openai' | 'gemini';
-  apiKey: string;
+  geminiApiKey: string;
 }
 
 export type FileType = 'pdf' | 'docx' | 'image' | 'text';
