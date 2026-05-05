@@ -10,8 +10,7 @@ import { AIClient } from '../lib/aiClient';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
-import { fetchLimitsFromBackend } from '../lib/limitsUtil';
-import { PaywallBootstrapConfig, initializePaywallBootstrap, openMonetizePaywall } from '../lib/paywallBootstrap';
+import { PaywallBootstrapConfig, openMonetizePaywall } from '../lib/paywallBootstrap';
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -24,14 +23,14 @@ function App() {
   const [files, setFiles] = useState<File[]>([]);
   const [inputText, setInputText] = useState<string>('');
   const [remaining, setRemaining] = useState<{ hourly: number; monthly: number } | null>(null);
-  const [used, setUsed] = useState<{ hourly: number; monthly: number } | null>(null);
-  const [nextReset, setNextReset] = useState<{ hourly: number | null; monthly: number | null } | null>(null);
-  const [rated, setRated] = useState<boolean>(false);
+  const [used, _setUsed] = useState<{ hourly: number; monthly: number } | null>(null);
+  const [nextReset, _setNextReset] = useState<{ hourly: number | null; monthly: number | null } | null>(null);
+  const [rated, _setRated] = useState<boolean>(false);
 
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('navy');
-  const [paywallConfig, setPaywallConfig] = useState<PaywallBootstrapConfig | null>(null);
+  const [paywallConfig, _setPaywallConfig] = useState<PaywallBootstrapConfig | null>(null);
 
   // Trigger a browser download from a Blob
   const triggerBlobDownload = (blob: Blob, filename: string) => {
