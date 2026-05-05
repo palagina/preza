@@ -6,7 +6,7 @@ import FeedbackPopup from './components/FeedbackPopup';
 import { TemplateSelector } from './components/TemplateSelector';
 import { parseDOCXWithImages } from '../lib/docxParser';
 import { parseImage } from '../lib/imageParser';
-import { GeminiClient } from '../lib/geminiClient';
+import { AIClient } from '../lib/aiClient';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
@@ -46,32 +46,32 @@ function App() {
   };
 
   // Fetch limits using limitsUtil
-  const fetchLimits = async () => {
-    try {
-      const { remaining, used, nextReset, rated } = await fetchLimitsFromBackend();
-      setRemaining(remaining);
-      setUsed(used);
-      setNextReset(nextReset);
-      setRated(rated || false);
-    } catch (error) {
-      // Silent failure - limits will show default values
-    }
-  };
+  // const fetchLimits = async () => {
+  //   try {
+  //     const { remaining, used, nextReset, rated } = await fetchLimitsFromBackend();
+  //     setRemaining(remaining);
+  //     setUsed(used);
+  //     setNextReset(nextReset);
+  //     setRated(rated || false);
+  //   } catch (error) {
+  //     // Silent failure - limits will show default values
+  //   }
+  // };
 
 
 
   // Run fetchLimits every time the extension is opened (on mount)
-  useEffect(() => {
-    fetchLimits();
+  // useEffect(() => {
+  //   fetchLimits();
 
-    (async () => {
-      const config = await initializePaywallBootstrap();
-      setPaywallConfig(config);
-      if (import.meta.env.DEV) {
-        console.log('[Paywall bootstrap]', config);
-      }
-    })();
-  }, []);
+  //   (async () => {
+  //     const config = await initializePaywallBootstrap();
+  //     setPaywallConfig(config);
+  //     if (import.meta.env.DEV) {
+  //       console.log('[Paywall bootstrap]', config);
+  //     }
+  //   })();
+  // }, []);
 
   // Format time remaining until reset
   const formatResetDate = (timestamp: number | null) => {
@@ -328,16 +328,20 @@ function App() {
         if (prog < 88) { prog += 2; setStatus({ stage: 'generating', statusKey: 'generating', progress: prog }); }
       }, 600);
 
+      const aiProvider = import.meta.env.VITE_AI_PROVIDER as 'openai' | 'gemini' | undefined;
+      const aiModel = import.meta.env.VITE_AI_MODEL;
+
       let templateResult;
       try {
-        const geminiClient = new GeminiClient();
-        templateResult = await geminiClient.generateWithTemplate(
+        const aiClient = new AIClient();
+        templateResult = await aiClient.generateWithTemplate(
           combinedText,
           allImages.length > 0 ? allImages : undefined,
           selectedTemplate,
           documentFiles.length > 0 ? documentFiles.join(', ') : undefined,
           imageFiles.length > 0 ? imageFiles : undefined,
-          i18n.language
+          i18n.language,
+          { aiProvider, aiModel }
         );
       } finally {
         clearInterval(progressInterval);
@@ -449,8 +453,14 @@ function App() {
                 placeholder={t('inputs.textPlaceholder')}
                 className="w-full min-h-[120px] px-4 py-3 bg-white border-2 border-emerald-300 rounded-xl focus:ring-4 focus:ring-emerald-300 focus:border-emerald-400 resize-y text-sm transition-all duration-300 placeholder:text-gray-500 text-gray-900 font-medium shadow-md overflow-y-auto"
                 style={{ maxHeight: '40vh' }}
+                maxLength={5000}
                 disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
               />
+              <div className="flex justify-end mt-1">
+                <span className={`text-xs ${inputText.length >= 4800 ? 'text-red-500 font-semibold' : 'text-gray-400'}`}>
+                  {inputText.length} / 5000
+                </span>
+              </div>
             </div>
 
             {/* File Upload */}

@@ -12,7 +12,7 @@ vi.mock('../../i18n/config', () => ({
   },
 }));
 
-const { GeminiClient } = await import('../geminiClient');
+const { AIClient } = await import('../aiClient');
 
 const mockSlides = [
   { title: 'Slide 1', layout: 'title_slide' as const, content: ['Hello'] },
@@ -33,11 +33,11 @@ function makeFetchResponse(status: number, body: object) {
   } as Response);
 }
 
-describe('GeminiClient.generateSlidesFromText', () => {
-  let client: InstanceType<typeof GeminiClient>;
+describe('AIClient.generateSlidesFromText', () => {
+  let client: InstanceType<typeof AIClient>;
 
   beforeEach(() => {
-    client = new GeminiClient();
+    client = new AIClient();
     vi.clearAllMocks();
   });
 
@@ -113,11 +113,11 @@ describe('GeminiClient.generateSlidesFromText', () => {
   });
 });
 
-describe('GeminiClient.generateWithTemplate', () => {
-  let client: InstanceType<typeof GeminiClient>;
+describe('AIClient.generateWithTemplate', () => {
+  let client: InstanceType<typeof AIClient>;
 
   beforeEach(() => {
-    client = new GeminiClient();
+    client = new AIClient();
     vi.clearAllMocks();
   });
 

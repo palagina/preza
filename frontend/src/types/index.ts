@@ -23,7 +23,7 @@ export interface Slide {
   imageData?: string;
 }
 
-export interface GeminiResponse {
+export interface AIResponse {
   slides: Slide[];
   remaining?: {
     hourly: number;
@@ -39,6 +39,8 @@ export interface GeminiResponse {
   };
 }
 
+export type GeminiResponse = AIResponse;
+
 export interface ParsedDocument {
   text: string;
   images?: string[]; // Base64 encoded images
@@ -50,7 +52,8 @@ export interface ParsedDocument {
 }
 
 export interface ApiKeyConfig {
-  geminiApiKey: string;
+  provider: 'openai' | 'gemini';
+  apiKey: string;
 }
 
 export type FileType = 'pdf' | 'docx' | 'image' | 'text';

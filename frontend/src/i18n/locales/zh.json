@@ -114,7 +114,7 @@
       "description": "专业绿色配色，展现卓越商业品质"
     }
   },
-  "privacyNotice": "您的内容由 Google Gemini AI 处理以生成演示文稿。",
+  "privacyNotice": "您的内容由 AI（OpenAI GPT 或 Google Gemini）处理以生成演示文稿。",
   "privacyPolicy": "隐私政策",
   "errorBoundary": {
     "title": "出了点问题",

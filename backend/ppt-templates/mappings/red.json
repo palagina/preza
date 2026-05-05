@@ -207,10 +207,10 @@
       "body": {
         "idx": 2,
         "type": "BODY (2)",
-        "left": 0.92,
-        "top": 2.63,
-        "width": 5.29,
-        "height": 4.34
+        "left": 1.03,
+        "top": 2.51,
+        "width": 5.45,
+        "height": 4.46
       },
       "title": {
         "idx": 0,
@@ -220,53 +220,53 @@
         "width": 10.95,
         "height": 1.32
       },
-      "number": {
-        "idx": 10,
-        "type": "BITMAP (9)",
-        "left": 6.98,
-        "top": 2.63,
-        "width": 5.95,
-        "height": 4.34
-      }
-    },
-    "picture_with_caption_revert": {
-      "layoutIndex": 10,
-      "layoutName": "Picture with Caption_revert",
-      "body": {
-        "idx": 2,
-        "type": "BODY (2)",
-        "left": 7.64,
-        "top": 2.63,
-        "width": 5.29,
-        "height": 4.34
-      },
-      "title": {
-        "idx": 0,
-        "type": "TITLE (1)",
-        "left": 1.03,
-        "top": 0.58,
-        "width": 10.95,
-        "height": 1.32
-      },
-      "number": {
-        "idx": 10,
-        "type": "BITMAP (9)",
-        "left": 1.03,
-        "top": 2.64,
-        "width": 5.95,
-        "height": 4.33
-      }
-    },
-    "1_picture_with_caption_revert": {
-      "layoutIndex": 11,
-      "layoutName": "1_Picture with Caption_revert",
       "image": {
         "idx": 1,
         "type": "PICTURE (18)",
-        "left": 0.76,
-        "top": 1.19,
-        "width": 5.56,
-        "height": 5.33
+        "left": 6.96,
+        "top": 2.51,
+        "width": 5.01,
+        "height": 4.46
+      }
+    },
+    "picture_with_caption_reverse": {
+      "layoutIndex": 10,
+      "layoutName": "Picture with Caption_reverse",
+      "body": {
+        "idx": 2,
+        "type": "BODY (2)",
+        "left": 6.27,
+        "top": 2.42,
+        "width": 5.7,
+        "height": 4.59
+      },
+      "title": {
+        "idx": 0,
+        "type": "TITLE (1)",
+        "left": 1.03,
+        "top": 0.58,
+        "width": 10.95,
+        "height": 1.32
+      },
+      "image": {
+        "idx": 1,
+        "type": "PICTURE (18)",
+        "left": 1.03,
+        "top": 2.42,
+        "width": 4.72,
+        "height": 4.59
+      }
+    },
+    "1_picture_with_caption_reverse": {
+      "layoutIndex": 11,
+      "layoutName": "1_Picture with Caption_reverse",
+      "image": {
+        "idx": 1,
+        "type": "PICTURE (18)",
+        "left": 0.8,
+        "top": 1.49,
+        "width": 5.49,
+        "height": 4.94
       },
       "body": {
         "idx": 2,

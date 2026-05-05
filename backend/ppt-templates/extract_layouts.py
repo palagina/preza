@@ -109,6 +109,12 @@ def extract_template_mapping(pptx_path: Path, template_id: str = None) -> dict:
                             ph_name = "right_body"
                         else:
                             ph_name = "right"
+                elif "content_with_caption" in layout_key:
+                    # OBJECT is the main content area, BODY is the caption text area
+                    if "OBJECT" in ph_type:
+                        ph_name = "content"
+                    else:
+                        ph_name = "body"
                 else:
                     # Default to body
                     if ph_name is None:

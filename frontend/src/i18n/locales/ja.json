@@ -119,7 +119,7 @@
       "description": "ビジネスエクセレンスのための専門的なグリーンパレット"
     }
   },
-  "privacyNotice": "プレゼンテーションの生成には Google Gemini AI が使用されます。",
+  "privacyNotice": "プレゼンテーションの生成には AI（OpenAI GPT または Google Gemini）が使用されます。",
   "privacyPolicy": "プライバシーポリシー",
   "errorBoundary": {
     "title": "問題が発生しました",

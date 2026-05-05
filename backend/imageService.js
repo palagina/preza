@@ -74,7 +74,7 @@ export async function downloadImageAsBase64(imageUrl) {
       return null;
     }
     
-    const buffer = await response.buffer();
+    const buffer = Buffer.from(await response.arrayBuffer());
     const base64 = buffer.toString('base64');
     
     const contentType = response.headers.get('content-type') || 'image/jpeg';

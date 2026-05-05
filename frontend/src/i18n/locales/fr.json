@@ -116,7 +116,7 @@
       "description": "Palette verte professionnelle pour l'excellence commerciale"
     }
   },
-  "privacyNotice": "Votre contenu est traité par Google Gemini AI pour générer des présentations.",
+  "privacyNotice": "Votre contenu est traité par IA (OpenAI GPT ou Google Gemini) pour générer des présentations.",
   "privacyPolicy": "Politique de confidentialité",
   "errorBoundary": {
     "title": "Une erreur est survenue",

@@ -127,7 +127,7 @@
       "description": "Striking scarlet energy that ignites passion and decisive action"
     }
   },
-  "privacyNotice": "Your content is processed by Google Gemini AI to generate presentations.",
+  "privacyNotice": "Your content is processed by AI (OpenAI GPT or Google Gemini) to generate presentations.",
   "privacyPolicy": "Privacy Policy",
   "errorBoundary": {
     "title": "Something went wrong",

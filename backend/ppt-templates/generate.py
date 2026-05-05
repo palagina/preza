@@ -129,10 +129,12 @@ def add_notes(slide, text: str):
 
 
 def send_to_back(slide, shape):
-    """Move a shape element to behind all other shapes."""
+    """Move a shape element behind all other content shapes (but after required spTree children)."""
     sp_tree = slide.shapes._spTree
     sp_tree.remove(shape._element)
-    sp_tree.insert(2, shape._element)   # position 2 is after spTree boilerplate
+    # nvGrpSpPr and grpSpPr must remain as the first two children; insert after them
+    insert_idx = 2
+    sp_tree.insert(insert_idx, shape._element)
 
 
 def add_transparent_overlay(slide, opacity_pct: int = 50):
@@ -163,6 +165,33 @@ def add_transparent_overlay(slide, opacity_pct: int = 50):
 
 # ─── Placeholder helpers ──────────────────────────────────────────────────────
 
+def _apply_norm_autofit(text_frame):
+    """Set TEXT_TO_FIT_SHAPE via direct XML — works with python-pptx 1.x."""
+    txBody = text_frame._txBody
+    bodyPr = txBody.find(qn('a:bodyPr'))
+    if bodyPr is None:
+        return
+    for tag in ('a:noAutofit', 'a:spAutoFit', 'a:normAutofit'):
+        for el in bodyPr.findall(qn(tag)):
+            bodyPr.remove(el)
+    etree.SubElement(bodyPr, qn('a:normAutofit'))
+
+
+def _add_markdown_runs(paragraph, text: str):
+    """Parse **bold** markers and add styled runs to paragraph."""
+    import re
+    parts = re.split(r'(\*\*.*?\*\*)', text)
+    for part in parts:
+        if not part:
+            continue
+        run = paragraph.add_run()
+        if part.startswith('**') and part.endswith('**'):
+            run.text = part[2:-2]
+            run.font.bold = True
+        else:
+            run.text = part
+
+
 def set_placeholder_text(placeholder, text: str,
                          bold=False, italic=False,
                          font_size=None, alignment=None, color=None):
@@ -170,10 +199,9 @@ def set_placeholder_text(placeholder, text: str,
     tf = placeholder.text_frame
     tf.clear()
     tf.word_wrap = True
-    tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE  # Shrink text to fit placeholder
+    _apply_norm_autofit(tf)
     p = tf.paragraphs[0]
-    if alignment:
-        p.alignment = alignment
+    p.alignment = alignment if alignment is not None else PP_ALIGN.LEFT
     run = p.add_run()
     run.text = text
     if bold:
@@ -186,16 +214,50 @@ def set_placeholder_text(placeholder, text: str,
         run.font.color.rgb = color
 
 
+def _normalize_bullet_items(items: list) -> list:
+    """
+    Expand items that contain multiple embedded bullet points into separate entries.
+    E.g. "• Point one\n• Point two" → ["Point one", "Point two"]
+    Also strips leading bullet characters from each resulting line.
+    """
+    result = []
+    for item in items:
+        text = str(item)
+        # Split on newlines first
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        # If any line looks like a bullet, split further on inline bullet chars (e.g. "• a • b")
+        expanded = []
+        for line in lines:
+            # Split on mid-line bullet markers (but not at the very start)
+            parts = re.split(r'(?<=\S)\s*[•]\s*', line)
+            expanded.extend(p.strip() for p in parts if p.strip())
+        # Strip leading bullet characters from each entry
+        result.extend(re.sub(r'^[•\-\*–—]\s*', '', e) for e in expanded if e)
+    return result if result else items
+
+
 def set_placeholder_bullets(placeholder, items: list):
     """Fill a body placeholder with a simple bullet list (no sub-levels)."""
     tf = placeholder.text_frame
     tf.clear()
     tf.word_wrap = True
-    tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE  # Shrink text to fit placeholder
-    for i, item in enumerate(items):
+    _apply_norm_autofit(tf)
+    flat_items = _normalize_bullet_items(items)
+    for i, item in enumerate(flat_items):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.text = str(item)
         p.level = 0
+        p.alignment = PP_ALIGN.LEFT
+        _add_markdown_runs(p, item)
+        # Set space_after via XML (compatible with python-pptx 1.x)
+        pPr = p._p.find(qn('a:pPr'))
+        if pPr is None:
+            pPr = etree.Element(qn('a:pPr'))
+            p._p.insert(0, pPr)  # pPr must be first child of <a:p>
+        for old in pPr.findall(qn('a:spcAft')):
+            pPr.remove(old)
+        spcAft = etree.SubElement(pPr, qn('a:spcAft'))
+        spcPts = etree.SubElement(spcAft, qn('a:spcPts'))
+        spcPts.set('val', '600')  # 600 hundredths of a point = 6pt
 
 
 # ─── Layout renderers ─────────────────────────────────────────────────────────
@@ -212,9 +274,16 @@ def render_title_slide(prs: Presentation, slide_data: dict, layout_cfg: dict):
     title_ph = slide.placeholders[layout_cfg["title"]["idx"]]
     set_placeholder_text(title_ph, title)
 
-    # Some templates use "subtitle", others use "body" for the second placeholder
-    subtitle_key = "subtitle" if "subtitle" in layout_cfg else "body"
-    if subtitle_key in layout_cfg:
+    # Templates use different keys: "subtitle", "body", or "content" for subtitle placeholder
+    subtitle_key = None
+    if "subtitle" in layout_cfg:
+        subtitle_key = "subtitle"
+    elif "content" in layout_cfg:
+        subtitle_key = "content"
+    elif "body" in layout_cfg:
+        subtitle_key = "body"
+    
+    if subtitle_key:
         subtitle_ph = slide.placeholders[layout_cfg[subtitle_key]["idx"]]
         set_placeholder_text(subtitle_ph, subtitle)
 
@@ -287,11 +356,8 @@ def render_section_header(prs: Presentation, slide_data: dict, layout_cfg: dict)
         else:
             title_h = layout_cfg.get("title", {}).get("height", 3.12)
             overlay_bottom = title_top + title_h
-        pad = 0.3  # vertical padding around text area
-        full_height = overlay_bottom - title_top + 2 * pad
-        reduced_height = full_height * 0.6
-        # Centre the reduced overlay vertically around the text area
-        center_y = title_top - pad + full_height / 2
+        reduced_height = SLIDE_H * 0.4   # 40% of slide height
+        center_y = SLIDE_H * 0.65        # anchored in lower portion of slide
         overlay = slide.shapes.add_shape(
             1,  # rectangle
             Inches(0), Inches(center_y - reduced_height / 2),
@@ -308,11 +374,12 @@ def render_section_header(prs: Presentation, slide_data: dict, layout_cfg: dict)
             srgb = solid_fill.find(qn("a:srgbClr"))
             if srgb is not None:
                 alpha_elem = etree.SubElement(srgb, qn("a:alpha"))
-                alpha_elem.set("val", str(50 * 1000))  # 50% opacity
-        # Place overlay behind placeholders but in front of background image
+                alpha_elem.set("val", str(70 * 1000))  # 70% opacity
+        # Place overlay: above the background image, but below all text placeholders.
+        # The bg image was sent_to_back at index 2; insert overlay at index 3 (right after it).
         sp_tree = slide.shapes._spTree
         sp_tree.remove(overlay._element)
-        sp_tree.insert(3, overlay._element)  # position 3 = after bg image at 2
+        sp_tree.insert(3, overlay._element)  # index 2 = bg image, index 3 = overlay, rest = text
 
     title   = slide_data.get("title", "")
     content = slide_data.get("content") or []
@@ -368,6 +435,21 @@ def render_comparison(prs: Presentation, slide_data: dict, layout_cfg: dict):
     return slide
 
 
+def _reduce_font_if_long(text_frame, char_count: int, threshold: int = 200, label: str = ""):
+    """Reduce all run font sizes by 2pt when char_count exceeds threshold, min Pt(8)."""
+    if char_count <= threshold:
+        return
+    for para in text_frame.paragraphs:
+        for run in para.runs:
+            current = run.font.size
+            if current is not None:
+                run.font.size = max(current - Pt(2), Pt(8))
+            else:
+                run.font.size = Pt(14)  # template default (~16pt) minus 2pt
+    if label:
+        print(f"  Info: {label} {char_count} chars > {threshold} — reduced font size by 2pt", file=sys.stderr)
+
+
 def render_content_with_caption(prs: Presentation, slide_data: dict, layout_cfg: dict):
     """CONTENT WITH CAPTION layout — title + large content area (right) + caption body (left).
     content[0] = caption text for left body (1-3 sentences)
@@ -384,9 +466,14 @@ def render_content_with_caption(prs: Presentation, slide_data: dict, layout_cfg:
     caption     = content[0] if content else ""
     body_items  = content[1:] if len(content) > 1 else []
 
-    set_placeholder_text(slide.placeholders[layout_cfg["title"]["idx"]], title)
-    set_placeholder_text(slide.placeholders[layout_cfg["body"]["idx"]], caption)
-    
+    title_ph   = slide.placeholders[layout_cfg["title"]["idx"]]
+    caption_ph = slide.placeholders[layout_cfg["body"]["idx"]]
+    set_placeholder_text(title_ph, title)
+    set_placeholder_text(caption_ph, caption)
+
+    # Reduce caption font if it's long
+    _reduce_font_if_long(caption_ph.text_frame, len(caption), threshold=150, label="caption")
+
     # Right side content placeholder — some templates map it as "content", others only have "body"
     # If "content" key is missing, use "body" as fallback (single-pane layout)
     right_key = "content" if "content" in layout_cfg else "body"
@@ -449,18 +536,21 @@ def render_content_with_caption(prs: Presentation, slide_data: dict, layout_cfg:
         # Safety net: never leave the placeholder untouched
         set_placeholder_text(right_ph, fallback_text)
 
+    # Reduce right-side body font if content is long
+    right_total = sum(len(str(it)) for it in body_items)
+    _reduce_font_if_long(right_ph.text_frame, right_total, threshold=200, label="content_with_caption body")
+
     return slide
 
 
 def render_quote(prs: Presentation, slide_data: dict, layout_cfg: dict):
     """
-    OBJECT layout — large italic quote in body, attribution in title.
-    content[0] = quote text, content[1] = attribution/author (optional)
+    QUOTE layout — large italic quote in title, attribution in body.
+    content[0] = quote text, content[1] = attribution/author
     """
     template_layout = prs.slide_layouts[layout_cfg["layoutIndex"]]
     slide = prs.slides.add_slide(template_layout)
 
-    title   = slide_data.get("title", "")
     content = slide_data.get("content") or []
 
     quote_text  = content[0] if len(content) > 0 else ""
@@ -469,28 +559,35 @@ def render_quote(prs: Presentation, slide_data: dict, layout_cfg: dict):
     title_ph = slide.placeholders[layout_cfg["title"]["idx"]]
     body_ph  = slide.placeholders[layout_cfg["body"]["idx"]]
 
-    # Title placeholder: slide title (from Gemini) or attribution
-    set_placeholder_text(title_ph, title or attribution)
-
-    # Body: large italic quote + smaller attribution paragraph
-    tf = body_ph.text_frame
-    tf.clear()
-    tf.word_wrap = True
-
-    p_quote = tf.paragraphs[0]
+    # Title placeholder: large centered italic quote text
+    tf_title = title_ph.text_frame
+    tf_title.word_wrap = True
+    # Clear existing runs and use first paragraph
+    p_quote = tf_title.paragraphs[0]
+    p_quote.text = ""  # Clear any existing text
     p_quote.alignment = PP_ALIGN.CENTER
     run = p_quote.add_run()
     run.text = f'\u201c{quote_text}\u201d'   # " ... "
     run.font.italic = True
     run.font.size = FS_QUOTE_TEXT
 
+    # Body placeholder: small centered attribution (always populate to avoid corruption)
+    tf_body = body_ph.text_frame
+    tf_body.word_wrap = True
+    p_attr = tf_body.paragraphs[0]
+    p_attr.text = ""  # Clear any existing text
+    p_attr.alignment = PP_ALIGN.CENTER
+    
     if attribution:
-        p_attr = tf.add_paragraph()
-        p_attr.alignment = PP_ALIGN.CENTER
         run_attr = p_attr.add_run()
-        run_attr.text = f"\u2014 {attribution}"   # — Author
+        attr_text = attribution if (attribution.startswith('\u2014') or attribution.startswith('—')) else f"\u2014 {attribution}"
+        run_attr.text = attr_text
         run_attr.font.italic = False
         run_attr.font.size = FS_QUOTE_ATTR
+    else:
+        # Add empty run to keep placeholder valid
+        run_attr = p_attr.add_run()
+        run_attr.text = "\u00A0"  # Non-breaking space
 
     return slide
 
@@ -522,7 +619,7 @@ def render_big_number(prs: Presentation, slide_data: dict, layout_map: dict):
     # idx 2 = Subtitle/description (positioned at bottom)
     if description:
         subtitle_ph = slide.placeholders[layout_cfg["subtitle"]["idx"]]
-        set_placeholder_text(subtitle_ph, description)
+        set_placeholder_text(subtitle_ph, description, alignment=PP_ALIGN.CENTER)
 
     return slide
 
@@ -537,7 +634,8 @@ def render_image_text(prs: Presentation, slide_data: dict, layout_map: dict):
         print(f"  Warning: picture_with_caption slide '{slide_data.get('title', '')}' has no imageData — falling back to title_and_content", file=sys.stderr)
         return render_bullet_slide(prs, slide_data, layout_map["title_and_content"])
 
-    layout_cfg = layout_map.get(slide_data.get("layout", "picture_with_caption"), layout_map["picture_with_caption"])
+    requested_layout = slide_data.get("layout", "picture_with_caption")
+    layout_cfg = layout_map.get(requested_layout, layout_map["picture_with_caption"])
     template_layout = prs.slide_layouts[layout_cfg["layoutIndex"]]
     slide = prs.slides.add_slide(template_layout)
 
@@ -552,8 +650,13 @@ def render_image_text(prs: Presentation, slide_data: dict, layout_map: dict):
     body_ph = slide.placeholders[layout_cfg["body"]["idx"]]
     set_placeholder_bullets(body_ph, content if content else [""])
 
-    # Picture placeholder (right side) — insert image with proper aspect-fit scaling
-    img_ph = slide.placeholders[layout_cfg["image"]["idx"]]
+    # If total body text exceeds 200 chars, reduce font size by 2pt on all runs
+    total_chars = sum(len(str(item)) for item in content)
+    _reduce_font_if_long(body_ph.text_frame, total_chars, threshold=200, label="picture_with_caption body")
+
+    # Picture placeholder — key is 'image' in most templates; red dark layouts use 'number' (BITMAP type)
+    img_key = "image" if "image" in layout_cfg else "number"
+    img_ph = slide.placeholders[layout_cfg[img_key]["idx"]]
     img_stream = decode_image(image_data)
 
     # Get placeholder dimensions
@@ -587,7 +690,9 @@ def render_image_full(prs: Presentation, slide_data: dict, layout_map: dict):
         print(f"  Warning: blank slide '{slide_data.get('title', '')}' has no imageData — falling back to title_slide", file=sys.stderr)
         return render_title_slide(prs, slide_data, layout_map["title_slide"])
 
-    blank_idx = layout_map["blank"]["layoutIndex"]
+    # Use "blank" layout if available, otherwise fall back to "title_only" (present in all templates)
+    blank_cfg = layout_map.get("blank") or layout_map.get("title_only")
+    blank_idx = blank_cfg["layoutIndex"]
     slide = prs.slides.add_slide(prs.slide_layouts[blank_idx])
 
     # Some templates don't have a truly blank layout. Remove placeholders so the
@@ -614,11 +719,11 @@ def render_image_full(prs: Presentation, slide_data: dict, layout_map: dict):
 
     # ── Centred white title ────────────────────────────────────────────────────
     title_box = slide.shapes.add_textbox(
-        Inches(1.0), Inches(2.25), Inches(SLIDE_W - 2.0), Inches(3.0)
+        Inches(1.0), Inches(1.94), Inches(SLIDE_W - 2.0), Inches(4.0)
     )
     tf = title_box.text_frame
     tf.word_wrap = True
-    tf.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE  # Shrink text to fit box
+    _apply_norm_autofit(tf)
     p = tf.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
     run = p.add_run()
@@ -663,6 +768,18 @@ SIMPLE_RENDERERS = {
 # Layouts that need the full layout_map (programmatic multi-layout access)
 PROGRAMMATIC_LAYOUTS = {"blank"}
 
+# If a layout is missing from a template's mapping, try these alternatives in order.
+# comparison <-> two_content are visually equivalent; 1_ variants fall back to base.
+LAYOUT_FALLBACK_CHAIN = {
+    "comparison":             ["two_content",   "1_comparison",  "1_two_content"],
+    "1_comparison":           ["1_two_content",  "comparison",   "two_content"],
+    "two_content":            ["1_two_content",  "comparison",   "1_comparison"],
+    "1_two_content":          ["two_content",   "1_comparison",  "comparison"],
+    "1_content_with_caption": ["content_with_caption"],
+    "1_title_and_content":    ["title_and_content"],
+    "1_picture_with_caption_reverse": ["2_picture_with_caption_reverse", "picture_with_caption_reverse"],  # emerald compat
+}
+
 
 def render_slide(prs: Presentation, slide_data: dict, layout_map: dict):
     layout_type = slide_data.get("layout", FALLBACK_LAYOUT)
@@ -674,14 +791,22 @@ def render_slide(prs: Presentation, slide_data: dict, layout_map: dict):
     # big_number and picture_with_caption need layout_map for fallback access
     if layout_type == "big_number":
         return render_big_number(prs, slide_data, layout_map)
-    if layout_type in ("picture_with_caption", "1_picture_with_caption", "image_reverse", "1_image_reverse"):
+    if layout_type in ("picture_with_caption", "1_picture_with_caption", "picture_with_caption_reverse", "1_picture_with_caption_reverse"):
         return render_image_text(prs, slide_data, layout_map)
 
     if layout_type not in SIMPLE_RENDERERS:
         print(f"  Warning: unknown layout '{layout_type}', falling back to bullet_points", file=sys.stderr)
         layout_type = FALLBACK_LAYOUT
 
-    renderer   = SIMPLE_RENDERERS[layout_type]
+    # If layout isn't in this template's mapping, try family fallbacks before going to FALLBACK_LAYOUT
+    if layout_type not in layout_map:
+        for candidate in LAYOUT_FALLBACK_CHAIN.get(layout_type, []):
+            if candidate in layout_map and candidate in SIMPLE_RENDERERS:
+                print(f"  Info: '{layout_type}' not in template, using '{candidate}'", file=sys.stderr)
+                layout_type = candidate
+                break
+
+    renderer = SIMPLE_RENDERERS[layout_type]
     layout_cfg = layout_map.get(layout_type, layout_map[FALLBACK_LAYOUT])
     return renderer(prs, slide_data, layout_cfg)
 
@@ -710,9 +835,18 @@ def generate(payload: dict) -> io.BytesIO:
     print(f"Generating {len(slides_data)} slide(s) with template '{template_id}'", file=sys.stderr)
 
     for i, slide_data in enumerate(slides_data):
-        layout_type = slide_data.get("layout", FALLBACK_LAYOUT)
-        title       = slide_data.get("title", "")
-        print(f"  Slide {i+1:2d}: [{layout_type}] {title[:50]}", file=sys.stderr)
+        layout_type  = slide_data.get("layout", FALLBACK_LAYOUT)
+        title        = slide_data.get("title", "")
+        content      = slide_data.get("content") or []
+        image_search = slide_data.get("imageSearch", "")
+        has_image    = bool(slide_data.get("imageData"))
+
+        print(f"  Slide {i+1:2d}: [{layout_type}] {title[:60]}", file=sys.stderr)
+        if content:
+            for j, item in enumerate(content):
+                print(f"    text[{j}]: {str(item)[:80]}", file=sys.stderr)
+        if image_search:
+            print(f"    image: '{image_search}'" + (" (data loaded)" if has_image else " (no data)"), file=sys.stderr)
 
         try:
             slide = render_slide(prs, slide_data, layout_map)
@@ -732,6 +866,22 @@ def generate(payload: dict) -> io.BytesIO:
     buf = io.BytesIO()
     prs.save(buf)
     buf.seek(0)
+
+    # Round-trip validation: reload the saved file and inspect each slide
+    try:
+        from pptx import Presentation as _Prs
+        buf.seek(0)
+        val_prs = _Prs(buf)
+        for idx, slide in enumerate(val_prs.slides):
+            for shape in slide.shapes:
+                if shape.has_text_frame:
+                    _ = shape.text_frame.text  # forces XML parse of text content
+        print(f"  Validation OK: {len(val_prs.slides)} slides reloaded cleanly.", file=sys.stderr)
+        buf.seek(0)
+    except Exception as val_err:
+        print(f"  ⚠️  Validation warning after save: {val_err}", file=sys.stderr)
+        buf.seek(0)
+
     print("Done. PPTX written.", file=sys.stderr)
     return buf
 

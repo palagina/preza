@@ -83,7 +83,7 @@ const Thumbnails = React.memo<{
           src={src}
           alt=""
           aria-hidden="true"
-          className={`w-20 h-[45px] object-cover rounded border border-gray-200 ${
+          className={`w-24 h-[54px] object-cover rounded border border-gray-200 ${
             interactive ? 'cursor-zoom-in' : ''
           }`}
           loading="lazy"
@@ -207,7 +207,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
       {isOpen && (
         <div
           role="listbox"
-          className="absolute z-50 mt-0 w-full bg-white border-2 border-gray-300 rounded-lg shadow-lg max-h-96 overflow-y-auto"
+          className="absolute z-50 mt-0 w-full bg-white border-2 border-gray-300 rounded-lg shadow-lg max-h-72 overflow-y-auto pb-1"
           onScroll={() => setHoverPreview(null)}
         >
           {TEMPLATES.map((tpl) => (

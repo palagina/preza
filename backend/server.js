@@ -2,41 +2,56 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+// import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
+import { generateWithOpenAI } from './ai/openaiClient.js';
+import { generateWithGemini } from './ai/geminiClient.js';
 import { MongoClient } from 'mongodb';
 import { searchImage, downloadImageAsBase64 } from './imageService.js';
 import { spawn } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  BIG_NUMBER_AUTOFIX_RE,
+  DIVERSITY_NUMBER_RE,
+  DIVERSITY_EXTRACT_NUMBER_RE,
+  MONETIZE_ENABLED,
+  MONETIZE_PROJECT_PUBLIC_KEY,
+  MONETIZE_PAYWALL_ID,
+  MONETIZE_PAID_OFFER_ID,
+  MONETIZE_WEBHOOK_SECRET,
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_OPENAI_MODEL,
+  LIMITS,
+  ALLOWED_ORIGINS,
+  ALLOWED_EXTENSION_IDS,
+  PPT_TEMPLATES_DIR,
+  PYTHON_GENERATE_SCRIPT,
+  PYTHON_BIN,
+  PYTHON_GENERATE_TIMEOUT_MS,
+  AVAILABLE_TEMPLATES,
+} from './constants.js';
+import {
+  attemptJSONRepair,
+  validateInstallationId,
+  validateText,
+  validateImages,
+  sanitizeString,
+  sanitizeErrorMessage,
+  makeSafeDownloadBasenames,
+  encodeRFC5987ValueChars,
+} from './utils.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 dotenv.config();
 
-// Shared regexes (hoisted to avoid re-allocating inside hot loops)
-// Big number auto-fix: capture a short metric token (digits/%, currency, K/M/B abbreviations)
-const BIG_NUMBER_AUTOFIX_RE = /(\$?[\d,]+(?:\.\d+)?%?|\d+%|\$\d+[BMK]?|[\d.]+[BMK])/;
-// Diversity enforcement: detect and extract candidate metric tokens from text slides
-const DIVERSITY_NUMBER_RE = /\d+%|\$\d+|\d+\$|[\d,]+(?:\.\d+)?[KMB]?%?|\d+ (billion|million|thousand|users|customers|companies|year|years|percent)/i;
-const DIVERSITY_EXTRACT_NUMBER_RE = /\$?[\d,]+(?:\.\d+)?[KMB]?%?|\d+%|[\d.]+[BMK]/;
-
-// Monetize placeholders (set real values later)
-const MONETIZE_ENABLED = process.env.MONETIZE_ENABLED === 'true';
-const MONETIZE_PROJECT_PUBLIC_KEY = process.env.MONETIZE_PROJECT_PUBLIC_KEY || '';
-const MONETIZE_PAYWALL_ID = process.env.MONETIZE_PAYWALL_ID || '';
-const MONETIZE_PAID_OFFER_ID = process.env.MONETIZE_PAID_OFFER_ID || '';
-const MONETIZE_WEBHOOK_SECRET = process.env.MONETIZE_WEBHOOK_SECRET || '';
-
-// Validate required environment variables
-const requiredEnvVars = ['GEMINI_API_KEY'];
-const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
-
-if (missingEnvVars.length > 0) {
-  console.error('❌ Missing required environment variables:', missingEnvVars.join(', '));
-  console.error('Please set these variables in your .env file');
+// Validate AI provider environment variables (at least one provider key should exist)
+if (!process.env.OPENAI_API_KEY && !process.env.GEMINI_API_KEY) {
+  console.error('❌ No AI provider API keys configured. Set OPENAI_API_KEY or GEMINI_API_KEY.');
+  console.error('Please set at least one provider key in your .env file');
   process.exit(1);
 }
 
@@ -56,17 +71,15 @@ if (process.env.NODE_ENV === 'production' && process.env.MONGODB_URI) {
 
 console.log('✅ Environment variables validated');
 
-// Secure MongoDB connection options
-// Explicit TLS configuration for mongodb+srv://
+// Secure MongoDB connection options (TLS settings inline for mongodb+srv)
 const mongoOptions = {
   maxPoolSize: 10,
   minPoolSize: 2,
   maxIdleTimeMS: 30000,
-  serverSelectionTimeoutMS: 10000, // Increased timeout
+  serverSelectionTimeoutMS: 10000,
   socketTimeoutMS: 45000,
   retryWrites: true,
   retryReads: true,
-  // Explicit TLS/SSL settings for production
   tls: true,
   tlsAllowInvalidCertificates: false,
   tlsAllowInvalidHostnames: false,
@@ -147,7 +160,7 @@ app.use(helmet({
       scriptSrc: ["'self'"],
       styleSrc: ["'self'"],
       imgSrc: ["'self'", "data:", "https:"],
-      connectSrc: ["'self'", "https://generativelanguage.googleapis.com", "https://api.openai.com"],
+      connectSrc: ["'self'", "https://api.openai.com"],
       fontSrc: ["'self'"],
       objectSrc: ["'none'"],
       mediaSrc: ["'self'"],
@@ -164,27 +177,12 @@ app.use(helmet({
   }
 }));
 
-// Initialize OpenAI for content moderation (only if key is configured)
+// Initialize OpenAI (used for content moderation + slide generation)
 const openai = process.env.OPENAI_API_KEY
   ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
   : null;
 
 // Middleware
-const allowedOrigins = [
-  'http://localhost',
-  'http://localhost:5173',
-  'http://localhost:3000',
-  'https://preza.onrender.com',
-  'https://preza-frontend.onrender.com',
-  'chrome-extension://jknpnodnikhjihaejobkgmnfnghejeik'
-];
-
-// Whitelist specific Chrome extension IDs only
-const ALLOWED_EXTENSION_IDS = [
-  'jknpnodnikhjihaejobkgmnfnghejeik', // Published extension
-  'ippjkcojdbaanoljoeomlllhonbmapnp'  // Local dev extension
-];
-
 app.use(cors({
   origin: function (origin, callback) {
     // No origin (e.g., health checks, curl) - only allow safe read-only methods
@@ -194,7 +192,7 @@ app.use(cors({
     }
     
     // Check against allowed origins (exact match required)
-    if (allowedOrigins.includes(origin)) {
+    if (ALLOWED_ORIGINS.includes(origin)) {
       callback(null, true);
     } else if (origin.startsWith('chrome-extension://')) {
       // Strict extension ID validation
@@ -211,7 +209,8 @@ app.use(cors({
     }
   },
   credentials: true,
-  methods: ['GET', 'POST', 'PATCH', 'OPTIONS']
+  methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+  exposedHeaders: ['Content-Disposition', 'X-Hourly-Left', 'X-Monthly-Left']
 }));
 // JSON body parser with size limit (20MB)
 app.use(express.json({ limit: '20mb' }));
@@ -277,110 +276,6 @@ app.use((req, res, next) => {
   });
   next();
 });
-
-// JSON repair utility - fixes common AI-generated JSON errors
-function attemptJSONRepair(jsonString) {
-  try {
-    // Step 1: Remove any non-JSON text before/after
-    const start = jsonString.indexOf('{');
-    const end = jsonString.lastIndexOf('}');
-    if (start === -1 || end === -1 || start >= end) {
-      throw new Error('No valid JSON object found');
-    }
-    jsonString = jsonString.substring(start, end + 1);
-
-    // Step 2: Fix common escape issues - replace unescaped quotes and newlines
-    // Find string values and escape problematic characters
-    let repaired = '';
-    let inString = false;
-    let escapeNext = false;
-    
-    for (let i = 0; i < jsonString.length; i++) {
-      const char = jsonString[i];
-      const prevChar = i > 0 ? jsonString[i - 1] : '';
-      
-      if (escapeNext) {
-        repaired += char;
-        escapeNext = false;
-        continue;
-      }
-      
-      if (char === '\\') {
-        repaired += char;
-        escapeNext = true;
-        continue;
-      }
-      
-      if (char === '"' && prevChar !== '\\') {
-        inString = !inString;
-        repaired += char;
-        continue;
-      }
-      
-      if (inString) {
-        // Inside a string - escape problematic characters
-        if (char === '\n') {
-          repaired += '\\n';
-        } else if (char === '\r') {
-          repaired += '\\r';
-        } else if (char === '\t') {
-          repaired += '\\t';
-        } else {
-          repaired += char;
-        }
-      } else {
-        repaired += char;
-      }
-    }
-    
-    jsonString = repaired;
-
-    // Step 3: If still in a string at the end (unterminated), close it
-    if (inString) {
-      console.log('[JSON Repair] Detected unterminated string, closing it');
-      jsonString += '"';
-    }
-
-    // Step 4: Remove trailing commas BEFORE adding closing brackets
-    // This is critical - must happen before we add brackets/braces
-    jsonString = jsonString.replace(/,(\s*[}\]])/g, '$1');
-    
-    // Step 5: Add missing closing brackets/braces
-    const openBraces = (jsonString.match(/{/g) || []).length;
-    const closeBraces = (jsonString.match(/}/g) || []).length;
-    const openBrackets = (jsonString.match(/\[/g) || []).length;
-    const closeBrackets = (jsonString.match(/]/g) || []).length;
-    
-    if (openBrackets > closeBrackets) {
-      console.log(`[JSON Repair] Adding ${openBrackets - closeBrackets} closing brackets`);
-    }
-    if (openBraces > closeBraces) {
-      console.log(`[JSON Repair] Adding ${openBraces - closeBraces} closing braces`);
-    }
-    
-    for (let i = 0; i < openBrackets - closeBrackets; i++) {
-      jsonString += ']';
-    }
-    for (let i = 0; i < openBraces - closeBraces; i++) {
-      jsonString += '}';
-    }
-
-    // Step 6: Final pass - remove any remaining trailing commas
-    jsonString = jsonString.replace(/,(\s*[}\]])/g, '$1');
-
-    return jsonString;
-  } catch (error) {
-    console.error('[JSON Repair] Failed to repair JSON:', error.message);
-    return jsonString; // Return original if repair fails
-  }
-}
-
-// Rate limit configuration
-const isProduction = process.env.NODE_ENV === 'production';
-const LIMITS = {
-  hourly: isProduction ? 10 : 100,
-  monthly: isProduction ? 20 : 1000
-};
 
 // Statistics tracking for presentations
 const presentationStats = [];
@@ -516,85 +411,6 @@ setInterval(() => {
     statsEntries: presentationStats.length
   });
 }, 30 * 60 * 1000); // Every 30 minutes
-
-// Input validation helpers
-function validateInstallationId(id) {
-  if (!id || typeof id !== 'string') return false;
-  // Must be alphanumeric with optional colons, hyphens, and underscores (UUID format)
-  const validPattern = /^[a-zA-Z0-9:_-]+$/;
-  if (!validPattern.test(id)) {
-    console.warn(`[Validation] Invalid ID format (pattern): "${id}"`);
-    return false;
-  }
-  // Prevent MongoDB operators
-  if (id.includes('$') || id.includes('.')) return false;
-  // Relaxed length check (was 10)
-  if (id.length < 5 || id.length > 200) {
-    console.warn(`[Validation] Invalid ID format (length): "${id}"`);
-    return false;
-  }
-  return true;
-}
-
-function validateText(text) {
-  if (!text || typeof text !== 'string') {
-    return { valid: false, error: 'Text is required and must be a string' };
-  }
-  if (text.length < 10) {
-    return { valid: false, error: 'Text too short (minimum 10 characters)' };
-  }
-  if (text.length > 100000) {
-    return { valid: false, error: 'Text too long (maximum 100,000 characters)' };
-  }
-  // Check for suspicious patterns
-  if (text.includes('<script>') || text.includes('javascript:')) {
-    return { valid: false, error: 'Text contains unsafe content' };
-  }
-  return { valid: true };
-}
-
-function validateImages(images) {
-  if (!images) return { valid: true };
-  if (!Array.isArray(images)) {
-    return { valid: false, error: 'Images must be an array' };
-  }
-  if (images.length > 50) {
-    return { valid: false, error: 'Too many images (maximum 50)' };
-  }
-  for (const img of images) {
-    if (typeof img !== 'string') {
-      return { valid: false, error: 'Each image must be a string' };
-    }
-    // Validate base64 format
-    if (!img.startsWith('data:image/')) {
-      return { valid: false, error: 'Invalid image format' };
-    }
-    // Check size (rough estimate: base64 is ~1.33x original)
-    if (img.length > 15000000) { // ~11MB actual
-      return { valid: false, error: 'Image too large (maximum ~10MB per image)' };
-    }
-  }
-  return { valid: true };
-}
-
-function sanitizeString(str, maxLength = 1000) {
-  if (!str || typeof str !== 'string') return '';
-  // Remove potential XSS/injection attempts
-  const cleaned = str
-    .replace(/[<>"'`]/g, '') // Remove HTML/script chars
-    .replace(/\$|\.|\{|\}/g, '') // Remove MongoDB operators
-    .substring(0, maxLength)
-    .trim();
-  return cleaned;
-}
-
-function sanitizeErrorMessage(err) {
-  // Only return safe error messages in production
-  if (process.env.NODE_ENV === 'production') {
-    return 'An internal error occurred. Please try again later.';
-  }
-  return err.message || 'Unknown error';
-}
 
 // Content moderation function
 async function moderateContent(text) {
@@ -1391,6 +1207,16 @@ app.post('/api/generate', async (req, res) => {
       return res.status(400).json({ error: 'Image count mismatch' });
     }
   }
+
+  // Optional AI provider/model override for testing
+  let aiProvider = typeof req.body.aiProvider === 'string' ? req.body.aiProvider.trim().toLowerCase() : 'openai';
+  if (!['openai', 'gemini'].includes(aiProvider)) {
+    return res.status(400).json({ error: 'aiProvider must be one of: openai, gemini' });
+  }
+
+  const aiModel = typeof req.body.aiModel === 'string' && req.body.aiModel.trim()
+    ? sanitizeString(req.body.aiModel.trim(), 120)
+    : (aiProvider === 'gemini' ? DEFAULT_GEMINI_MODEL : DEFAULT_OPENAI_MODEL);
   
   // Prepare presentation metadata for tracking (inputs already validated)
   // Validate fileName is string or undefined
@@ -1481,81 +1307,46 @@ app.post('/api/generate', async (req, res) => {
       console.log('✅ Content passed moderation');
     }
 
-    if (!process.env.GEMINI_API_KEY) {
-      console.error('GEMINI_API_KEY not configured');
-      return res.status(500).json({ error: 'Server configuration error' });
+    if (aiProvider === 'openai' && (!process.env.OPENAI_API_KEY || !openai)) {
+      console.error('OPENAI_API_KEY not configured');
+      return res.status(500).json({ error: 'Server configuration error: OPENAI_API_KEY not configured' });
     }
 
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    const modelConfigs = [
-      { name: "gemini-2.5-flash-lite", label: "primary" },
-      { name: "gemini-2.5-flash", label: "fallback" }
-    ];
-    const generationConfig = {
-      temperature: 0.9,
-      topK: 40,
-      topP: 0.95,
-      maxOutputTokens: 8192,
-    };
-
-    // Helper function for exponential backoff delay
-    const exponentialDelay = (retryCount) => {
-      const baseDelay = 2000; // 2 seconds
-      const maxDelay = 16000; // 16 seconds
-      const delay = Math.min(baseDelay * Math.pow(2, retryCount), maxDelay);
-      return new Promise(resolve => setTimeout(resolve, delay));
-    };
+    if (aiProvider === 'gemini' && !process.env.GEMINI_API_KEY) {
+      console.error('GEMINI_API_KEY not configured');
+      return res.status(500).json({ error: 'Server configuration error: GEMINI_API_KEY not configured' });
+    }
 
     const config = { hasImages: hasImages || false, imageCount: imageCount || 0 };
     const systemPrompt = getSystemPrompt(config);
     const userPrompt = getUserPrompt(text, config);
-    const fullPrompt = `${systemPrompt}\n\n${userPrompt}`;
 
     let parsedResponse;
-    let currentModelIndex = 0;
+    const genResult = aiProvider === 'gemini'
+      ? await generateWithGemini({ systemPrompt, userPrompt, modelName: aiModel })
+      : await generateWithOpenAI({ openai, systemPrompt, userPrompt, model: aiModel });
+    let generatedText = genResult?.generatedText;
+    const usedModel = genResult?.usedModel || aiModel;
 
-    while (currentModelIndex < modelConfigs.length) {
-      const currentModelConfig = modelConfigs[currentModelIndex];
-      const model = genAI.getGenerativeModel({ 
-        model: currentModelConfig.name,
-        generationConfig,
-      });
-      
-      let retries = 0;
-      const maxRetries = 3; // Increased from 2 to 3
+    // Remove markdown code blocks
+    generatedText = generatedText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
 
-      while (retries <= maxRetries) {
-        try {
-          console.log(`[AI] 🎯 Attempting to generate with ${currentModelConfig.label} model (${currentModelConfig.name}) - attempt ${retries + 1}/${maxRetries + 1}`);
-          const result = await model.generateContent(fullPrompt);
-          const response = await result.response;
-          let generatedText = response.text();
+    // Attempt to repair common JSON errors
+    generatedText = attemptJSONRepair(generatedText);
 
-          // Remove markdown code blocks
-          generatedText = generatedText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+    parsedResponse = JSON.parse(generatedText);
 
-          // Attempt to repair common JSON errors
-          generatedText = attemptJSONRepair(generatedText);
-
-          console.log('\n[AI] 📄 Raw JSON Response (after cleanup):');
-          console.log(generatedText);
-          console.log('\n');
-
-          parsedResponse = JSON.parse(generatedText);
-
-          console.log('[AI] ✅ Parsed JSON Response:');
-          console.log(JSON.stringify(parsedResponse, null, 2));
-          console.log('\n');
-
-          // CRITICAL: Validate and sanitize content arrays to ensure they contain only strings
-          if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
+    // CRITICAL: Validate and sanitize content arrays to ensure they contain only strings
+    if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
             const LAYOUT_ALIASES = {
               picture: 'picture_with_caption',
               '1_picture': '1_picture_with_caption',
-              picture_reverse: 'image_reverse',
-              '1_picture_reverse': '1_image_reverse',
-              reverse_picture_with_caption: 'image_reverse',
-              '1_reverse_picture_with_caption': '1_image_reverse',
+              picture_reverse: 'picture_with_caption_reverse',
+              '1_picture_reverse': '1_picture_with_caption_reverse',
+              reverse_picture_with_caption: 'picture_with_caption_reverse',
+              '1_reverse_picture_with_caption': '1_picture_with_caption_reverse',
+              image_reverse: 'picture_with_caption_reverse',
+              '1_image_reverse': '1_picture_with_caption_reverse',
             };
 
             const BACKGROUND_IMAGE_LAYOUTS = new Set(['section_header']);
@@ -1612,7 +1403,7 @@ app.post('/api/generate', async (req, res) => {
               }
 
               if (content.length === 1) {
-                // If Gemini returns only one string, treat it as CAPTION text (left)
+                // If the model returns only one string, treat it as CAPTION text (left)
                 // and place a stock image into the BODY area (right).
                 const singleText = String(content[0]).trim();
 
@@ -1677,7 +1468,7 @@ app.post('/api/generate', async (req, res) => {
 
             // Ensure image fields only appear on image layouts.
             // This keeps non-image layouts strictly text-only even if the model adds imageSearch/useImage.
-            const IMAGE_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank']);
+            const IMAGE_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'picture_with_caption_reverse', '1_picture_with_caption_reverse', 'blank']);
             const CAPTION_BODY_IMAGE_LAYOUTS = new Set(['content_with_caption', '1_content_with_caption']);
             parsedResponse.slides.forEach((slide) => {
               if (!slide || typeof slide !== 'object') return;
@@ -1721,7 +1512,7 @@ app.post('/api/generate', async (req, res) => {
 
             // Guardrail for image-text slides: keep the on-slide text short.
             // If it's too long, create a follow-up text-only slide with overflow bullets.
-            const IMAGE_TEXT_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse']);
+            const IMAGE_TEXT_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'picture_with_caption_reverse', '1_picture_with_caption_reverse']);
             const MAX_IMAGE_BULLETS = 4;
             const MAX_BULLET_CHARS = 140;
 
@@ -1810,8 +1601,8 @@ app.post('/api/generate', async (req, res) => {
             const IMAGE_TEXT_LAYOUTS_FOR_BIG_NUMBER_FIX = new Set([
               'picture_with_caption',
               '1_picture_with_caption',
-              'image_reverse',
-              '1_image_reverse'
+              'picture_with_caption_reverse',
+              '1_picture_with_caption_reverse'
             ]);
 
             const isBigNumberTriplet = (content) => {
@@ -1821,8 +1612,13 @@ app.post('/api/generate', async (req, res) => {
               const context = typeof content[2] === 'string' ? content[2].trim() : String(content[2] ?? '').trim();
 
               if (!label || !numberText || !context) return false;
-              if (numberText.length > 5) return false;
+              // Allow up to 8 chars to catch values like "1.2°C", "12.5km", "99.9%"
+              if (numberText.length > 8) return false;
+              // The number field must contain a numeric token (extract from unit-suffixed values too)
               if (!BIG_NUMBER_AUTOFIX_RE.test(numberText)) return false;
+              // The number field must START with a numeric token (not just contain one buried in text)
+              const firstToken = numberText.match(/^\$?[\d.,]+/);
+              if (!firstToken) return false;
 
               // Keep this heuristic conservative: both label/context should be short-ish phrases.
               const labelWords = label.split(/\s+/).filter(Boolean).length;
@@ -2072,92 +1868,31 @@ app.post('/api/generate', async (req, res) => {
             };
 
             parsedResponse.slides = preferLightDeduplicateSlides(parsedResponse.slides);
+
+            // Ensure Questions and Sources slides are always the last two slides (in that order)
+            const isQuestionsSlide = (s) => typeof s.title === 'string' && /question/i.test(s.title);
+            const isSourcesSlide   = (s) => typeof s.title === 'string' && /source/i.test(s.title);
+
+            const questionsSlides = parsedResponse.slides.filter(isQuestionsSlide);
+            const sourcesSlides   = parsedResponse.slides.filter(isSourcesSlide);
+            const otherSlides     = parsedResponse.slides.filter(s => !isQuestionsSlide(s) && !isSourcesSlide(s));
+
+            if (questionsSlides.length || sourcesSlides.length) {
+              parsedResponse.slides = [...otherSlides, ...questionsSlides, ...sourcesSlides];
+              console.log('[AI] 📌 Reordered: Questions/Sources moved to last positions');
+            }
           }
 
-          console.log(`[AI] ✨ Generation successful with ${currentModelConfig.label} model on attempt ${retries + 1}`);
-          break;
-        } catch (genError) {
-          const isRateLimitError = genError.status === 429 || 
-            genError.message?.includes('quota') || 
-            genError.message?.includes('rate limit') ||
-            genError.message?.includes('Resource has been exhausted');
-          
-          if (isRateLimitError && currentModelIndex < modelConfigs.length - 1) {
-            console.warn(`⚠️ Rate limit hit on ${currentModelConfig.label}, switching to fallback model...`);
-            currentModelIndex++;
-            break;
-          }
-          
-          // Handle 503 Service Unavailable (model overloaded)
-          const isServiceUnavailable = genError.status === 503 || 
-            genError.message?.includes('503') ||
-            genError.message?.includes('overloaded') ||
-            genError.message?.includes('Service Unavailable');
-          
-          if (isServiceUnavailable) {
-            retries++;
-            console.error(`❌ Model overloaded (503) on ${currentModelConfig.label}: ${genError.message}`);
-            
-            if (retries <= maxRetries) {
-              const delay = Math.min(2000 * Math.pow(2, retries - 1), 16000);
-              console.log(`⏳ Waiting ${delay / 1000}s before retry ${retries}/${maxRetries}...`);
-              await exponentialDelay(retries - 1);
-              continue;
-            } else {
-              // Exhausted retries on current model, try fallback
-              if (currentModelIndex < modelConfigs.length - 1) {
-                console.log(`🔄 Switching to ${modelConfigs[currentModelIndex + 1].label} model after 503 errors...`);
-                currentModelIndex++;
-                break;
-              } else {
-                // All models exhausted
-                console.error('❌ All models exhausted due to 503 errors');
-                return res.status(503).json({ 
-                  error: 'AI service temporarily overloaded',
-                  message: 'All AI models are currently overloaded. Please try again in a few moments.'
-                });
-              }
-            }
-          }
-          
-          if (genError instanceof SyntaxError) {
-            retries++;
-            console.error(`[AI] ❌ JSON parse error on ${currentModelConfig.label} model (attempt ${retries}/${maxRetries + 1}):`, genError.message);
-            
-            if (retries > maxRetries) {
-              if (currentModelIndex < modelConfigs.length - 1) {
-                console.log(`[AI] 🔄 Switching to ${modelConfigs[currentModelIndex + 1].label} model after JSON parse failures...`);
-                currentModelIndex++;
-                break;
-              }
-              console.error('[AI] ❌ All retries and models exhausted.');
-              return res.status(500).json({ 
-                error: 'Failed to parse AI response',
-                details: 'The AI returned invalid JSON. Please try again with shorter content.'
-              });
-            }
-            
-            console.log(`[AI] 🔄 Retrying AI generation (attempt ${retries + 1})...`);
-            continue;
-          }
-          
-          throw genError;
-        }
-      }
-      
-      if (parsedResponse) break;
-    }
+    
 
     if (!parsedResponse) {
       return res.status(500).json({ 
         error: 'Failed to generate presentation',
-        details: 'All AI models failed to generate valid content.'
+        details: 'AI provider failed to generate valid content.'
       });
     }
 
-    const usedModel = modelConfigs[currentModelIndex].name;
-    const usedModelLabel = modelConfigs[currentModelIndex].label;
-    console.log(`[AI] ✅ Successfully generated presentation using ${usedModelLabel} model (${usedModel})`);
+    console.log(`[AI] ✅ Successfully generated presentation using ${aiProvider} model (${usedModel})`);
     
     // CRITICAL: Validate user image references - AI sometimes hallucinates image indices
     const actualUserImageCount = Array.isArray(images) ? images.length : 0;
@@ -2175,12 +1910,12 @@ app.post('/api/generate', async (req, res) => {
       }
     } else {
       // Enforce: each user image can be used at most once, and only with valid indices
-      const imageLayouts = ['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank'];
+      const imageLayouts = ['picture_with_caption', '1_picture_with_caption', 'picture_with_caption_reverse', '1_picture_with_caption_reverse', 'blank'];
       const imageLayoutsMap = {
         picture_with_caption: 'title_and_content',
         '1_picture_with_caption': '1_title_and_content',
-        image_reverse: 'title_and_content',
-        '1_image_reverse': '1_title_and_content',
+        picture_with_caption_reverse: 'title_and_content',
+        '1_picture_with_caption_reverse': '1_title_and_content',
         blank: 'title_and_content',
       };
 
@@ -2209,73 +1944,36 @@ app.post('/api/generate', async (req, res) => {
       });
     }
 
-    // ── Early enforcement: Max 3 text-only slides in a row ──────────────────
-    // This runs BEFORE Pexels fetching so new imageSearch keywords can be processed.
-    const IMAGE_LAYOUTS_EARLY = new Set(['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank']);
-    const CAPTION_BODY_IMAGE_LAYOUTS_EARLY = new Set(['content_with_caption', '1_content_with_caption']);
-    const BACKGROUND_IMAGE_LAYOUTS_EARLY = new Set(['section_header']);
-    
-    const layoutFamilyEarly = (layout) => {
+    // ── Slide-mix enforcement: all structural checks before Pexels image fetch ──────────
+    const IMAGE_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'picture_with_caption_reverse', '1_picture_with_caption_reverse', 'blank']);
+    const CAPTION_BODY_IMAGE_LAYOUTS = new Set(['content_with_caption', '1_content_with_caption']);
+    const BACKGROUND_IMAGE_LAYOUTS = new Set(['section_header']);
+
+    const layoutFamily = (layout) => {
       if (typeof layout !== 'string') return '';
       return layout.startsWith('1_') ? layout.slice(2) : layout;
     };
-    
-    const isTextOnlySlideEarly = (slide) => {
-      if (!slide || typeof slide !== 'object') return true;
-      if (slide.backgroundImage === true && BACKGROUND_IMAGE_LAYOUTS_EARLY.has(slide.layout) && slide.imageData) return false;
-      if (CAPTION_BODY_IMAGE_LAYOUTS_EARLY.has(slide.layout) && slide.bodyUseImage === true && slide.imageData) return false;
-      if (IMAGE_LAYOUTS_EARLY.has(slide.layout) && slide.imageData) return false;
-      if (slide.imageData) return false;
-      return true;
-    };
-    
-    const enforceMaxTwoTextOnlyInRowEarly = (slides) => {
-      let fixes = 0;
-      for (let i = 2; i < slides.length; i++) {
-        const a = slides[i - 2];
-        const b = slides[i - 1];
-        const c = slides[i];
-        
-        // Three consecutive text-only slides → convert 3rd to image layout
-        if (isTextOnlySlideEarly(a) && isTextOnlySlideEarly(b) && isTextOnlySlideEarly(c)) {
-          if (!c || typeof c !== 'object') continue;
-          
-          // Convert to picture_with_caption layout (most versatile image layout)
-          const converted = { ...c };
-          converted.layout = c.layout?.startsWith('1_') ? '1_picture_with_caption' : 'picture_with_caption';
-          
-          // Keep title, convert content to caption bullets
-          if (Array.isArray(c.content) && c.content.length > 0) {
-            const bullets = c.content.slice(0, 3).filter(Boolean);
-            converted.content = bullets.length > 0 ? bullets : [c.title || ''];
-          } else {
-            converted.content = [c.title || ''];
-          }
-          
-          // Mark for Pexels image search
-          converted.imageSearch = c.title || 'business presentation';
-          delete converted.imageData;
-          delete converted.useImage;
-          delete converted.imageIndex;
-          
-          slides[i] = converted;
-          fixes++;
-        }
-      }
-      if (fixes > 0) {
-        console.log(`\x1b[36m[Mix] ℹ️  Converted ${fixes} slide(s) to image layouts (max 2 text-only in a row)\x1b[0m`);
-      }
-      return slides;
-    };
 
     if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
-      parsedResponse.slides = enforceMaxTwoTextOnlyInRowEarly(parsedResponse.slides);
+      parsedResponse.slides = enforceTitleSlideSubtitle(parsedResponse.slides);
+      parsedResponse.slides = enforceQuoteSlideContent(parsedResponse.slides);
+      parsedResponse.slides = enforceOnlyOneQuestionsAndSources(parsedResponse.slides);
+      parsedResponse.slides = enforceQuestionsAndSourcesLayouts(parsedResponse.slides);
+      parsedResponse.slides = enforceBigNumberAndQuotePresence(parsedResponse.slides);
+      parsedResponse.slides = promoteShortTextSlides(parsedResponse.slides);
+      parsedResponse.slides = enforceMinimumImageRatio(parsedResponse.slides);
+      parsedResponse.slides = convertShortCaptionSlides(parsedResponse.slides);
+      parsedResponse.slides = removeImagesFromQuestionsAndSources(parsedResponse.slides);
+      parsedResponse.slides = enforceMinimumTextOnlyRatio(parsedResponse.slides, 0.30);
+      parsedResponse.slides = enforceNoMoreThanTwoSameTypeInRow(parsedResponse.slides);
+      parsedResponse.slides = enforceImageLayoutAlternation(parsedResponse.slides);
+      parsedResponse.slides = enforceNoMoreThanThreeDarkInRow(parsedResponse.slides);
     }
     
     // Fetch images from Pexels for slides with imageSearch keywords
     if (process.env.PEXELS_API_KEY) {
       // Layouts that REQUIRE images (not just support them)
-      const imageLayouts = ['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank'];
+      const imageLayouts = ['picture_with_caption', '1_picture_with_caption', 'picture_with_caption_reverse', '1_picture_with_caption_reverse', 'blank'];
       const captionBodyImageLayouts = ['content_with_caption', '1_content_with_caption'];
       const backgroundImageLayouts = ['section_header'];
 
@@ -2489,8 +2187,8 @@ app.post('/api/generate', async (req, res) => {
       const imageLayoutsMap = {
         'picture_with_caption': 'title_and_content',
         '1_picture_with_caption': '1_title_and_content',
-        'image_reverse': 'title_and_content',
-        '1_image_reverse': '1_title_and_content',
+        'picture_with_caption_reverse': 'title_and_content',
+        '1_picture_with_caption_reverse': '1_title_and_content',
         'blank': 'title_and_content'
       };
       
@@ -2530,22 +2228,10 @@ app.post('/api/generate', async (req, res) => {
       }
     }
 
-    // ── Slide-mix enforcement ───────────────────────────────────────────────
-    // Requirements:
-    // - No more than 2 slides of the same type in a row (treat 1_ variants as same type)
-    // - No more than 2 light slides or 2 dark slides in a row
-    // - At least 30% of slides must be text-only (even if we prefer image-heavy decks)
+    // ── Slide-mix enforcement: function definitions ──────────────────────────
+    // (IMAGE_LAYOUTS constants and enforcement calls are run before Pexels fetch)
 
-    const IMAGE_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'image_reverse', '1_image_reverse', 'blank']);
-    const CAPTION_BODY_IMAGE_LAYOUTS = new Set(['content_with_caption', '1_content_with_caption']);
-    const BACKGROUND_IMAGE_LAYOUTS = new Set(['section_header']);
-
-    const layoutFamily = (layout) => {
-      if (typeof layout !== 'string') return '';
-      return layout.startsWith('1_') ? layout.slice(2) : layout;
-    };
-
-    const stripAllImageFields = (slide) => {
+    function stripAllImageFields(slide) {
       const s = { ...slide };
       s.useImage = false;
       delete s.imageIndex;
@@ -2559,7 +2245,7 @@ app.post('/api/generate', async (req, res) => {
       return s;
     };
 
-    const captionBodyToBullets = (content) => {
+    function captionBodyToBullets(content) {
       const list = Array.isArray(content) ? content : [];
       const caption = typeof list[0] === 'string' ? list[0].trim() : '';
       const body = typeof list[1] === 'string' ? list[1] : '';
@@ -2571,7 +2257,7 @@ app.post('/api/generate', async (req, res) => {
       return bullets.length > 0 ? bullets : [''];
     };
 
-    const isTextOnlySlide = (slide) => {
+    function isTextOnlySlide(slide) {
       if (!slide || typeof slide !== 'object') return true;
       if (slide.backgroundImage === true && BACKGROUND_IMAGE_LAYOUTS.has(slide.layout) && slide.imageData) return false;
       if (CAPTION_BODY_IMAGE_LAYOUTS.has(slide.layout) && slide.bodyUseImage === true && slide.imageData) return false;
@@ -2581,7 +2267,7 @@ app.post('/api/generate', async (req, res) => {
       return true;
     };
 
-    const convertImageSlideToText = (slide) => {
+    function convertImageSlideToText(slide) {
       const family = layoutFamily(slide.layout);
       const base = stripAllImageFields(slide);
 
@@ -2605,7 +2291,7 @@ app.post('/api/generate', async (req, res) => {
       return base;
     };
 
-    const enforceMinimumTextOnlyRatio = (slides, minRatio = 0.30) => {
+    function enforceMinimumTextOnlyRatio(slides, minRatio = 0.30) {
       const total = slides.length;
       if (total === 0) return slides;
       const minText = Math.ceil(total * minRatio);
@@ -2622,7 +2308,7 @@ app.post('/api/generate', async (req, res) => {
 
         const family = layoutFamily(slide.layout);
         const isBg = slide.backgroundImage === true && BACKGROUND_IMAGE_LAYOUTS.has(slide.layout);
-        const isRegularImage = ['picture_with_caption', 'image_reverse', 'blank'].includes(family);
+        const isRegularImage = ['picture_with_caption', 'picture_with_caption_reverse', 'blank'].includes(family);
         const isCaptionBodyImage = family === 'content_with_caption' && slide.bodyUseImage === true;
 
         // Priority: regular image slides first, then caption-body image, then backgrounds.
@@ -2647,7 +2333,7 @@ app.post('/api/generate', async (req, res) => {
       return slides;
     };
 
-    const enforceNoMoreThanTwoSameTypeInRow = (slides) => {
+    function enforceNoMoreThanTwoSameTypeInRow(slides) {
       let fixes = 0;
       const NBSP = '\u00A0';
 
@@ -2701,7 +2387,7 @@ app.post('/api/generate', async (req, res) => {
       return slides;
     };
 
-    const removeImagesFromQuestionsAndSources = (slides) => {
+    function removeImagesFromQuestionsAndSources(slides) {
       // Questions and Sources slides should never have images
       let fixed = 0;
       for (let i = 0; i < slides.length; i++) {
@@ -2727,10 +2413,10 @@ app.post('/api/generate', async (req, res) => {
       return slides;
     };
 
-    const enforceNoMoreThanThreeDarkInRow = (slides) => {
+    function enforceNoMoreThanThreeDarkInRow(slides) {
       let fixes = 0;
       // Layouts that have light variants (1_)
-      const hasLightVariant = new Set(['title_and_content', 'content_with_caption', 'picture_with_caption', 'image_reverse', 'two_content', 'comparison']);
+      const hasLightVariant = new Set(['title_and_content', 'content_with_caption', 'picture_with_caption', 'picture_with_caption_reverse', 'two_content', 'comparison']);
       
       const isDark = (s) => s?.layout && !s.layout.startsWith('1_');
       
@@ -2791,9 +2477,10 @@ app.post('/api/generate', async (req, res) => {
       return slides;
     };
 
-    const enforceQuoteSlideContent = (slides) => {
+    function enforceQuoteSlideContent(slides) {
       // Quote slides must only have [quote text, "— Author"] — no extra content
       // Also remove quote slides that appear to be fabricated (no "—" author attribution)
+      // Remove quote slides with empty/meaningless quote text
       let removed = 0;
       let fixed = 0;
       const result = slides.filter((slide) => {
@@ -2804,12 +2491,21 @@ app.post('/api/generate', async (req, res) => {
           removed++;
           return false; // Remove malformed quote slides
         }
-        const author = String(content[1] || '');
+        const quoteText = String(content[0] || '').trim();
+        const author = String(content[1] || '').trim();
+        
+        // Quote text must not be empty and must be at least 10 chars (avoid placeholders)
+        if (!quoteText || quoteText.length < 10) {
+          removed++;
+          return false; // Remove empty or placeholder quotes
+        }
+        
         // Author line must contain "—" or "-" attribution marker
         if (!author.includes('—') && !author.includes('-') && !author.includes('–')) {
           removed++;
           return false; // Remove fabricated quotes without real attribution
         }
+        
         // Trim to exactly 2 items if more were given
         if (content.length > 2) {
           slide.content = [String(content[0]), String(content[1])];
@@ -2827,7 +2523,7 @@ app.post('/api/generate', async (req, res) => {
       return result;
     };
 
-    const enforceTitleSlideSubtitle = (slides) => {
+    function enforceTitleSlideSubtitle(slides) {
       // Ensure the title slide (first slide) always has a subtitle in content[0]
       if (!slides.length) return slides;
       const first = slides[0];
@@ -2840,7 +2536,7 @@ app.post('/api/generate', async (req, res) => {
       return slides;
     };
 
-    const enforceOnlyOneQuestionsAndSources = (slides) => {
+    function enforceOnlyOneQuestionsAndSources(slides) {
       // Ensure there's only one Questions slide and one Sources slide (remove duplicates)
       let questionsCount = 0;
       let sourcesCount = 0;
@@ -2883,10 +2579,11 @@ app.post('/api/generate', async (req, res) => {
       return slides;
     };
 
-    const enforceQuestionsAndSourcesLayouts = (slides) => {
+    function enforceQuestionsAndSourcesLayouts(slides) {
       // Ensure Questions is title_only and Sources is title_and_content
       // Also avoid content_with_caption on purple/red templates (incomplete mappings)
       let fixes = 0;
+      let imagesRemoved = 0;
       
       for (let i = 0; i < slides.length; i++) {
         const slide = slides[i];
@@ -2897,30 +2594,43 @@ app.post('/api/generate', async (req, res) => {
           if (slide.layout !== 'title_only') {
             slide.layout = 'title_only';
             slide.content = [];
-            slide.imageSearch = undefined;
-            slide.useImage = undefined;
             fixes++;
           }
+          // Always remove images from Questions slide
+          if (slide.imageSearch || slide.useImage) {
+            imagesRemoved++;
+          }
+          delete slide.imageSearch;
+          delete slide.useImage;
         }
-        // Force Sources to be title_and_content
+        // Force Sources to be title_and_content (standard dark version, not 1_ light version)
         else if (title.includes('source') || title.includes('reference') || title.includes('bibliograph')) {
-          if (slide.layout !== 'title_and_content' && slide.layout !== '1_title_and_content') {
+          const needsLayoutFix = slide.layout !== 'title_and_content';
+          if (needsLayoutFix) {
             slide.layout = 'title_and_content';
+            // Preserve existing content if it's an array, otherwise initialize empty
             if (!Array.isArray(slide.content)) slide.content = [];
-            slide.imageSearch = undefined;
-            slide.useImage = undefined;
             fixes++;
           }
+          // Always remove images from Sources slide (regardless of layout change)
+          if (slide.imageSearch || slide.useImage) {
+            imagesRemoved++;
+          }
+          delete slide.imageSearch;
+          delete slide.useImage;
         }
       }
       
       if (fixes > 0) {
-        console.log(`\x1b[36m[Validation] ℹ️  Fixed ${fixes} slide layout(s) for Questions/Sources/template compatibility\x1b[0m`);
+        console.log(`\x1b[36m[Validation] ℹ️  Fixed ${fixes} slide layout(s) for Questions/Sources\x1b[0m`);
+      }
+      if (imagesRemoved > 0) {
+        console.log(`\x1b[36m[Validation] ℹ️  Removed images from ${imagesRemoved} Questions/Sources slide(s)\x1b[0m`);
       }
       return slides;
     };
 
-    const enforceBigNumberAndQuotePresence = (slides) => {
+    function enforceBigNumberAndQuotePresence(slides) {
       // Ensure at least 1 big_number and 1 quote layout exists for diversity
       // Skip if presentation is very short (< 6 slides)
       if (slides.length < 6) return slides;
@@ -2987,13 +2697,13 @@ app.post('/api/generate', async (req, res) => {
       return slides;
     };
 
-    const enforceMinimumImageRatio = (slides) => {
+    function enforceMinimumImageRatio(slides) {
       const total = slides.length;
       if (total === 0) return slides;
 
       const IMAGE_SLIDE_LAYOUTS = new Set([
         'picture_with_caption', '1_picture_with_caption',
-        'image_reverse', '1_image_reverse',
+        'picture_with_caption_reverse', '1_picture_with_caption_reverse',
         'blank',
       ]);
 
@@ -3044,7 +2754,7 @@ app.post('/api/generate', async (req, res) => {
     };
 
     // Convert short content_with_caption slides to title_and_content
-    const convertShortCaptionSlides = (slides) => {
+    function convertShortCaptionSlides(slides) {
       let conversions = 0;
       for (let i = 0; i < slides.length; i++) {
         const slide = slides[i];
@@ -3098,20 +2808,106 @@ app.post('/api/generate', async (req, res) => {
       return slides;
     };
 
-    if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
-      parsedResponse.slides = enforceTitleSlideSubtitle(parsedResponse.slides);
-      parsedResponse.slides = enforceQuoteSlideContent(parsedResponse.slides);
-      parsedResponse.slides = enforceOnlyOneQuestionsAndSources(parsedResponse.slides);
-      parsedResponse.slides = enforceQuestionsAndSourcesLayouts(parsedResponse.slides);
-      parsedResponse.slides = enforceBigNumberAndQuotePresence(parsedResponse.slides);
-      parsedResponse.slides = enforceMinimumImageRatio(parsedResponse.slides);
-      parsedResponse.slides = convertShortCaptionSlides(parsedResponse.slides);
-      parsedResponse.slides = removeImagesFromQuestionsAndSources(parsedResponse.slides);
-      parsedResponse.slides = enforceMinimumTextOnlyRatio(parsedResponse.slides, 0.30);
-      parsedResponse.slides = enforceNoMoreThanTwoSameTypeInRow(parsedResponse.slides);
-      parsedResponse.slides = enforceNoMoreThanThreeDarkInRow(parsedResponse.slides);
-    }
-    
+    // Promote text-only slides with very short content to image layouts
+    function promoteShortTextSlides(slides) {
+      const MIN_CONTENT_LENGTH = 300;
+      const skipLayouts = new Set(['title_slide', 'title_only', 'big_number', 'quote', 'section_header', '1_section_header', 'blank']);
+      const imageLayoutFamilies = new Set(['picture_with_caption', 'picture_with_caption_reverse', 'blank']);
+      let promoted = 0;
+
+      for (let i = 0; i < slides.length; i++) {
+        const slide = slides[i];
+        if (!slide) continue;
+        if (skipLayouts.has(slide.layout)) continue;
+        const family = layoutFamily(slide.layout);
+        if (imageLayoutFamilies.has(family)) continue; // already an image layout
+        if (family === 'content_with_caption') continue; // handled by convertShortCaptionSlides
+
+        const title = slide.title?.toLowerCase() || '';
+        if (title.includes('question') || title.includes('source') || title.includes('reference')) continue;
+
+        const contentText = Array.isArray(slide.content) ? slide.content.join(' ') : '';
+        const totalLength = (slide.title || '').length + contentText.length;
+
+        if (totalLength < MIN_CONTENT_LENGTH) {
+          const isLight = slide.layout?.startsWith('1_');
+          slide.layout = isLight ? '1_picture_with_caption' : 'picture_with_caption';
+          if (!slide.imageSearch) {
+            slide.imageSearch = (slide.title || 'business professional')
+              .toLowerCase()
+              .replace(/[^a-z0-9 ]/g, '')
+              .trim();
+          }
+          promoted++;
+          console.log(`\x1b[36m[Mix]   Promoted "${slide.title}" (${totalLength} chars) → picture_with_caption\x1b[0m`);
+        }
+      }
+
+      if (promoted > 0) {
+        console.log(`\x1b[36m[Mix] ℹ️  Promoted ${promoted} short text slide(s) to image layouts (< ${MIN_CONTENT_LENGTH} chars)\x1b[0m`);
+      }
+      return slides;
+    };
+
+    // Alternate image layouts across 3 families so no two consecutive slides use the same type.
+    // Rotation order: picture_with_caption → picture_with_caption_reverse → content_with_caption
+    // Light (1_) prefix is preserved per slide.
+    function enforceImageLayoutAlternation(slides) {
+      const FAMILIES = [
+        'picture_with_caption',
+        'picture_with_caption_reverse',
+        'content_with_caption',
+      ];
+      const NBSP = '\u00A0';
+
+      let imageIdx = 0;
+      let fixed = 0;
+
+      for (let i = 0; i < slides.length; i++) {
+        const slide = slides[i];
+        if (!slide) continue;
+        const family = layoutFamily(slide.layout);
+        if (!FAMILIES.includes(family)) continue;
+
+        const isLight = slide.layout.startsWith('1_');
+        const targetFamily = FAMILIES[imageIdx % FAMILIES.length];
+        const targetLayout = isLight ? `1_${targetFamily}` : targetFamily;
+
+        if (slide.layout !== targetLayout) {
+          slide.layout = targetLayout;
+          fixed++;
+
+          // When converting TO content_with_caption: ensure bodyUseImage and correct content shape
+          if (targetFamily === 'content_with_caption') {
+            slide.bodyUseImage = true;
+            // content_with_caption expects [caption, body]; use title as caption if needed
+            if (!Array.isArray(slide.content) || slide.content.length === 0) {
+              slide.content = [slide.title || NBSP, NBSP];
+            } else if (slide.content.length === 1) {
+              slide.content = [slide.content[0] || NBSP, NBSP];
+            }
+          }
+
+          // When converting FROM content_with_caption to a picture layout: clear bodyUseImage
+          if (family === 'content_with_caption' && targetFamily !== 'content_with_caption') {
+            delete slide.bodyUseImage;
+            // Flatten content back to a bullet list (drop caption/body structure)
+            if (Array.isArray(slide.content) && slide.content.length >= 2) {
+              const caption = String(slide.content[0] || '').trim();
+              const body = String(slide.content[1] || '').trim();
+              slide.content = [caption, body].filter(Boolean);
+            }
+          }
+        }
+        imageIdx++;
+      }
+
+      if (fixed > 0) {
+        console.log(`\x1b[36m[Mix] ℹ️  Alternated ${fixed} image slide(s) across picture_with_caption / picture_with_caption_reverse / content_with_caption families\x1b[0m`);
+      }
+      return slides;
+    };
+
     presentationData.slideCount = parsedResponse.slides?.length || 0;
     
     // Generate filename from first slide title
@@ -3129,8 +2925,11 @@ app.post('/api/generate', async (req, res) => {
           .substring(0, 100);                      // Max 100 chars
         
         if (sanitized && sanitized.length > 0) {
-          filename = `${sanitized}.pptx`;
-          // RFC 5987 encoding for international characters
+          // ASCII-safe filename for Content-Disposition "filename=" (replace non-ASCII with '_')
+          const asciiSafe = sanitized.replace(/[^\x00-\x7F]/g, '_').replace(/_{2,}/g, '_');
+          filename = asciiSafe ? `${asciiSafe}.pptx` : 'presentation.pptx';
+          
+          // RFC 5987 encoding for international characters (full Unicode support)
           filenameEncoded = encodeURIComponent(sanitized).replace(/['()]/g, escape).replace(/\*/g, '%2A') + '.pptx';
           console.log(`[Filename] Generated: "${filename}" from title: "${firstSlideTitle.substring(0, 50)}..."`);
         } else {
@@ -3157,15 +2956,6 @@ app.post('/api/generate', async (req, res) => {
     // Track success statistics (exclude developer installations)
     await trackPresentationStats('success', installationId);
     
-    // Display statistics
-    const stats = await getStats();
-    console.log('\x1b[35m📈 Stats:\x1b[0m');
-    stats.last7days.forEach(d => {
-      const date = new Date(d.date);
-      console.log(`  ${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}: \x1b[32m${d.success}✓\x1b[0m/${d.failure}✗`);
-    });
-    console.log('─'.repeat(80) + '\n');
-    
     // ── Generate PPTX via Python subprocess ──────────
     const templateId  = req.body.templateId && typeof req.body.templateId === 'string'
       ? sanitizeString(req.body.templateId, 100)
@@ -3181,7 +2971,6 @@ app.post('/api/generate', async (req, res) => {
       slides: parsedResponse.slides
     };
 
-    console.log(`[Template] 🐍 Calling Python subprocess for template "${templateId}" with ${pythonPayload.slides.length} slides`);
     const t0 = Date.now();
 
     let pptxBuffer;
@@ -3218,15 +3007,6 @@ app.post('/api/generate', async (req, res) => {
     // Track failure statistics (exclude developer installations)
     await trackPresentationStats('failure', installationId);
     
-    // Display statistics after failure
-    const stats = await getStats();
-    console.log('\x1b[35m📈 Stats:\x1b[0m');
-    stats.last7days.forEach(d => {
-      const date = new Date(d.date);
-      console.log(`  ${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}: \x1b[32m${d.success}✓\x1b[0m/${d.failure}✗`);
-    });
-    console.log('─'.repeat(80) + '\n');
-    
     if (res.headersSent) {
       console.warn('[Warning] Response already sent (likely timeout), skipping error response');
       return;
@@ -3243,46 +3023,7 @@ app.post('/api/generate', async (req, res) => {
   }
 });
 
-function makeSafeDownloadBasenames(title) {
-  const raw = typeof title === 'string' ? title : '';
-
-  // Remove control chars and characters forbidden in common filesystems.
-  // Keep Unicode letters and most punctuation; collapse whitespace.
-  const cleaned = raw
-    .replace(/[\x00-\x1F\x7F]/g, '')
-    .replace(/[<>:"/\\|?*]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[.\s]+$/g, '');
-
-  const utf8BaseName = (cleaned || 'presentation').slice(0, 120);
-
-  // ASCII fallback for older user agents
-  const asciiBaseName = utf8BaseName
-    .normalize('NFKD')
-    .replace(/[^\x20-\x7E]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 80) || 'presentation';
-
-  return {
-    asciiBaseName,
-    utf8BaseNameEncoded: encodeRFC5987ValueChars(utf8BaseName)
-  };
-}
-
-function encodeRFC5987ValueChars(str) {
-  return encodeURIComponent(str)
-    .replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())
-    .replace(/\*/g, '%2A');
-}
-
 // ─── Template generation helpers ─────────────────────────────────────────────
-
-const PPT_TEMPLATES_DIR = path.resolve(__dirname, 'ppt-templates');
-const PYTHON_GENERATE_SCRIPT = path.join(PPT_TEMPLATES_DIR, 'generate.py');
-const PYTHON_BIN = process.env.PYTHON_BIN || 'python3';
-const PYTHON_GENERATE_TIMEOUT_MS = 30000; // 30 seconds
 
 /**
  * Call ppt-templates/generate.py as a subprocess.
@@ -3328,40 +3069,6 @@ function generatePptxFromTemplate(payload) {
     child.stdin.end();
   });
 }
-
-// Template catalogue — extend as more templates are added
-const AVAILABLE_TEMPLATES = [
-  {
-    id: 'navy',
-    name: 'Sapphire Night',
-    description: 'Deep navy elegance for corporate excellence and timeless authority',
-  },
-  {
-    id: 'emerald',
-    name: 'Jade Garden',
-    description: 'Fresh emerald green theme that energizes innovation and growth',
-  },
-  {
-    id: 'executive_gold',
-    name: 'Golden Lotus',
-    description: 'Luxurious gold accents radiating prestige and premium quality',
-  },
-  {
-    id: 'executive_green',
-    name: 'Verdant Peace',
-    description: 'Refined green sophistication for visionary business leaders',
-  },
-  {
-    id: 'purple',
-    name: 'Orchid Twilight',
-    description: 'Bold royal purple commanding attention and creative vision',
-  },
-  {
-    id: 'red',
-    name: 'Rose Passion',
-    description: 'Striking scarlet energy that ignites passion and decisive action',
-  }
-];
 
 // GET /api/templates — returns the list of available templates
 app.get('/api/templates', (req, res) => {

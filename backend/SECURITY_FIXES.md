@@ -247,7 +247,7 @@
 ### 16. ✅ Environment Variable Validation
 **Problem:** Missing env vars caused runtime failures with unclear errors  
 **Fix:**
-- Validates required env vars (MONGODB_URI, GEMINI_API_KEY) at startup
+- Validates required env vars (MONGODB_URI, OPENAI_API_KEY) at startup
 - Exits immediately with clear error message if missing
 - Warns if MongoDB TLS not enabled in production
 - Logs validation success for confirmation

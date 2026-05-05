@@ -118,7 +118,7 @@
       "description": "Professionelle grüne Palette für geschäftliche Exzellenz"
     }
   },
-  "privacyNotice": "Ihre Inhalte werden von Google Gemini AI verarbeitet, um Präsentationen zu erstellen.",
+  "privacyNotice": "Ihre Inhalte werden von KI (OpenAI GPT oder Google Gemini) verarbeitet, um Präsentationen zu erstellen.",
   "privacyPolicy": "Datenschutzrichtlinie",
   "errorBoundary": {
     "title": "Etwas ist schiefgelaufen",

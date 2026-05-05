@@ -118,7 +118,7 @@
       "description": "Paleta verde profesional para la excelencia empresarial"
     }
   },
-  "privacyNotice": "Su contenido es procesado por Google Gemini AI para generar presentaciones.",
+  "privacyNotice": "Su contenido es procesado por IA (OpenAI GPT o Google Gemini) para generar presentaciones.",
   "privacyPolicy": "Política de privacidad",
   "errorBoundary": {
     "title": "Algo salió mal",

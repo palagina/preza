@@ -437,9 +437,9 @@
         "height": 4.01
       }
     },
-    "2_picture_with_caption_reverse": {
+    "1_picture_with_caption_reverse": {
       "layoutIndex": 16,
-      "layoutName": "2_Picture with Caption_reverse",
+      "layoutName": "1_Picture with Caption_reverse",
       "title": {
         "idx": 0,
         "type": "TITLE (1)",
