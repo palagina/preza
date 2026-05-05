@@ -19,12 +19,6 @@ export default defineConfig(({ mode }) => {
         outDir: 'dist',
         rollupOptions: {
           input: 'index.html', // Use root index.html
-          output: {
-            manualChunks: {
-              pptxgenjs: ['pptxgenjs'],
-              mammoth: ['mammoth'],
-            },
-          },
         },
       },
     };
@@ -87,10 +81,6 @@ export default defineConfig(({ mode }) => {
             return chunkInfo.name === 'service-worker' 
               ? '[name].js'
               : 'assets/[name]-[hash].js';
-          },
-          manualChunks: {
-            pptxgenjs: ['pptxgenjs'],
-            mammoth: ['mammoth'],
           },
         },
       },

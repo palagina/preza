@@ -1,21 +1,15 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "1.7.1",
+  "version": "1.6.3",
   "description": "__MSG_shortDesc__",
   "default_locale": "en",
-  "homepage_url": "https://limbotools.tilda.ws/preza",
-  "permissions": ["storage"],
+  "permissions": ["identity", "identity.email"],
   "host_permissions": [
     "https://preza.onrender.com/*"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; worker-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com"
-  },
-  "icons": {
-    "16": "16x16.png",
-    "48": "48x48.png",
-    "128": "128x128.png"
+    "extension_pages": "script-src 'self'; object-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com"
   },
   "background": {
     "service_worker": "service-worker.js",

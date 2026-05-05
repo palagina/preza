@@ -22,7 +22,7 @@ export async function searchImage(query, usedPhotoIds = new Set(), options = {})
   const { orientation = 'landscape', size = 'large' } = options;
 
   try {
-    const searchUrl = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=15&orientation=${orientation}&size=${size}`;
+    const searchUrl = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=5&orientation=${orientation}&size=${size}`;
 
     const response = await fetch(searchUrl, {
       headers: {
@@ -39,7 +39,7 @@ export async function searchImage(query, usedPhotoIds = new Set(), options = {})
 
     if (data.photos && data.photos.length > 0) {
       // Find first photo that hasn't been used yet
-      const photo = data.photos.find(p => !usedPhotoIds.has(`pexels-${p.id}`));
+      const photo = data.photos.find(p => !usedPhotoIds.has(`pexels-${p.id}`)) || data.photos[0];
 
       return {
         url: photo.src.large,
@@ -74,7 +74,7 @@ export async function downloadImageAsBase64(imageUrl) {
       return null;
     }
     
-    const buffer = Buffer.from(await response.arrayBuffer());
+    const buffer = await response.buffer();
     const base64 = buffer.toString('base64');
     
     const contentType = response.headers.get('content-type') || 'image/jpeg';

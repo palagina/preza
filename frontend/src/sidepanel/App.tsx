@@ -3,15 +3,15 @@ import { useTranslation } from 'react-i18next';
 import ProcessingStatus from './components/ProcessingStatus';
 import LanguageSelector from './components/LanguageSelector';
 import FeedbackPopup from './components/FeedbackPopup';
-import { TemplateSelector } from './components/TemplateSelector';
 import { parseDOCXWithImages } from '../lib/docxParser';
 import { parseImage } from '../lib/imageParser';
-import { AIClient } from '../lib/aiClient';
+import { GeminiClient } from '../lib/geminiClient';
+import { PowerPointGenerator } from '../lib/pptxGenerator';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
+import DevelopmentTestPanel from './components/DevelopmentTestPanel';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
 import { fetchLimitsFromBackend } from '../lib/limitsUtil';
-import { PaywallBootstrapConfig, initializePaywallBootstrap, openMonetizePaywall } from '../lib/paywallBootstrap';
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -27,51 +27,89 @@ function App() {
   const [used, setUsed] = useState<{ hourly: number; monthly: number } | null>(null);
   const [nextReset, setNextReset] = useState<{ hourly: number | null; monthly: number | null } | null>(null);
   const [rated, setRated] = useState<boolean>(false);
-
+  const [showReviewButton, setShowReviewButton] = useState<boolean>(false);
+  const [bonusMessage, setBonusMessage] = useState<string>('');
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
-  const [lastPresentationId] = useState<string | null>(null);
-  const [selectedTemplate, setSelectedTemplate] = useState<string>('navy');
-  const [paywallConfig, setPaywallConfig] = useState<PaywallBootstrapConfig | null>(null);
-
-  // Trigger a browser download from a Blob
-  const triggerBlobDownload = (blob: Blob, filename: string) => {
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
-  };
+  const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
+  const [selectedTheme, setSelectedTheme] = useState<string>('modern');
+  
+  // Check if running in development mode (for conditional theme passing)
+  const isDevelopment = import.meta.env.MODE === 'development' || window.location.hostname === 'localhost';
 
   // Fetch limits using limitsUtil
-  // const fetchLimits = async () => {
-  //   try {
-  //     const { remaining, used, nextReset, rated } = await fetchLimitsFromBackend();
-  //     setRemaining(remaining);
-  //     setUsed(used);
-  //     setNextReset(nextReset);
-  //     setRated(rated || false);
-  //   } catch (error) {
-  //     // Silent failure - limits will show default values
-  //   }
-  // };
+  const fetchLimits = async () => {
+    try {
+      const { remaining, used, nextReset, rated } = await fetchLimitsFromBackend();
+      setRemaining(remaining);
+      setUsed(used);
+      setNextReset(nextReset);
+      setRated(rated || false);
+    } catch (error) {
+      // Silent failure - limits will show default values
+    }
+  };
 
+  // Handle star click - open review and show button after delay
+  const handleStarClick = () => {
+    // Hide the bonus banner
+    setBonusMessage('');
+    
+    // Show "I left a review" button after 10 seconds
+    // This gives users more time to actually leave a review
+    setTimeout(() => {
+      setShowReviewButton(true);
+    }, 10000);
+  };
 
+  // Claim review bonus
+  const claimReviewBonus = async () => {
+    try {
+      const installationId = await (await import('../lib/limitsUtil')).getOrCreateInstallationId();
+      const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+      
+      const response = await fetch(`${BACKEND_URL}/api/grant-review-bonus`, {
+        method: 'POST',
+        headers: {
+          'x-installation-id': installationId
+        }
+      });
+      
+      const data = await response.json();
+      
+      if (response.ok) {
+        setRated(true);
+        setShowReviewButton(false);
+        setBonusMessage('✨ ' + data.message);
+        
+        // Update remaining count and used count (hourly is reset on bonus)
+        if (remaining) {
+          setRemaining({
+            hourly: data.hourlyLeft,
+            monthly: data.monthlyLeft
+          });
+          setUsed({
+            hourly: 0,
+            monthly: Math.max(0, (used?.monthly ?? 0) - 5)
+          });
+        }
+        
+        // Clear success message after 5 seconds
+        setTimeout(() => setBonusMessage(''), 5000);
+      } else {
+        // Silent failure on error
+        setBonusMessage('❌ ' + (data.message || data.error || 'Failed to claim bonus'));
+        setTimeout(() => setBonusMessage(''), 5000);
+      }
+    } catch (error) {
+      // Silent failure - just clear the button, don't disrupt UX
+      setShowReviewButton(false);
+    }
+  };
 
   // Run fetchLimits every time the extension is opened (on mount)
-  // useEffect(() => {
-  //   fetchLimits();
-
-  //   (async () => {
-  //     const config = await initializePaywallBootstrap();
-  //     setPaywallConfig(config);
-  //     if (import.meta.env.DEV) {
-  //       console.log('[Paywall bootstrap]', config);
-  //     }
-  //   })();
-  // }, []);
+  useEffect(() => {
+    fetchLimits();
+  }, []);
 
   // Format time remaining until reset
   const formatResetDate = (timestamp: number | null) => {
@@ -112,24 +150,14 @@ function App() {
     
     if (pdfFiles.length > 0) {
       const fileList = pdfFiles.map(f => `"${f.name}"`).join(', ');
-      setStatus({
-        stage: 'idle',
-        statusKey: 'error',
-        errorMessage: t('alerts.pdfNotSupported', { fileList }),
-        progress: 0,
-      });
+      alert(`PDF files are not supported. Please use Word documents (.docx) instead: ${fileList}`);
       return;
     }
     
     // Check if adding these files would exceed the 10 file limit
     const totalFiles = files.length + newFiles.length;
     if (totalFiles > 10) {
-      setStatus({
-        stage: 'idle',
-        statusKey: 'error',
-        errorMessage: t('alerts.maxFilesExceeded', { currentCount: files.length, remainingSlots: 10 - files.length }),
-        progress: 0,
-      });
+      alert(`Maximum 10 files allowed. You currently have ${files.length} file(s) selected. Please remove some files before adding more, or select only ${10 - files.length} more file(s).`);
       return;
     }
     
@@ -141,12 +169,7 @@ function App() {
     
     if (oversizedFiles.length > 0) {
       const fileList = oversizedFiles.map(f => `"${f.name}" (${(f.size / (1024 * 1024)).toFixed(1)}MB)`).join(', ');
-      setStatus({
-        stage: 'idle',
-        statusKey: 'error',
-        errorMessage: t('alerts.fileTooLarge', { fileList }),
-        progress: 0,
-      });
+      alert(`The following file(s) exceed the 10MB limit: ${fileList}. Please compress them or use smaller versions.`);
       return;
     }
     
@@ -188,7 +211,7 @@ function App() {
       setStatus({
         stage: 'idle',
         statusKey: 'error',
-        errorMessage: t('alerts.noTextEntered'),
+        errorMessage: 'Please enter some text to describe what you want in your presentation. Files alone are not enough - add instructions or a topic.',
         progress: 0,
       });
       return false;
@@ -228,12 +251,14 @@ function App() {
           documentFiles.push(file.name);
         } else if (fileExtension === 'doc') {
           skippedFiles.push(`${file.name} (old .doc format - please convert to .docx)`);
+          console.warn(`Skipped .doc file (not supported): ${file.name}. Please convert to .docx format.`);
           continue;
         } else if (fileExtension && ["jpg", "jpeg", "png", "gif", "webp"].includes(fileExtension)) {
           parsedDocument = await parseImage(file);
           imageFiles.push(file.name);
         } else {
           skippedFiles.push(file.name);
+          console.warn(`Skipped unsupported file type: ${file.name}`);
           continue;
         }
 
@@ -242,35 +267,29 @@ function App() {
         }
 
         if (parsedDocument.images) {
+          console.log(`Extracted ${parsedDocument.images.length} image(s) from ${file.name}`);
           allImages.push(...parsedDocument.images);
         }
       } catch (parseError) {
+        console.error(`Failed to parse ${file.name}:`, parseError);
         failedFiles.push(file.name);
       }
     }
 
     // Handle warnings
     if (skippedFiles.length > 0) {
+      console.warn(`Skipped files: ${skippedFiles.join(', ')}`);
       if (skippedFiles.some(f => f.includes('.doc'))) {
-        setStatus({
-          stage: 'idle',
-          statusKey: 'error',
-          errorMessage: t('alerts.docNotSupported'),
-          progress: 0,
-        });
+        alert(t('alerts.docNotSupported') || 'Note: Old .doc files are not supported. Please convert to .docx format. Other files will still be processed.');
       }
     }
 
     if (failedFiles.length > 0) {
+      console.error(`Failed to process: ${failedFiles.join(', ')}`);
       if (failedFiles.length === files.length && !inputText.trim()) {
         throw new Error(`Failed to process: ${failedFiles.join(', ')}`);
       } else {
-        setStatus({
-          stage: 'parsing',
-          statusKey: 'error',
-          errorMessage: t('alerts.fileProcessingFailed', { fileList: failedFiles.join(', ') }),
-          progress: 0,
-        });
+        alert(`Warning: Could not process some files: ${failedFiles.join(', ')}. Continuing with remaining content.`);
       }
     }
 
@@ -281,13 +300,212 @@ function App() {
     return { combinedText, allImages, documentFiles, imageFiles };
   };
 
+  // Generate slides from text using AI
+  const generateSlidesWithAI = async (
+    combinedText: string,
+    allImages: string[],
+    documentFiles: string[],
+    imageFiles: string[]
+  ) => {
+    // Progress updates for analysis
+    setStatus({
+      stage: 'analyzing',
+      statusKey: 'analyzingStructure',
+      progress: 18,
+    });
+    await new Promise(resolve => setTimeout(resolve, 1200));
+
+    setStatus({
+      stage: 'analyzing',
+      statusKey: 'analyzing',
+      progress: 32,
+    });
+    await new Promise(resolve => setTimeout(resolve, 1800));
+
+    // Generate presentation using backend
+    const geminiClient = new GeminiClient();
+    const fileName = documentFiles.length > 0 ? documentFiles.join(', ') : undefined;
+    const imageNames = imageFiles.length > 0 ? imageFiles : undefined;
+
+    // Log theme selection in development mode
+    if (isDevelopment) {
+      console.log(`[Dev Mode] Selected theme: "${selectedTheme}"`);
+    }
+
+    const geminiPromise = geminiClient.generateSlidesFromText(
+      combinedText,
+      allImages.length > 0 ? allImages : undefined,
+      fileName,
+      imageNames,
+      i18n.language,
+      isDevelopment ? selectedTheme : undefined
+    );
+
+    // Continue updating progress while waiting for AI response
+    let progressValue = 38;
+    const progressInterval = setInterval(() => {
+      if (progressValue < 85) {
+        progressValue += 2;
+        setStatus({
+          stage: 'generating',
+          statusKey: 'generating',
+          progress: progressValue,
+        });
+      }
+    }, 800);
+
+    try {
+      const result = await geminiPromise;
+      clearInterval(progressInterval);
+      return result;
+    } catch (error) {
+      clearInterval(progressInterval);
+      throw error;
+    }
+  };
+
+  // Create PPTX file
+  const createPowerPointFile = async (
+    geminiResponse: any,
+    allImages: string[]
+  ) => {
+    setStatus({
+      stage: 'generating',
+      statusKey: 'finalizingPresentation',
+      progress: 90,
+    });
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    const pptxGenerator = new PowerPointGenerator();
+
+    // Extract Pexels images from slides and add to allImages array
+    const processedSlides = geminiResponse.slides.map((slide: any) => {
+      if (slide.imageData && !slide.imageIndex) {
+        const imageIndex = allImages.length;
+        allImages.push(slide.imageData);
+        return {
+          ...slide,
+          useImage: true,
+          imageIndex: imageIndex
+        };
+      }
+      return slide;
+    });
+
+    const presentationTitle = inputText.trim()
+      ? inputText.split('\n')[0].substring(0, 50)
+      : (files.length > 0 ? files[0].name.replace(/\.[^/.]+$/, '') : 'Presentation');
+
+    console.log(`[App] Generating presentation with themeId: "${geminiResponse.themeId}"`);
+    console.log(`[App] isDevelopment: ${isDevelopment}`);
+    
+    return await pptxGenerator.generatePresentation(
+      {
+        title: presentationTitle,
+        slides: processedSlides,
+        metadata: {
+          theme: geminiResponse.themeId
+        }
+      },
+      geminiResponse.theme,
+      allImages,
+      isDevelopment
+    );
+  };
+
+  // Upload presentation to backend
+  const uploadPresentationToBackend = async (
+    fileName: string,
+    blob: Blob,
+    themeId: string,
+    slideCount: number,
+    documentFiles: string[],
+    imageFiles: string[],
+    userInputText: string,
+    userFiles: File[]
+  ): Promise<string | null> => {
+    try {
+      const installationId = await (await import('../lib/limitsUtil')).getOrCreateInstallationId();
+      const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+
+      // Convert blob to base64 for JSON upload
+      const reader = new FileReader();
+      const base64Data = await new Promise<string>((resolve, reject) => {
+        reader.onloadend = () => {
+          const result = reader.result as string;
+          const base64 = result.split(',')[1] || result;
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+
+      // Collect file metadata (names and sizes)
+      const attachedFiles = userFiles.map(f => ({
+        name: f.name,
+        size: f.size,
+        type: f.type
+      }));
+
+      const response = await fetch(`${BACKEND_URL}/api/presentations`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-installation-id': installationId
+        },
+        body: JSON.stringify({
+          fileName,
+          fileData: base64Data,
+          fileSize: blob.size,
+          themeId,
+          slideCount,
+          inputText: userInputText.trim() || undefined,
+          attachedFiles: attachedFiles.length > 0 ? attachedFiles : undefined,
+          documentFiles: documentFiles.length > 0 ? documentFiles : undefined,
+          imageFiles: imageFiles.length > 0 ? imageFiles : undefined
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        return data.id; // Return the presentation ID
+      }
+      return null;
+    } catch (uploadError) {
+      // Silent failure - don't break user experience
+      return null;
+    }
+  };
+
+  // Update UI state after successful generation
+  const updateUIAfterGeneration = (geminiResponse: any) => {
+    if (geminiResponse.remaining) {
+      setRemaining(geminiResponse.remaining);
+    }
+    if (geminiResponse.used) {
+      setUsed(geminiResponse.used);
+    }
+    if (geminiResponse.nextReset) {
+      setNextReset(geminiResponse.nextReset);
+    }
+
+    setFiles([]);
+    setInputText('');
+
+    setStatus({
+      stage: 'downloaded',
+      statusKey: 'downloaded',
+      progress: 100,
+    });
+  };
+
   const handleGenerate = async () => {
     // Set a timeout to catch stuck generation
     const timeoutId = setTimeout(() => {
       setStatus({
         stage: 'idle',
         statusKey: 'error',
-        errorMessage: t('alerts.generationTimeout'),
+        errorMessage: 'Presentation generation timed out. Please try again.',
         progress: 0,
       });
     }, 60000); // 1 minute timeout
@@ -319,50 +537,46 @@ function App() {
       // Parse files
       const { combinedText, allImages, documentFiles, imageFiles } = await parseUploadedFiles();
 
-      // ── Generate via backend template ─────────────────────────────────────
-      setStatus({ stage: 'generating', statusKey: 'generating', progress: 40 });
+      // Generate slides with AI
+      const geminiResponse = await generateSlidesWithAI(
+        combinedText,
+        allImages,
+        documentFiles,
+        imageFiles
+      );
 
-      // Animate progress while backend works
-      let prog = 42;
-      const progressInterval = setInterval(() => {
-        if (prog < 88) { prog += 2; setStatus({ stage: 'generating', statusKey: 'generating', progress: prog }); }
-      }, 600);
+      // Create PowerPoint file
+      const { fileName, blob } = await createPowerPointFile(geminiResponse, allImages);
 
-      const aiProvider = import.meta.env.VITE_AI_PROVIDER as 'openai' | 'gemini' | undefined;
-      const aiModel = import.meta.env.VITE_AI_MODEL;
+      // Upload to backend for storage
+      const presentationId = await uploadPresentationToBackend(
+        fileName,
+        blob,
+        geminiResponse.themeId || 'default',
+        geminiResponse.slides.length,
+        documentFiles,
+        imageFiles,
+        inputText,
+        files
+      );
 
-      let templateResult;
-      try {
-        const aiClient = new AIClient();
-        templateResult = await aiClient.generateWithTemplate(
-          combinedText,
-          allImages.length > 0 ? allImages : undefined,
-          selectedTemplate,
-          documentFiles.length > 0 ? documentFiles.join(', ') : undefined,
-          imageFiles.length > 0 ? imageFiles : undefined,
-          i18n.language,
-          { aiProvider, aiModel }
-        );
-      } finally {
-        clearInterval(progressInterval);
+      // Store presentation ID for feedback popup
+      if (presentationId) {
+        setLastPresentationId(presentationId);
       }
 
-        setStatus({ stage: 'generating', statusKey: 'finalizingPresentation', progress: 95 });
-        await new Promise(resolve => setTimeout(resolve, 300));
+      // Update UI
+      updateUIAfterGeneration(geminiResponse);
 
-        triggerBlobDownload(templateResult.blob, templateResult.filename);
+      // Show feedback popup after a short delay (only in production)
+      if (!import.meta.env.DEV) {
+        setTimeout(() => {
+          setShowFeedbackPopup(true);
+        }, 1500);
+      }
 
-        setFiles([]);
-        setInputText('');
-        if (templateResult.hourlyLeft !== undefined && templateResult.monthlyLeft !== undefined) {
-          setRemaining({ hourly: templateResult.hourlyLeft, monthly: templateResult.monthlyLeft });
-        }
-        setStatus({ stage: 'downloaded', statusKey: 'downloaded', progress: 100 });
-
-        if (!import.meta.env.DEV) {
-          setTimeout(() => setShowFeedbackPopup(true), 1500);
-        }
-        clearTimeout(timeoutId);
+      // Clear timeout on success
+      clearTimeout(timeoutId);
 
     } catch (error) {
       clearTimeout(timeoutId);
@@ -371,16 +585,26 @@ function App() {
         stage: 'idle',
         statusKey: 'error',
         errorMessage: errorMessage.includes('download') 
-          ? t('alerts.downloadFailed') 
+          ? 'Failed to download presentation. Please try again.' 
           : errorMessage,
         progress: 0,
       });
     }
   };
 
+  // Quick test function for development
+  const handleQuickTest = async () => {
+    const testText = 'Make a presentation about round the world cruises';
+    setInputText(testText);
+    setFiles([]);
+    
+    // Trigger generation immediately
+    await handleGenerate();
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 flex justify-center p-6">
-      <main className="max-w-2xl w-full">
+      <div className="max-w-2xl w-full">
         {/* Header with Language Selector */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
@@ -393,48 +617,35 @@ function App() {
           </div>
         </div>
 
+        {/* Development Testing Panel - Only visible in dev mode */}
+        <DevelopmentTestPanel
+          selectedTheme={selectedTheme}
+          setSelectedTheme={setSelectedTheme}
+          onQuickTest={handleQuickTest}
+          disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
+        />
+
         {/* Status Display */}
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
 
         {/* Presentation Limit Notification */}
         {status.stage === 'idle' && remaining && (
-          // Display the limit popup if hourly limit is hit (and not removed), 
-          // or monthly limit is hit
-          (
-            (remaining.monthly === 0) || 
-            (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
-          ) && (
-            <div className="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm font-semibold flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <svg className="w-5 h-5 text-red-500 min-w-max" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" /></svg>
-                {remaining.monthly === 0 ? (
-                  <span>{t('alerts.monthlyLimit', { resetDate: formatResetDate(nextReset?.monthly ?? null) })}</span>
-                ) : (
-                  <span>{t('alerts.hourlyLimit')}</span>
-                )}
-              </div>
-              
-              {remaining.monthly === 0 && paywallConfig?.enabled && (
-                <button
-                  onClick={() => openMonetizePaywall(paywallConfig)}
-                  className="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded text-sm whitespace-nowrap transition-colors"
-                >
-                  Upgrade to Premium
-                </button>
+          (remaining.hourly === 0 || remaining.monthly === 0) && (
+            <div className="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm font-semibold flex items-center gap-2">
+              <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" /></svg>
+              {remaining.hourly === 0 && (
+                <span>{t('alerts.hourlyLimit')}</span>
+              )}
+              {remaining.monthly === 0 && (
+                <span>{t('alerts.monthlyLimit', { resetDate: formatResetDate(nextReset?.monthly ?? null) })}</span>
               )}
             </div>
           )
         )}
 
-        <div className="bg-emerald-700 rounded-2xl shadow-xl border-2 border-emerald-800 overflow-hidden">
+        <div className="bg-emerald-500 rounded-2xl shadow-xl border-2 border-emerald-600 overflow-hidden">
           <div className="p-8 space-y-6">
             <AccordionInstructions t={t} />
-
-            {/* Template/Design Selector */}
-            <TemplateSelector
-              selectedTemplateId={selectedTemplate}
-              onTemplateChange={setSelectedTemplate}
-            />
 
             <div>
               <textarea
@@ -453,14 +664,8 @@ function App() {
                 placeholder={t('inputs.textPlaceholder')}
                 className="w-full min-h-[120px] px-4 py-3 bg-white border-2 border-emerald-300 rounded-xl focus:ring-4 focus:ring-emerald-300 focus:border-emerald-400 resize-y text-sm transition-all duration-300 placeholder:text-gray-500 text-gray-900 font-medium shadow-md overflow-y-auto"
                 style={{ maxHeight: '40vh' }}
-                maxLength={5000}
                 disabled={['parsing', 'analyzing', 'generating'].includes(status.stage)}
               />
-              <div className="flex justify-end mt-1">
-                <span className={`text-xs ${inputText.length >= 4800 ? 'text-red-500 font-semibold' : 'text-gray-400'}`}>
-                  {inputText.length} / 5000
-                </span>
-              </div>
             </div>
 
             {/* File Upload */}
@@ -526,48 +731,31 @@ function App() {
             {/* Generate Button */}
             <div className="relative group">
               <button
-                onClick={() => {
-                  // Trigger paywall if config is enabled and monthly limit is empty
-                  if (remaining && remaining.monthly === 0 && paywallConfig?.enabled) {
-                    openMonetizePaywall(paywallConfig);
-                    return;
-                  }
-                  handleGenerate();
-                }}
+                onClick={handleGenerate}
                 disabled={
                   ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
                   !inputText.trim() ||
-                  !!(remaining && (
-                    (remaining.monthly === 0 && !paywallConfig?.enabled) ||
-                    (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
-                  ))
+                  !!(remaining && (remaining.hourly === 0 || remaining.monthly === 0))
                 }
                 className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap w-64 text-center"
               >
-                <span className="text-base">
-                  {remaining && remaining.monthly === 0 && paywallConfig?.enabled 
-                    ? 'Upgrade to Generate' 
-                    : (status.stage === 'idle' || status.stage === 'downloaded') 
-                      ? t('buttons.generate') 
-                      : t('buttons.processing')}
-                </span>
+                <span className="text-base">{(status.stage === 'idle' || status.stage === 'downloaded') ? t('buttons.generate') : t('buttons.processing')}</span>
               </button>
               
               {/* Tooltip for disabled button */}
               {!inputText.trim() && status.stage !== 'parsing' && status.stage !== 'analyzing' && status.stage !== 'generating' && !(remaining && (remaining.hourly === 0 || remaining.monthly === 0)) && (
                 <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
-                  {t('alerts.enterTextTooltip')}
+                  Please enter text to generate a presentation
                   <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-gray-900"></div>
                 </div>
               )}
             </div>
 
-            {/* Remaining Presentations Counter and Logo */}
-            <div className="flex items-end justify-between gap-4">
-              {remaining && used && (
-                <div className="text-white space-y-2 flex-1">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
+            {/* Remaining Presentations Counter */}
+            {remaining && used && (
+              <div className="text-white space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
@@ -577,75 +765,79 @@ function App() {
                 
                 {/* Hourly Usage (only show if monthly limit not exhausted) */}
                 {remaining.monthly > 0 && (
-                  <div className="text-xs">
+                  <div className="text-xs opacity-90">
                     <span className="font-medium">{used.hourly}/10 {t('hourlyUsage')}</span>
                     {nextReset?.hourly && remaining.hourly < 5 && (
-                      <span> • {t('resets')} {formatResetDate(nextReset.hourly)}</span>
+                      <span className="opacity-75"> • {t('resets')} {formatResetDate(nextReset.hourly)}</span>
                     )}
                   </div>
                 )}
                 
                 {nextReset?.monthly && (
-                  <div className="text-xs">
+                  <div className="text-xs opacity-80">
                     {t('monthlyResets')} {formatResetDate(nextReset.monthly)}
                   </div>
                 )}
                 
+                {/* Review Bonus Inline */}
+                {remaining.monthly <= 5 && !rated && !bonusMessage && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5">
+                      <svg className="w-4 h-4 text-yellow-300" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                      <span className="font-semibold text-sm text-yellow-300">{t('rateUsPromo')}</span>
+                    </div>
+                    {showReviewButton && (
+                      <button
+                        onClick={claimReviewBonus}
+                        className="bg-yellow-300 text-gray-900 font-semibold text-xs py-1 px-3 rounded-lg hover:bg-yellow-200 transition-colors duration-200"
+                      >
+                        ✓ I left a review
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
-
-                </div>
-              )}
-              
-            </div>
-
-
-
+            {/* Success Message */}
+            {bonusMessage && (
+              <div className="bg-green-500 text-white rounded-lg px-4 py-3 mt-4 shadow-lg font-semibold text-center">
+                {bonusMessage}
+              </div>
+            )}
           </div>
         </div>
-
-      {/* Rating Component and Logo - inline with space between */}
-      <div className="mt-4 flex items-center justify-between gap-4">
-        {/* Rating Component - only show if user hasn't rated */}
-        {!rated && (
-          <div>
-            <Rating />
-          </div>
-        )}
         
-        {/* Logo */}
-        <div className={rated ? '' : 'ml-auto'}>
-          <img 
-            src="/logo.png" 
-            alt="Created by Limbo Tools" 
-            className="h-20 rounded-lg p-1 bg-white/10"
-          />
-        </div>
-      </div>
 
-      {/* Privacy & AI disclosure */}
-      <div className="mt-3 text-center text-xs text-gray-500 leading-relaxed">
-        <p>{t('privacyNotice')}</p>
-        <a
-          href="https://docs.google.com/document/d/1fbd7C7uVrYgH9cg2LfUwuuf2Oxr9pBpCJuVytJnj_48/edit?usp=sharing"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline hover:text-gray-700 transition-colors"
-        >
-          {t('privacyPolicy')}
-        </a>
-      </div>
+      {/* Rating Component - only show if user hasn't rated */}
+      {!rated && (
+        <div className="mt-8">
+          {/* Rating stars and feedback/review links */}
+          <Rating onStarClick={handleStarClick} />
+        </div>
+      )}
       
       {/* Feedback Popup */}
       {showFeedbackPopup && (
         <FeedbackPopup
           presentationId={lastPresentationId}
           onClose={() => setShowFeedbackPopup(false)}
+          onStarClick={handleStarClick}
           userAlreadyRated={rated}
         />
       )}
       
+      {/* Contact Email */}
+      <div className="mt-8 text-center">
+        <p className="text-xs text-gray-400">
+          Contact us: <a href="mailto:limbotools@gmail.com" className="hover:text-gray-500 transition-colors">limbotools@gmail.com</a>
+        </p>
+      </div>
+      
       {/* Close outermost container */}
-    </main>
+    </div>
     </div>
   );
 }

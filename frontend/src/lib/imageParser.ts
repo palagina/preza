@@ -15,8 +15,15 @@ export async function parseImage(file: File): Promise<ParsedDocument> {
       throw new Error(`Image "${file.name}" is too large (${fileSizeMB.toFixed(1)}MB). Maximum file size is 10MB. Please compress the image or use a smaller version.`);
     }
     
+    console.log(`[Image Parser] Processing "${file.name}": ${fileSizeMB.toFixed(2)}MB (original)`);
+    
     // Compress image before converting to base64
     const compressedBase64 = await compressAndConvertImage(file);
+    
+    // Check compressed size
+    const compressedSizeMB = (compressedBase64.length / (1024 * 1024)).toFixed(2);
+    const compressionRatio = ((1 - (parseFloat(compressedSizeMB) / fileSizeMB)) * 100).toFixed(0);
+    console.log(`[Image Parser] Compressed "${file.name}": ${compressedSizeMB}MB (${compressionRatio}% smaller)`);
     
     return {
       text: '', // No text content for images - will be handled by prompt generation
@@ -61,6 +68,7 @@ async function compressAndConvertImage(file: File): Promise<string> {
           width = Math.floor(width * ratio);
           height = Math.floor(height * ratio);
           
+          console.log(`[Image Parser] Resizing from ${img.width}x${img.height} to ${width}x${height}`);
         }
         
         // Create canvas and draw resized image

@@ -22,7 +22,6 @@ export default function LanguageSelector() {
       <select
         value={i18n.language}
         onChange={handleLanguageChange}
-        aria-label="Select interface language"
         className="px-3 py-2 bg-white border-2 border-emerald-600 rounded-lg shadow-md text-sm font-bold text-gray-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none cursor-pointer hover:bg-emerald-50 transition-colors"
       >
         {languages.map((lang) => (
