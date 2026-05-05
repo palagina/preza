@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Generic Entity",
+  "description": "Schema for entity YAML files in .governance/memory/entities/",
+  "type": "object",
+  "required": ["id", "type", "title", "status", "date", "description"],
+  "properties": {
+    "id": { "type": "string" },
+    "type": { "type": "string" },
+    "title": { "type": "string", "maxLength": 200 },
+    "status": { "type": "string", "enum": ["active", "archived"] },
+    "date": { "type": "string", "format": "date" },
+    "description": { "type": "string" },
+    "relates_to": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "ref"],
+        "properties": {
+          "type": { "type": "string", "enum": ["ticket", "decision", "pattern", "entity"] },
+          "ref": { "type": "string" }
+        }
+      }
+    },
+    "tags": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": false
+}

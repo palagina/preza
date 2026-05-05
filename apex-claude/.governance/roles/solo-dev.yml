@@ -1,0 +1,11 @@
+# Solo Developer Role Configuration (collapsed SDLC loops)
+role: solo-dev
+modules: [core-policies, development-workflow, phase-workflow, testing-quality]
+personas: [developer]
+secondary_personas: [contrarian]
+phase_ownership: [all]
+sdlc_loops: [collapsed]
+notes: |
+  Solo developer + AI agents. BA/Dev/QA loops collapse into single workflow.
+  Phase model simplified to 4-phase (Design/Build/Verify/Ship).
+  Contrarian review still recommended for significant decisions.

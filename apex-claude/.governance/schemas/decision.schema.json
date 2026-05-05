@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Decision Entity",
+  "description": "Schema for decision YAML files in .governance/memory/decisions/",
+  "type": "object",
+  "required": ["id", "type", "title", "status", "date", "context", "decision"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^DEC-[0-9]{8}-[a-z][a-z0-9-]*$",
+      "description": "Decision ID: DEC-YYYYMMDD-short-name"
+    },
+    "type": {
+      "type": "string",
+      "const": "decision"
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "proposed", "accepted", "deprecated", "superseded"]
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "context": {
+      "type": "string",
+      "description": "Why this decision was needed"
+    },
+    "decision": {
+      "type": "string",
+      "description": "What was decided"
+    },
+    "alternatives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "reason_rejected"],
+        "properties": {
+          "name": { "type": "string" },
+          "reason_rejected": { "type": "string" }
+        }
+      }
+    },
+    "relates_to": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "ref"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["ticket", "decision", "pattern", "entity"]
+          },
+          "ref": {
+            "type": "string",
+            "description": "Domain reference (not database record ID)"
+          }
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "additionalProperties": false
+}

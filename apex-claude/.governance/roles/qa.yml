@@ -1,0 +1,7 @@
+# Quality Engineer Role Configuration
+role: quality-engineer
+modules: [core-policies, testing-quality, security-controls]
+personas: [quality-engineer]
+secondary_personas: [developer]
+phase_ownership: [verify]
+sdlc_loops: [verification, compliance]
