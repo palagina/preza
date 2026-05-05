@@ -2,7 +2,6 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
-// import { GoogleGenerativeAI } from '@google/generative-ai';
 import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
 import { generateWithOpenAI } from './ai/openaiClient.js';
@@ -1925,7 +1924,16 @@ app.post('/api/generate', async (req, res) => {
         if (!slide.useImage || slide.imageIndex === undefined) return;
 
         const index = slide.imageIndex;
-        const title = slide.title || `Slide ${idx + 1}`;
+        const title = (slide.title || `Slide ${idx + 1}`).toLowerCase();
+
+        // Sources and Questions slides must never receive images
+        const isSourcesOrQuestions = title.includes('source') || title.includes('reference') || title.includes('bibliograph')
+          || title.includes('question') || title === 'q&a' || title === 'qa';
+        if (isSourcesOrQuestions) {
+          slide.useImage = false;
+          delete slide.imageIndex;
+          return;
+        }
 
         if (index < 0 || index >= actualUserImageCount) {
           console.log(`\x1b[33m[Images] ⚠️  Invalid imageIndex ${index} for slide "${title}" (only ${actualUserImageCount} image${actualUserImageCount > 1 ? 's' : ''} provided) - clearing\x1b[0m`);
@@ -1963,7 +1971,6 @@ app.post('/api/generate', async (req, res) => {
       parsedResponse.slides = promoteShortTextSlides(parsedResponse.slides);
       parsedResponse.slides = enforceMinimumImageRatio(parsedResponse.slides);
       parsedResponse.slides = convertShortCaptionSlides(parsedResponse.slides);
-      parsedResponse.slides = removeImagesFromQuestionsAndSources(parsedResponse.slides);
       parsedResponse.slides = enforceMinimumTextOnlyRatio(parsedResponse.slides, 0.30);
       parsedResponse.slides = enforceNoMoreThanTwoSameTypeInRow(parsedResponse.slides);
       parsedResponse.slides = enforceImageLayoutAlternation(parsedResponse.slides);
@@ -2387,32 +2394,6 @@ app.post('/api/generate', async (req, res) => {
       return slides;
     };
 
-    function removeImagesFromQuestionsAndSources(slides) {
-      // Questions and Sources slides should never have images
-      let fixed = 0;
-      for (let i = 0; i < slides.length; i++) {
-        const slide = slides[i];
-        const title = slide?.title?.toLowerCase() || '';
-        
-        // Detect Questions or Sources slide by title
-        const isQuestions = title.includes('question') || title === 'q&a' || title === 'qa';
-        const isSources = title.includes('source') || title.includes('reference') || title.includes('bibliograph');
-        
-        if (isQuestions || isSources) {
-          // Remove any image fields
-          if (slide.imageSearch || slide.useImage) {
-            delete slide.imageSearch;
-            delete slide.useImage;
-            fixed++;
-          }
-        }
-      }
-      if (fixed > 0) {
-        console.log(`\x1b[36m[Validation] ℹ️  Removed images from ${fixed} Questions/Sources slide(s)\x1b[0m`);
-      }
-      return slides;
-    };
-
     function enforceNoMoreThanThreeDarkInRow(slides) {
       let fixes = 0;
       // Layouts that have light variants (1_)
@@ -2596,12 +2577,19 @@ app.post('/api/generate', async (req, res) => {
             slide.content = [];
             fixes++;
           }
-          // Always remove images from Questions slide
-          if (slide.imageSearch || slide.useImage) {
+          // Always remove ALL image fields from Questions slide
+          if (slide.imageSearch || slide.useImage || slide.imageIndex !== undefined || slide.imageData) {
             imagesRemoved++;
           }
+          slide.useImage = false;
+          delete slide.imageIndex;
           delete slide.imageSearch;
-          delete slide.useImage;
+          delete slide.imageSearchUsed;
+          delete slide.imageData;
+          delete slide.imageCredit;
+          delete slide.imageCreditUrl;
+          delete slide.bodyUseImage;
+          delete slide.backgroundImage;
         }
         // Force Sources to be title_and_content (standard dark version, not 1_ light version)
         else if (title.includes('source') || title.includes('reference') || title.includes('bibliograph')) {
@@ -2612,12 +2600,19 @@ app.post('/api/generate', async (req, res) => {
             if (!Array.isArray(slide.content)) slide.content = [];
             fixes++;
           }
-          // Always remove images from Sources slide (regardless of layout change)
-          if (slide.imageSearch || slide.useImage) {
+          // Always remove ALL image fields from Sources slide (regardless of layout change)
+          if (slide.imageSearch || slide.useImage || slide.imageIndex !== undefined || slide.imageData) {
             imagesRemoved++;
           }
+          slide.useImage = false;
+          delete slide.imageIndex;
           delete slide.imageSearch;
-          delete slide.useImage;
+          delete slide.imageSearchUsed;
+          delete slide.imageData;
+          delete slide.imageCredit;
+          delete slide.imageCreditUrl;
+          delete slide.bodyUseImage;
+          delete slide.backgroundImage;
         }
       }
       
