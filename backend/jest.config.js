@@ -12,6 +12,7 @@ export default {
     '!constants.js',
     '!utils.js',
   ],
+  
   coverageThreshold: {
     global: {
       branches: 80,
