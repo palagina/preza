@@ -3,6 +3,24 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import App from '../App';
 
+// Mock docxParser and imageParser so we control what text/images they return
+vi.mock('../../lib/docxParser', () => ({
+  parseDOCXWithImages: vi.fn(),
+}));
+vi.mock('../../lib/imageParser', () => ({
+  parseImage: vi.fn(),
+}));
+// Mock AIClient so no real network calls happen
+vi.mock('../../lib/aiClient', () => ({
+  AIClient: vi.fn().mockImplementation(() => ({
+    generateWithTemplate: vi.fn(),
+  })),
+}));
+
+import { parseDOCXWithImages } from '../../lib/docxParser';
+import { parseImage } from '../../lib/imageParser';
+import { AIClient } from '../../lib/aiClient';
+
 // Mock i18n
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -105,5 +123,194 @@ describe('App Component', () => {
     // No files should be added since we exceeded the limit
     const removeButtons = screen.queryAllByText(/inputs.removeFile/);
     expect(removeButtons.length).toBe(0);
+  });
+});
+
+// ─── User document upload flow ────────────────────────────────────────────────
+describe('User document upload — combinedText construction', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('sends document text as the sole content when no typed instructions', async () => {
+    const extractedText = 'Chapter 1: Introduction\nThis report covers quarterly results.';
+    vi.mocked(parseDOCXWithImages).mockResolvedValue({ text: extractedText, metadata: { title: 'q1.docx' } });
+
+    let capturedText: string | undefined;
+    vi.mocked(AIClient).mockImplementation(() => ({
+      generateWithTemplate: vi.fn().mockImplementation((text: string) => {
+        capturedText = text;
+        return Promise.resolve({ blob: new Blob(), filename: 'out.pptx' });
+      }),
+    }) as any);
+
+    render(<App />);
+
+    const fileInput = screen.getByLabelText(/inputs.chooseFiles/);
+    fireEvent.change(fileInput, {
+      target: {
+        files: [new File(['dummy'], 'q1.docx', {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })],
+      },
+    });
+
+    const generateButton = screen.getByRole('button', { name: /buttons.generate/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(capturedText).toBeDefined());
+    expect(capturedText).toContain('--- Document: q1.docx ---');
+    expect(capturedText).toContain(extractedText);
+    // No user-typed instructions appended
+    expect(capturedText).not.toContain('USER INSTRUCTIONS:');
+  });
+
+  it('appends USER INSTRUCTIONS when user types extra text alongside a document', async () => {
+    const extractedText = 'Annual report content here.';
+    vi.mocked(parseDOCXWithImages).mockResolvedValue({ text: extractedText, metadata: { title: 'annual.docx' } });
+
+    let capturedText: string | undefined;
+    vi.mocked(AIClient).mockImplementation(() => ({
+      generateWithTemplate: vi.fn().mockImplementation((text: string) => {
+        capturedText = text;
+        return Promise.resolve({ blob: new Blob(), filename: 'out.pptx' });
+      }),
+    }) as any);
+
+    render(<App />);
+
+    const fileInput = screen.getByLabelText(/inputs.chooseFiles/);
+    fireEvent.change(fileInput, {
+      target: {
+        files: [new File(['dummy'], 'annual.docx', {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })],
+      },
+    });
+
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'focus on financial highlights' } });
+
+    const generateButton = screen.getByRole('button', { name: /buttons.generate/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(capturedText).toBeDefined());
+    expect(capturedText).toContain('--- Document: annual.docx ---');
+    expect(capturedText).toContain(extractedText);
+    expect(capturedText).toContain('USER INSTRUCTIONS: focus on financial highlights');
+  });
+
+  it('truncates document text exceeding 45 000 chars and logs a warning', async () => {
+    const longText = 'X'.repeat(50000);
+    vi.mocked(parseDOCXWithImages).mockResolvedValue({ text: longText, metadata: { title: 'big.docx' } });
+
+    let capturedText: string | undefined;
+    vi.mocked(AIClient).mockImplementation(() => ({
+      generateWithTemplate: vi.fn().mockImplementation((text: string) => {
+        capturedText = text;
+        return Promise.resolve({ blob: new Blob(), filename: 'out.pptx' });
+      }),
+    }) as any);
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    render(<App />);
+
+    const fileInput = screen.getByLabelText(/inputs.chooseFiles/);
+    fireEvent.change(fileInput, {
+      target: {
+        files: [new File(['dummy'], 'big.docx', {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })],
+      },
+    });
+
+    const generateButton = screen.getByRole('button', { name: /buttons.generate/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(capturedText).toBeDefined());
+    expect(capturedText!.length).toBeLessThan(longText.length + 300); // truncated
+    expect(capturedText).toContain('[Document truncated:');
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('truncated'));
+
+    warnSpy.mockRestore();
+  });
+});
+
+// ─── User image upload flow ───────────────────────────────────────────────────
+describe('User image upload — images forwarded to AI client', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('passes user images to generateWithTemplate', async () => {
+    const imageDataUri = 'data:image/jpeg;base64,/9j/fakedata';
+    vi.mocked(parseImage).mockResolvedValue({ text: '', images: [imageDataUri] });
+
+    let capturedImages: string[] | undefined;
+    vi.mocked(AIClient).mockImplementation(() => ({
+      generateWithTemplate: vi.fn().mockImplementation((_text: string, images: string[]) => {
+        capturedImages = images;
+        return Promise.resolve({ blob: new Blob(), filename: 'out.pptx' });
+      }),
+    }) as any);
+
+    render(<App />);
+
+    const fileInput = screen.getByLabelText(/inputs.chooseFiles/);
+    fireEvent.change(fileInput, {
+      target: {
+        files: [new File(['img'], 'photo.jpg', { type: 'image/jpeg' })],
+      },
+    });
+
+    // Image alone shouldn't enable the button (no text yet); add text first
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'Make a presentation about this photo' } });
+
+    const generateButton = screen.getByRole('button', { name: /buttons.generate/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(capturedImages).toBeDefined());
+    expect(capturedImages).toContain(imageDataUri);
+  });
+
+  it('passes images from a docx alongside document text', async () => {
+    const embeddedImage = 'data:image/png;base64,iVBORfakedata';
+    vi.mocked(parseDOCXWithImages).mockResolvedValue({
+      text: 'Document with embedded image.',
+      images: [embeddedImage],
+      metadata: { title: 'deck.docx' },
+    });
+
+    let capturedImages: string[] | undefined;
+    vi.mocked(AIClient).mockImplementation(() => ({
+      generateWithTemplate: vi.fn().mockImplementation((_text: string, images: string[]) => {
+        capturedImages = images;
+        return Promise.resolve({ blob: new Blob(), filename: 'out.pptx' });
+      }),
+    }) as any);
+
+    render(<App />);
+
+    const fileInput = screen.getByLabelText(/inputs.chooseFiles/);
+    fireEvent.change(fileInput, {
+      target: {
+        files: [new File(['dummy'], 'deck.docx', {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })],
+      },
+    });
+
+    const generateButton = screen.getByRole('button', { name: /buttons.generate/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(capturedImages).toBeDefined());
+    expect(capturedImages).toContain(embeddedImage);
   });
 });

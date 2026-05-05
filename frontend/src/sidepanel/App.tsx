@@ -173,6 +173,8 @@ function App() {
 
   // Validation helper
   const validateInputs = (): boolean => {
+    const hasDocumentFiles = files.some(f => /\.(docx?|pdf|txt)$/i.test(f.name));
+
     if (files.length === 0 && !inputText.trim()) {
       setStatus({
         stage: 'idle',
@@ -183,7 +185,7 @@ function App() {
       return false;
     }
 
-    if (!inputText.trim()) {
+    if (!inputText.trim() && !hasDocumentFiles) {
       setStatus({
         stage: 'idle',
         statusKey: 'error',
@@ -557,7 +559,7 @@ function App() {
                 }}
                 disabled={
                   ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
-                  !inputText.trim() ||
+                  (!inputText.trim() && !files.some(f => /\.(docx?|pdf|txt)$/i.test(f.name))) ||
                   !!(remaining && (
                     (remaining.monthly === 0 && !paywallConfig?.enabled) ||
                     (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
