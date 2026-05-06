@@ -5,8 +5,7 @@ import {
   MONETIZE_PAYWALL_ID,
   MONETIZE_PAID_OFFER_ID,
 } from './monetizeConfig';
-
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000';
+import { BACKEND_URL } from './config';
 
 export interface PaywallBootstrapConfig {
   provider: 'monetize';
