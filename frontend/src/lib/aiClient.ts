@@ -174,7 +174,7 @@ export class AIClient {
     imageNames?: string[],
     language?: string,
     options?: AIRequestOptions
-  ): Promise<{ blob: Blob; filename: string; hourlyLeft?: number; monthlyLeft?: number }> {
+  ): Promise<{ blob: Blob; filename: string; hourlyLeft?: number; monthlyLeft?: number; presentationId?: string }> {
     const hasImages = !!(images && images.length > 0);
     const imageCount = hasImages ? images!.length : 0;
 
@@ -240,12 +240,14 @@ export class AIClient {
 
       const hourlyLeftRaw = response.headers.get('x-hourly-left');
       const monthlyLeftRaw = response.headers.get('x-monthly-left');
+      const presentationIdRaw = response.headers.get('x-presentation-id');
 
       return {
         blob,
         filename,
         hourlyLeft: hourlyLeftRaw != null ? parseInt(hourlyLeftRaw, 10) : undefined,
         monthlyLeft: monthlyLeftRaw != null ? parseInt(monthlyLeftRaw, 10) : undefined,
+        presentationId: presentationIdRaw ?? undefined,
       };
     } catch (error) {
       if (error instanceof Error) {

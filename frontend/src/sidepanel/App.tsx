@@ -28,7 +28,7 @@ function App() {
   const [rated, _setRated] = useState<boolean>(false);
 
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
-  const [lastPresentationId] = useState<string | null>(null);
+  const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('navy');
   const [paywallConfig, _setPaywallConfig] = useState<PaywallBootstrapConfig | null>(null);
 
@@ -43,34 +43,6 @@ function App() {
     document.body.removeChild(anchor);
     URL.revokeObjectURL(url);
   };
-
-  // Fetch limits using limitsUtil
-  // const fetchLimits = async () => {
-  //   try {
-  //     const { remaining, used, nextReset, rated } = await fetchLimitsFromBackend();
-  //     setRemaining(remaining);
-  //     setUsed(used);
-  //     setNextReset(nextReset);
-  //     setRated(rated || false);
-  //   } catch (error) {
-  //     // Silent failure - limits will show default values
-  //   }
-  // };
-
-
-
-  // Run fetchLimits every time the extension is opened (on mount)
-  // useEffect(() => {
-  //   fetchLimits();
-
-  //   (async () => {
-  //     const config = await initializePaywallBootstrap();
-  //     setPaywallConfig(config);
-  //     if (import.meta.env.DEV) {
-  //       console.log('[Paywall bootstrap]', config);
-  //     }
-  //   })();
-  // }, []);
 
   // Format time remaining until reset
   const formatResetDate = (timestamp: number | null) => {
@@ -374,6 +346,11 @@ function App() {
         await new Promise(resolve => setTimeout(resolve, 300));
 
         triggerBlobDownload(templateResult.blob, templateResult.filename);
+
+        // Read the presentation id saved by the backend
+        if (templateResult.presentationId) {
+          setLastPresentationId(templateResult.presentationId);
+        }
 
         setFiles([]);
         setInputText('');

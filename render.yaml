@@ -6,7 +6,7 @@ services:
     region: frankfurt
     plan: free
     rootDir: backend
-    buildCommand: npm install && pip3 install -r ppt-templates/requirements.txt --break-system-packages || pip3 install -r ppt-templates/requirements.txt
+    buildCommand: npm install && python3 -m venv .venv && .venv/bin/pip install -r ppt-templates/requirements.txt
     startCommand: npm start
     envVars:
       - key: GEMINI_API_KEY
@@ -15,6 +15,8 @@ services:
         sync: false
       - key: NODE_ENV
         value: production
+      - key: PYTHON_BIN
+        value: .venv/bin/python3
     healthCheckPath: /health
     autoDeploy: true
 

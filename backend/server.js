@@ -3049,6 +3049,36 @@ app.post('/api/generate', async (req, res) => {
       res.setHeader('X-Hourly-Left',  String(installationCheck.hourlyLeft));
       res.setHeader('X-Monthly-Left', String(installationCheck.monthlyLeft));
     }
+
+    // Save presentation file + metadata to MongoDB
+    if (presentationsCollection) {
+      try {
+        // Build attached files list from document + image names
+        const attachedFiles = [];
+        if (fileName) attachedFiles.push({ name: fileName });
+        if (Array.isArray(imageNames)) {
+          imageNames.forEach(name => attachedFiles.push({ name }));
+        }
+
+        const record = {
+          fileName: sanitizeString(presentationData.filename || asciiFilename, 500),
+          themeId: sanitizeString(templateId, 50),
+          slideCount: presentationData.slideCount || 0,
+          installationId: installationId || 'anonymous',
+          fileData: pptxBuffer.toString('base64'),
+          fileSize: pptxBuffer.length,
+          inputText: text ? sanitizeString(text, 1000) : undefined,
+          attachedFiles: attachedFiles.length > 0 ? attachedFiles : undefined,
+          createdAt: new Date(),
+        };
+        const insertResult = await presentationsCollection.insertOne(record);
+        res.setHeader('X-Presentation-Id', String(insertResult.insertedId));
+        console.log(`[Presentations] Saved: ${record.fileName} (${record.fileSize} bytes)`);
+      } catch (saveErr) {
+        console.error('[Presentations] Failed to save:', saveErr.message);
+      }
+    }
+
     return res.status(200).send(pptxBuffer);
 
   } catch (error) {

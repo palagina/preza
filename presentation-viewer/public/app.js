@@ -261,7 +261,7 @@ function renderPresentations(presentations) {
               <div class="file-item">
                 <span class="file-icon">${getFileIcon(f.name)}</span>
                 <span class="file-name">${escapeHtml(f.name)}</span>
-                <span class="file-size">${formatFileSize(f.size)}</span>
+                ${f.size ? `<span class="file-size">${formatFileSize(f.size)}</span>` : ''}
               </div>
             `).join('')}
           </div>
