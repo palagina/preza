@@ -61,8 +61,8 @@ describe('prompts', () => {
       const config = { hasImages: false, imageCount: 0 };
       const prompt = getSystemPrompt(config);
       
-      expect(prompt).toContain('Generate ALL content');
-      expect(prompt).toContain('SAME language as the input text');
+      expect(prompt).toContain('MANDATORY LANGUAGE');
+      expect(prompt).toContain('language of the user');
     });
   });
 
