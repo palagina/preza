@@ -23,7 +23,6 @@ function App() {
   const [files, setFiles] = useState<File[]>([]);
   const [inputText, setInputText] = useState<string>('');
   const [remaining, setRemaining] = useState<{ hourly: number; monthly: number } | null>(null);
-  const [used, _setUsed] = useState<{ hourly: number; monthly: number } | null>(null);
   const [nextReset, _setNextReset] = useState<{ hourly: number | null; monthly: number | null } | null>(null);
   const [rated, _setRated] = useState<boolean>(false);
 
@@ -564,7 +563,7 @@ function App() {
 
             {/* Remaining Presentations Counter and Logo */}
             <div className="flex items-end justify-between gap-4">
-              {remaining && used && (
+              {remaining && (
                 <div className="text-white space-y-2 flex-1">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
@@ -578,7 +577,7 @@ function App() {
                 {/* Hourly Usage (only show if monthly limit not exhausted) */}
                 {remaining.monthly > 0 && (
                   <div className="text-xs">
-                    <span className="font-medium">{used.hourly}/10 {t('hourlyUsage')}</span>
+                    <span className="font-medium">{10 - remaining.hourly}/10 {t('hourlyUsage')}</span>
                     {nextReset?.hourly && remaining.hourly < 5 && (
                       <span> • {t('resets')} {formatResetDate(nextReset.hourly)}</span>
                     )}
