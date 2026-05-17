@@ -12,6 +12,7 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000';
 
 // MongoDB connection
 const mongoClient = new MongoClient(process.env.MONGODB_URI);
@@ -353,6 +354,65 @@ app.get('/api/users', async (req, res) => {
   } catch (error) {
     console.error('Error fetching users:', error);
     res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// API: Search users by installationId or email
+app.get('/api/users/search', async (req, res) => {
+  try {
+    if (!usersCollection) {
+      return res.status(503).json({ success: false, error: 'Users database not available' });
+    }
+
+    const q = (req.query.q || '').trim();
+    if (!q) return res.json({ success: true, users: [] });
+
+    // Escape special regex chars to prevent ReDoS
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = { $regex: escaped, $options: 'i' };
+
+    const users = await usersCollection
+      .find({ $or: [{ installationId: regex }, { email: regex }] })
+      .project({
+        installationId: 1, email: 1, googleSub: 1, plan: 1,
+        acquisitionCountry: 1, hourlyUsed: 1, monthlyUsed: 1,
+        lastRequest: 1, lastSeenAt: 1, createdAt: 1, totalPresentations: 1,
+      })
+      .limit(50)
+      .toArray();
+
+    res.json({ success: true, users });
+  } catch (error) {
+    console.error('Error searching users:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// API: Expose config to browser
+app.get('/api/config', (req, res) => {
+  res.json({ backendUrl: BACKEND_URL });
+});
+
+// API: Customer portal proxy
+app.post('/api/customer-portal', async (req, res) => {
+  const { installationId } = req.body || {};
+  if (!installationId || typeof installationId !== 'string') {
+    return res.status(400).json({ error: 'Missing installationId' });
+  }
+  try {
+    const resp = await fetch(`${BACKEND_URL}/api/paywall/customer-portal`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-installation-id': installationId,
+      },
+    });
+    const data = await resp.json();
+    if (!resp.ok) return res.status(resp.status).json(data);
+    res.json(data);
+  } catch (err) {
+    console.error('Customer portal proxy error:', err.message);
+    res.status(500).json({ error: 'Failed to generate portal URL' });
   }
 });
 

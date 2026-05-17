@@ -6,11 +6,12 @@ import FeedbackPopup from './components/FeedbackPopup';
 import { TemplateSelector } from './components/TemplateSelector';
 import { parseDOCXWithImages } from '../lib/docxParser';
 import { parseImage } from '../lib/imageParser';
-import { AIClient } from '../lib/aiClient';
+import { AIClient, PaywallRequiredError } from '../lib/aiClient';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
-import { PaywallBootstrapConfig, openMonetizePaywall } from '../lib/paywallBootstrap';
+import { PaywallBootstrapConfig, PaywallPrice, fetchPaywallPrices, startPaywallCheckout, initializePaywallBootstrap, checkUserPaid, isPaywallEligible } from '../lib/paywallBootstrap';
+import { getOrCreateInstallationId } from '../lib/limitsUtil';
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -29,7 +30,12 @@ function App() {
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('navy');
-  const [paywallConfig, _setPaywallConfig] = useState<PaywallBootstrapConfig | null>(null);
+  const [paywallConfig, setPaywallConfig] = useState<PaywallBootstrapConfig | null>(null);
+  const [isPaid, setIsPaid] = useState<boolean>(false);
+  const [showPricing, setShowPricing] = useState<boolean>(false);
+  const [prices, setPrices] = useState<PaywallPrice[]>([]);
+  const [installationId, setInstallationId] = useState<string | null>(null);
+  const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
 
   // Trigger a browser download from a Blob
   const triggerBlobDownload = (blob: Blob, filename: string) => {
@@ -53,6 +59,30 @@ function App() {
       hour: '2-digit',
       minute: '2-digit'
     });
+  };
+
+  // Bootstrap paywall config on mount and check paid status
+  useEffect(() => {
+    initializePaywallBootstrap().then(setPaywallConfig);
+    getOrCreateInstallationId().then(setInstallationId);
+    checkUserPaid().then(setIsPaid);
+  }, []);
+
+  const openPricingModal = async () => {
+    const eligible = await isPaywallEligible();
+    if (!eligible) return;
+    if (prices.length === 0) {
+      const fetched = await fetchPaywallPrices();
+      setPrices(fetched);
+    }
+    setShowPricing(true);
+  };
+
+  const handleCheckout = async (priceId: string) => {
+    setCheckoutLoading(priceId);
+    await startPaywallCheckout(priceId);
+    setCheckoutLoading(null);
+    setShowPricing(false);
   };
 
   // Auto-resize textarea based on content
@@ -365,6 +395,11 @@ function App() {
 
     } catch (error) {
       clearTimeout(timeoutId);
+      if (error instanceof PaywallRequiredError && paywallConfig) {
+        setStatus({ stage: 'idle', statusKey: 'idle', progress: 0 });
+        openPricingModal();
+        return;
+      }
       const errorMessage = error instanceof Error ? error.message : 'An error occurred';
       setStatus({
         stage: 'idle',
@@ -400,7 +435,7 @@ function App() {
           // Display the limit popup if hourly limit is hit (and not removed), 
           // or monthly limit is hit
           (
-            (remaining.monthly === 0) || 
+            (remaining.monthly === 0 && !isPaid) || 
             (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
           ) && (
             <div className="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm font-semibold flex items-center justify-between gap-2">
@@ -413,9 +448,9 @@ function App() {
                 )}
               </div>
               
-              {remaining.monthly === 0 && paywallConfig?.enabled && (
+              {remaining.monthly === 0 && paywallConfig?.enabled && !isPaid && (
                 <button
-                  onClick={() => openMonetizePaywall(paywallConfig)}
+                  onClick={() => openPricingModal()}
                   className="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded text-sm whitespace-nowrap transition-colors"
                 >
                   Upgrade to Premium
@@ -526,9 +561,9 @@ function App() {
             <div className="relative group">
               <button
                 onClick={() => {
-                  // Trigger paywall if config is enabled and monthly limit is empty
-                  if (remaining && remaining.monthly === 0 && paywallConfig?.enabled) {
-                    openMonetizePaywall(paywallConfig);
+                  // Trigger paywall if config is enabled, monthly limit is empty, and user is not paid
+                  if (remaining && remaining.monthly === 0 && paywallConfig?.enabled && !isPaid) {
+                    openPricingModal();
                     return;
                   }
                   handleGenerate();
@@ -536,7 +571,7 @@ function App() {
                 disabled={
                   ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
                   (!inputText.trim() && !files.some(f => /\.(docx?|pdf|txt)$/i.test(f.name))) ||
-                  !!(remaining && (
+                  !!(remaining && !isPaid && (
                     (remaining.monthly === 0 && !paywallConfig?.enabled) ||
                     (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
                   ))
@@ -544,7 +579,7 @@ function App() {
                 className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap w-64 text-center"
               >
                 <span className="text-base">
-                  {remaining && remaining.monthly === 0 && paywallConfig?.enabled 
+                  {remaining && remaining.monthly === 0 && paywallConfig?.enabled && !isPaid
                     ? 'Upgrade to Generate' 
                     : (status.stage === 'idle' || status.stage === 'downloaded') 
                       ? t('buttons.generate') 
@@ -589,8 +624,13 @@ function App() {
                     {t('monthlyResets')} {formatResetDate(nextReset.monthly)}
                   </div>
                 )}
-                
 
+                {installationId && (
+                  <div className="text-xs opacity-60 flex items-center gap-1 mt-1">
+                    <span>ID:</span>
+                    <code className="font-mono select-all">{installationId}</code>
+                  </div>
+                )}
 
                 </div>
               )}
@@ -642,7 +682,50 @@ function App() {
           userAlreadyRated={rated}
         />
       )}
-      
+
+      {/* Pricing modal */}
+      {showPricing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 relative">
+            <button
+              onClick={() => setShowPricing(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-xl leading-none"
+            >
+              ✕
+            </button>
+            <h2 className="text-xl font-bold text-gray-900 mb-1">Upgrade to Premium</h2>
+            <p className="text-sm text-gray-500 mb-5">Unlimited presentations, no monthly cap.</p>
+
+            {prices.length === 0 ? (
+              <p className="text-center text-gray-400 py-6">Loading plans…</p>
+            ) : (
+              <div className="space-y-3">
+                {prices.map((price) => {
+                  const label = price.interval === 'year' ? 'year'
+                    : price.interval === 'month' ? 'month'
+                    : price.interval === 'week' ? 'week'
+                    : price.interval;
+                  const amount = (price.amount / 100).toFixed(2);
+                  return (
+                    <button
+                      key={price.id}
+                      onClick={() => handleCheckout(price.id)}
+                      disabled={checkoutLoading !== null}
+                      className="w-full flex items-center justify-between border-2 border-violet-500 rounded-xl px-4 py-3 hover:bg-violet-50 transition-colors disabled:opacity-50"
+                    >
+                      <span className="font-semibold text-gray-800">{price.name || `Per ${label}`}</span>
+                      <span className="text-violet-600 font-bold">
+                        {checkoutLoading === price.id ? '…' : `${price.currency?.toUpperCase() ?? '$'}${amount}/${label}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Close outermost container */}
     </main>
     </div>

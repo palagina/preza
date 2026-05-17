@@ -19,10 +19,9 @@ export const DIVERSITY_EXTRACT_NUMBER_RE = /\$?\d[\d,]*(?:\.\d+)?[KMB]?%?|\d+%|[
 // ─── Monetize config ──────────────────────────────────────────────────────────
 
 export const MONETIZE_ENABLED = process.env.MONETIZE_ENABLED === 'true';
-export const MONETIZE_PROJECT_PUBLIC_KEY = process.env.MONETIZE_PROJECT_PUBLIC_KEY || '';
 export const MONETIZE_PAYWALL_ID = process.env.MONETIZE_PAYWALL_ID || '';
-export const MONETIZE_PAID_OFFER_ID = process.env.MONETIZE_PAID_OFFER_ID || '';
 export const MONETIZE_WEBHOOK_SECRET = process.env.MONETIZE_WEBHOOK_SECRET || '';
+export const MONETIZE_API_SECRET = process.env.MONETIZE_API_SECRET || '';
 
 // ─── AI models ────────────────────────────────────────────────────────────────
 
@@ -37,10 +36,16 @@ export const LIMITS = {
   monthly: isProduction ? 20 : 1000,
 };
 
+// US users get a tighter free monthly limit to encourage upgrading.
+// Non-US users keep the standard monthly limit.
+export const LIMITS_US_MONTHLY = isProduction ? 5 : 1000;
+
+
 // ─── CORS ─────────────────────────────────────────────────────────────────────
 
 export const ALLOWED_ORIGINS = [
   'http://localhost',
+  'http://localhost:4000',
   'http://localhost:5173',
   'http://localhost:3000',
   'https://preza.onrender.com',

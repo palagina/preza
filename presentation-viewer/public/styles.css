@@ -601,6 +601,21 @@ details[open] .input-text-summary::before {
 }
 
 /* ── Users table ────────────────────────────────────────────────────────────── */
+.users-search-input {
+  flex: 1;
+  max-width: 400px;
+  padding: 6px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  outline: none;
+  color: #374151;
+}
+.users-search-input:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 2px rgba(102,126,234,0.15);
+}
+
 .users-total-label {
   font-size: 0.95rem;
   color: #555;
@@ -710,6 +725,31 @@ details[open] .input-text-summary::before {
 .plan-free {
   background: #f3f4f6;
   color: #6b7280;
+}
+
+.col-actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.portal-btn {
+  padding: 3px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #f9fafb;
+  color: #374151;
+  font-size: 0.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.portal-btn:hover:not(:disabled) {
+  background: #e5e7eb;
+}
+
+.portal-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* ── Pagination ──────────────────────────────────────────────────────────────── */

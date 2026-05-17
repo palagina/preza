@@ -1,8 +1,17 @@
 // Provider-agnostic AI client using backend proxy
 import type { AIResponse } from '../types';
 import { getOrCreateInstallationId } from './limitsUtil';
+import { getGoogleToken } from './identity';
 import { BACKEND_URL } from './config';
 import i18n from '../i18n/config';
+
+/** Thrown when the backend returns 429 with paywallEligible=true */
+export class PaywallRequiredError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PaywallRequiredError';
+  }
+}
 
 export type AIRequestOptions = {
   aiProvider?: 'openai' | 'gemini';
@@ -82,11 +91,13 @@ export class AIClient {
         }, 120000);
       });
 
+      const googleToken = await getGoogleToken(false);
       const fetchPromise = fetch(`${BACKEND_URL}/api/generate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-installation-id': installationId,
+          ...(googleToken ? { 'x-google-token': googleToken } : {}),
         },
         body: JSON.stringify(requestBody),
       });
@@ -105,6 +116,7 @@ export class AIClient {
           minutes,
           plural: minutes !== 1 ? 's' : '',
         });
+        if (data.paywallEligible) throw new PaywallRequiredError(message);
         throw new Error(message);
       }
 
@@ -203,11 +215,13 @@ export class AIClient {
       setTimeout(() => reject(new Error(i18n.t('errors.timeout'))), 120000)
     );
 
+    const googleToken = await getGoogleToken(false);
     const fetchPromise = fetch(`${BACKEND_URL}/api/generate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-installation-id': installationId,
+        ...(googleToken ? { 'x-google-token': googleToken } : {}),
       },
       body: JSON.stringify(requestBody),
     });
@@ -220,6 +234,7 @@ export class AIClient {
         const data = await response.json();
 
         if (response.status === 429) {
+          if (data.paywallEligible) throw new PaywallRequiredError(data.message || i18n.t('errors.rateLimitExceeded', { minutes: 0, plural: 's' }));
           throw new Error(data.message || i18n.t('errors.rateLimitExceeded', { minutes: 0, plural: 's' }));
         }
         if (response.status === 400) {

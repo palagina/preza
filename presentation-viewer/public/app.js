@@ -5,6 +5,8 @@ let usersCurrentPage = 1;
 let usersData = [];
 let usersSortKey = 'createdAt';
 let usersSortDir = 'desc';
+let usersSearchQuery = '';
+let usersSearchTimer = null;
 
 // DOM elements
 const loadingState = document.getElementById('loadingState');
@@ -46,7 +48,22 @@ refreshBtn.addEventListener('click', () => {
 });
 
 document.getElementById('usersRefreshBtn').addEventListener('click', () => {
+  document.getElementById('usersSearchInput').value = '';
+  usersSearchQuery = '';
   loadUsers(usersCurrentPage);
+});
+
+document.getElementById('usersSearchInput').addEventListener('input', (e) => {
+  clearTimeout(usersSearchTimer);
+  const q = e.target.value.trim();
+  usersSearchTimer = setTimeout(() => {
+    usersSearchQuery = q;
+    if (q) {
+      searchUsers(q);
+    } else {
+      loadUsers(1);
+    }
+  }, 300);
 });
 
 // Search functionality
@@ -416,6 +433,17 @@ function formatShortDate(dateString) {
   return `${dd}.${mm}.${yyyy}`;
 }
 
+function formatShortDateTime(dateString) {
+  const d = new Date(dateString);
+  if (isNaN(d)) return '—';
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  const HH = String(d.getHours()).padStart(2, '0');
+  const MM = String(d.getMinutes()).padStart(2, '0');
+  return `${dd}.${mm}.${yyyy} ${HH}:${MM}`;
+}
+
 function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
@@ -423,6 +451,43 @@ function escapeHtml(text) {
 }
 
 // ── Users tab ─────────────────────────────────────────────────────────────────
+
+async function searchUsers(q) {
+  const wrapper = document.getElementById('usersTableWrapper');
+  const loadingEl = document.getElementById('usersLoadingState');
+  const errorEl = document.getElementById('usersErrorState');
+  const emptyEl = document.getElementById('usersEmptyState');
+  const paginationEl = document.getElementById('usersPagination');
+  const totalLabel = document.getElementById('usersTotalLabel');
+
+  loadingEl.style.display = 'block';
+  errorEl.style.display = 'none';
+  emptyEl.style.display = 'none';
+  wrapper.innerHTML = '';
+  paginationEl.innerHTML = '';
+
+  try {
+    const url = `${API_URL}/api/users/search?q=${encodeURIComponent(q)}`;
+    const response = await fetch(url);
+    const data = await response.json();
+
+    loadingEl.style.display = 'none';
+    if (!data.success) throw new Error(data.error || 'Search failed');
+
+    if (!data.users.length) {
+      emptyEl.style.display = 'block';
+      totalLabel.textContent = 'No results';
+      return;
+    }
+
+    totalLabel.textContent = `${data.users.length} result${data.users.length !== 1 ? 's' : ''}`;
+    renderUsersTable(data.users, wrapper);
+  } catch (err) {
+    loadingEl.style.display = 'none';
+    errorEl.style.display = 'block';
+    errorEl.querySelector('.error-message').textContent = `Error: ${err.message}`;
+  }
+}
 
 async function loadUsers(page) {
   const wrapper = document.getElementById('usersTableWrapper');
@@ -475,9 +540,9 @@ const USER_COLUMNS = [
   { key: 'hourlyUsed',        label: 'Hourly Used',       cls: 'col-num' },
   { key: 'monthlyUsed',       label: 'Monthly Used',      cls: 'col-num' },
   { key: 'totalPresentations', label: 'All-time Pres.',   cls: 'col-num' },
-  { key: 'presentations',     label: 'Pres. (last 50)',   cls: 'col-num' },
   { key: 'lastRequest',       label: 'Last Request',      cls: '' },
   { key: 'createdAt',         label: 'Created',           cls: '' },
+  { key: null,                 label: 'Actions',           cls: 'col-actions' },
 ];
 
 function onSortHeader(key) {
@@ -508,13 +573,14 @@ function renderUsersTable(users, wrapper) {
       <td class="col-num">${u.hourlyUsed ?? '—'}</td>
       <td class="col-num">${u.monthlyUsed ?? '—'}</td>
       <td class="col-num">${u.totalPresentations ?? '—'}</td>
-      <td class="col-num">${presentationCount}</td>
-      <td>${u.lastRequest ? formatShortDate(u.lastRequest) : '—'}</td>
+      <td>${u.lastRequest ? formatShortDateTime(u.lastRequest) : '—'}</td>
       <td>${u.createdAt ? formatShortDate(u.createdAt) : '—'}</td>
+      <td><button class="portal-btn" data-id="${escapeHtml(u.installationId || '')}" title="Open customer portal">Portal</button></td>
     </tr>`;
   }).join('');
 
   const headerCells = USER_COLUMNS.map(col => {
+    if (col.label === 'Actions') return `<th class="col-actions">Actions</th>`;
     if (!col.key) return `<th class="col-num">#</th>`;
     const isActive = usersSortKey === col.key;
     const arrow = isActive ? (usersSortDir === 'asc' ? ' ▲' : ' ▼') : '';
@@ -529,6 +595,33 @@ function renderUsersTable(users, wrapper) {
         <tbody>${rows}</tbody>
       </table>
     </div>`;
+
+  wrapper.querySelectorAll('.portal-btn').forEach(btn => {
+    btn.addEventListener('click', () => openPortalForUser(btn.dataset.id));
+  });
+}
+
+async function openPortalForUser(installationId) {
+  if (!installationId) return;
+  const btn = document.querySelector(`.portal-btn[data-id="${CSS.escape(installationId)}"]`);
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const resp = await fetch('/api/customer-portal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ installationId }),
+    });
+    const data = await resp.json();
+    if (data.portalUrl) {
+      window.open(data.portalUrl, '_blank', 'noopener');
+    } else {
+      alert('Could not get portal URL: ' + (data.error || 'Unknown error'));
+    }
+  } catch (err) {
+    alert('Request failed: ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Portal'; }
+  }
 }
 
 function renderUsersPagination(page, totalPages, container) {
