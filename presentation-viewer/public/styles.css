@@ -569,3 +569,185 @@ details[open] .input-text-summary::before {
     flex-direction: column;
   }
 }
+
+/* ── Tabs ──────────────────────────────────────────────────────────────────── */
+.tab-nav {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 28px;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.tab-btn {
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  padding: 10px 22px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #666;
+  cursor: pointer;
+  margin-bottom: -2px;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.tab-btn:hover {
+  color: #667eea;
+}
+
+.tab-btn.active {
+  color: #667eea;
+  border-bottom-color: #667eea;
+}
+
+/* ── Users table ────────────────────────────────────────────────────────────── */
+.users-total-label {
+  font-size: 0.95rem;
+  color: #555;
+  font-weight: 600;
+  align-self: center;
+}
+
+.users-table-scroll {
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 2px solid #e0e0e0;
+}
+
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.users-table thead {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.users-table th {
+  padding: 8px 8px;
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sortable-th {
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s;
+}
+
+.sortable-th:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.sortable-th.sort-active {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.users-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #f0f0f0;
+  vertical-align: middle;
+  color: #333;
+  white-space: nowrap;
+}
+
+.users-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.users-table tbody tr:hover {
+  background: #f5f7ff;
+}
+
+.users-table tbody tr:nth-child(even) {
+  background: #fafafa;
+}
+
+.users-table tbody tr:nth-child(even):hover {
+  background: #f0f4ff;
+}
+
+.col-num {
+  text-align: center;
+  white-space: nowrap;
+  width: 1%;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.install-id {
+  font-family: monospace;
+  font-size: 0.75rem;
+  background: #f0f0f0;
+  padding: 2px 4px;
+  border-radius: 4px;
+  max-width: 120px;
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.plan-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.plan-paid {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.plan-free {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+/* ── Pagination ──────────────────────────────────────────────────────────────── */
+.pagination {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.page-btn {
+  padding: 7px 13px;
+  border: 2px solid #e0e0e0;
+  border-radius: 7px;
+  background: white;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #555;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.page-btn:hover {
+  border-color: #667eea;
+  color: #667eea;
+}
+
+.page-btn.active {
+  background: #667eea;
+  border-color: #667eea;
+  color: white;
+}
+
+.page-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 8px;
+  color: #999;
+  font-weight: 600;
+}

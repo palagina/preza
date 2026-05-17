@@ -17,6 +17,7 @@ const PORT = process.env.PORT || 4000;
 const mongoClient = new MongoClient(process.env.MONGODB_URI);
 let presentationsCollection;
 let statsCollection;
+let usersCollection;
 
 async function connectMongo() {
   try {
@@ -24,6 +25,7 @@ async function connectMongo() {
     const db = mongoClient.db('preza');
     presentationsCollection = db.collection('presentations');
     statsCollection = db.collection('daily_stats');
+    usersCollection = db.collection('users');
     console.log('✅ Connected to MongoDB');
   } catch (error) {
     console.error('❌ MongoDB connection failed:', error.message);
@@ -290,6 +292,66 @@ app.delete('/api/presentations/:id', async (req, res) => {
     res.json({ success: true, message: 'Presentation deleted' });
   } catch (error) {
     console.error('Error deleting presentation:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// API: Get paginated users list
+const VALID_USER_SORT_KEYS = new Set([
+  'installationId', 'email', 'googleSub', 'plan', 'acquisitionCountry',
+  'hourlyUsed', 'monthlyUsed', 'presentations', 'totalPresentations', 'lastRequest', 'lastSeenAt', 'createdAt',
+]);
+
+app.get('/api/users', async (req, res) => {
+  try {
+    if (!usersCollection) {
+      return res.status(503).json({ success: false, error: 'Users database not available' });
+    }
+
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = 100;
+    const skip = (page - 1) * limit;
+
+    const rawSortKey = req.query.sortKey;
+    const sortKey = VALID_USER_SORT_KEYS.has(rawSortKey) ? rawSortKey : 'createdAt';
+    const sortDir = req.query.sortDir === 'asc' ? 1 : -1;
+
+    const projectStage = {
+      $project: {
+        installationId: 1, email: 1, googleSub: 1, plan: 1,
+        acquisitionCountry: 1, hourlyUsed: 1, monthlyUsed: 1,
+        lastHourlyReset: 1, lastMonthlyReset: 1, lastRequest: 1,
+        lastSeenAt: 1, createdAt: 1, presentations: 1, totalPresentations: 1,
+        _presentationsCount: { $size: { $ifNull: ['$presentations', []] } },
+      },
+    };
+
+    const mongoSortKey = (sortKey === 'presentations') ? '_presentationsCount' : sortKey;
+
+    const [usersRaw, total] = await Promise.all([
+      usersCollection.aggregate([
+        projectStage,
+        { $sort: { [mongoSortKey]: sortDir } },
+        { $skip: skip },
+        { $limit: limit },
+      ]).toArray(),
+      usersCollection.countDocuments({}),
+    ]);
+
+    // Strip internal sort field before sending
+    const users = usersRaw.map(({ _presentationsCount, ...u }) => u);
+
+    res.json({
+      success: true,
+      users,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+      sortKey,
+      sortDir: sortDir === 1 ? 'asc' : 'desc',
+    });
+  } catch (error) {
+    console.error('Error fetching users:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

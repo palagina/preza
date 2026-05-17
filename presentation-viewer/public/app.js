@@ -1,6 +1,10 @@
 const API_URL = window.location.origin;
 
 let allPresentations = [];
+let usersCurrentPage = 1;
+let usersData = [];
+let usersSortKey = 'createdAt';
+let usersSortDir = 'desc';
 
 // DOM elements
 const loadingState = document.getElementById('loadingState');
@@ -14,15 +18,35 @@ const totalSizeEl = document.getElementById('totalSize');
 const feedbackFilterCheckbox = document.getElementById('feedbackFilter');
 const statsContent = document.getElementById('statsContent');
 
-// Load presentations and stats on page load
+// ── Tab switching ─────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+    btn.classList.add('active');
+    const panel = document.getElementById('tab-' + btn.dataset.tab);
+    if (panel) panel.style.display = 'block';
+    if (btn.dataset.tab === 'users') {
+      loadUsers(usersCurrentPage);
+    }
+    if (btn.dataset.tab === 'presentations') {
+      loadPresentations();
+    }
+  });
+});
+
+// Load stats on page load (Usage tab is default); presentations load on tab click
 document.addEventListener('DOMContentLoaded', () => {
-  loadPresentations();
   loadStats();
 });
 
 // Refresh button
 refreshBtn.addEventListener('click', () => {
   loadPresentations();
+});
+
+document.getElementById('usersRefreshBtn').addEventListener('click', () => {
+  loadUsers(usersCurrentPage);
 });
 
 // Search functionality
@@ -383,8 +407,145 @@ function formatDate(dateString) {
   });
 }
 
+function formatShortDate(dateString) {
+  const d = new Date(dateString);
+  if (isNaN(d)) return '—';
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}.${mm}.${yyyy}`;
+}
+
 function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
+}
+
+// ── Users tab ─────────────────────────────────────────────────────────────────
+
+async function loadUsers(page) {
+  const wrapper = document.getElementById('usersTableWrapper');
+  const loadingEl = document.getElementById('usersLoadingState');
+  const errorEl = document.getElementById('usersErrorState');
+  const emptyEl = document.getElementById('usersEmptyState');
+  const paginationEl = document.getElementById('usersPagination');
+  const totalLabel = document.getElementById('usersTotalLabel');
+
+  loadingEl.style.display = 'block';
+  errorEl.style.display = 'none';
+  emptyEl.style.display = 'none';
+  wrapper.innerHTML = '';
+  paginationEl.innerHTML = '';
+
+  try {
+    const url = `${API_URL}/api/users?page=${page}&sortKey=${encodeURIComponent(usersSortKey)}&sortDir=${encodeURIComponent(usersSortDir)}`;
+    const response = await fetch(url);
+    const data = await response.json();
+
+    loadingEl.style.display = 'none';
+
+    if (!data.success) throw new Error(data.error || 'Failed to load users');
+
+    if (data.total === 0) {
+      emptyEl.style.display = 'block';
+      return;
+    }
+
+    totalLabel.textContent = `${data.total} users total`;
+    usersCurrentPage = data.page;
+    usersData = data.users;
+
+    renderUsersTable(usersData, wrapper);
+    renderUsersPagination(data.page, data.totalPages, paginationEl);
+  } catch (err) {
+    loadingEl.style.display = 'none';
+    errorEl.style.display = 'block';
+    errorEl.querySelector('.error-message').textContent = `Error: ${err.message}`;
+  }
+}
+
+const USER_COLUMNS = [
+  { key: null,                 label: '#',                 cls: 'col-num' },
+  { key: 'installationId',    label: 'Installation ID',   cls: '' },
+  { key: 'email',             label: 'Email',             cls: '' },
+  { key: 'googleSub',         label: 'Google Sub',        cls: '' },
+  { key: 'plan',              label: 'Plan',              cls: '' },
+  { key: 'acquisitionCountry', label: 'Country',          cls: '' },
+  { key: 'hourlyUsed',        label: 'Hourly Used',       cls: 'col-num' },
+  { key: 'monthlyUsed',       label: 'Monthly Used',      cls: 'col-num' },
+  { key: 'totalPresentations', label: 'All-time Pres.',   cls: 'col-num' },
+  { key: 'presentations',     label: 'Pres. (last 50)',   cls: 'col-num' },
+  { key: 'lastRequest',       label: 'Last Request',      cls: '' },
+  { key: 'createdAt',         label: 'Created',           cls: '' },
+];
+
+function onSortHeader(key) {
+  if (usersSortKey === key) {
+    usersSortDir = usersSortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    usersSortKey = key;
+    usersSortDir = 'asc';
+  }
+  loadUsers(1);
+}
+
+function renderUsersTable(users, wrapper) {
+  const rows = users.map((u, i) => {
+    const presentationCount = Array.isArray(u.presentations) ? u.presentations.length : '—';
+    const plan = u.plan || 'free';
+    const planBadge = plan === 'paid'
+      ? `<span class="plan-badge plan-paid">paid</span>`
+      : `<span class="plan-badge plan-free">free</span>`;
+
+    return `<tr>
+      <td class="col-num">${i + 1 + (usersCurrentPage - 1) * 100}</td>
+      <td class="col-id"><code class="install-id">${escapeHtml(u.installationId || '—')}</code></td>
+      <td>${escapeHtml(u.email || '—')}</td>
+      <td>${escapeHtml(u.googleSub || '—')}</td>
+      <td>${planBadge}</td>
+      <td>${escapeHtml(u.acquisitionCountry || '—')}</td>
+      <td class="col-num">${u.hourlyUsed ?? '—'}</td>
+      <td class="col-num">${u.monthlyUsed ?? '—'}</td>
+      <td class="col-num">${u.totalPresentations ?? '—'}</td>
+      <td class="col-num">${presentationCount}</td>
+      <td>${u.lastRequest ? formatShortDate(u.lastRequest) : '—'}</td>
+      <td>${u.createdAt ? formatShortDate(u.createdAt) : '—'}</td>
+    </tr>`;
+  }).join('');
+
+  const headerCells = USER_COLUMNS.map(col => {
+    if (!col.key) return `<th class="col-num">#</th>`;
+    const isActive = usersSortKey === col.key;
+    const arrow = isActive ? (usersSortDir === 'asc' ? ' ▲' : ' ▼') : '';
+    const cls = [col.cls, 'sortable-th', isActive ? 'sort-active' : ''].filter(Boolean).join(' ');
+    return `<th class="${cls}" onclick="onSortHeader('${col.key}')">${col.label}${arrow}</th>`;
+  }).join('');
+
+  wrapper.innerHTML = `
+    <div class="users-table-scroll">
+      <table class="users-table">
+        <thead><tr>${headerCells}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function renderUsersPagination(page, totalPages, container) {
+  if (totalPages <= 1) return;
+
+  const pages = [];
+  for (let p = 1; p <= totalPages; p++) {
+    if (p === 1 || p === totalPages || Math.abs(p - page) <= 2) {
+      pages.push(p);
+    } else if (pages[pages.length - 1] !== '…') {
+      pages.push('…');
+    }
+  }
+
+  container.innerHTML = pages.map(p =>
+    p === '…'
+      ? `<span class="page-ellipsis">…</span>`
+      : `<button class="page-btn${p === page ? ' active' : ''}" onclick="loadUsers(${p})">${p}</button>`
+  ).join('');
 }

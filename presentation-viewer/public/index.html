@@ -24,6 +24,24 @@
       </div>
     </div>
 
+    <nav class="tab-nav">
+      <button class="tab-btn active" data-tab="usage">📈 Usage</button>
+      <button class="tab-btn" data-tab="presentations">📑 Presentations</button>
+      <button class="tab-btn" data-tab="users">👤 Users</button>
+    </nav>
+
+    <!-- Usage tab -->
+    <div id="tab-usage" class="tab-panel active">
+      <div class="stats-panel">
+        <h2 class="stats-panel-title">Usage (last 60 days)</h2>
+        <div id="statsContent" class="stats-panel-content">
+          Loading stats...
+        </div>
+      </div>
+    </div>
+
+    <!-- Presentations tab -->
+    <div id="tab-presentations" class="tab-panel" style="display:none;">
     <div class="actions">
       <button id="refreshBtn" class="btn btn-primary">🔄 Refresh</button>
       <input type="text" id="searchInput" placeholder="🔍 Search by filename..." />
@@ -33,34 +51,43 @@
       </label>
     </div>
 
-    <div class="content-layout">
-      <div class="content-main">
-        <div id="loadingState" class="loading">
-          <div class="spinner"></div>
-          <p>Loading presentations...</p>
-        </div>
+    <div id="loadingState" class="loading">
+      <div class="spinner"></div>
+      <p>Loading presentations...</p>
+    </div>
 
-        <div id="errorState" class="error-state" style="display: none;">
-          <p class="error-message"></p>
-        </div>
+    <div id="errorState" class="error-state" style="display: none;">
+      <p class="error-message"></p>
+    </div>
 
-        <div id="emptyState" class="empty-state" style="display: none;">
-          <div class="empty-icon">📭</div>
-          <h2>No Presentations Found</h2>
-          <p>Generate a presentation using the Chrome extension to see it here.</p>
-        </div>
+    <div id="emptyState" class="empty-state" style="display: none;">
+      <div class="empty-icon">📭</div>
+      <h2>No Presentations Found</h2>
+      <p>Generate a presentation using the Chrome extension to see it here.</p>
+    </div>
 
-        <div id="presentationsList" class="presentations-list"></div>
+    <div id="presentationsList" class="presentations-list"></div>
+    </div>
+
+    <!-- Users tab -->
+    <div id="tab-users" class="tab-panel" style="display:none;">
+      <div class="actions">
+        <button id="usersRefreshBtn" class="btn btn-primary">🔄 Refresh</button>
+        <span id="usersTotalLabel" class="users-total-label"></span>
       </div>
-
-      <aside class="content-sidebar">
-        <div class="stats-panel">
-          <h2 class="stats-panel-title">Usage (last 60 days)</h2>
-          <div id="statsContent" class="stats-panel-content">
-            Loading stats...
-          </div>
-        </div>
-      </aside>
+      <div id="usersLoadingState" class="loading" style="display:none;">
+        <div class="spinner"></div>
+        <p>Loading users...</p>
+      </div>
+      <div id="usersErrorState" class="error-state" style="display:none;">
+        <p class="error-message"></p>
+      </div>
+      <div id="usersEmptyState" class="empty-state" style="display:none;">
+        <div class="empty-icon">👤</div>
+        <h2>No Users Found</h2>
+      </div>
+      <div id="usersTableWrapper"></div>
+      <div id="usersPagination" class="pagination"></div>
     </div>
   </div>
 
