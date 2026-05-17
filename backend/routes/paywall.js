@@ -10,6 +10,7 @@ import {
 import { db } from '../db/mongo.js';
 import { verifyGoogleToken } from '../lib/auth.js';
 import { validateInstallationId } from '../utils.js';
+import { notifyCheckoutOpened, notifyWebhookEvent } from '../lib/notify.js';
 
 const router = Router();
 
@@ -127,7 +128,7 @@ router.post('/paywall/checkout', async (req, res) => {
         body: JSON.stringify({
           email,
           priceId,
-          successUrl: 'https://limbotools.tilda.ws/preza?payment=success',
+          successUrl: 'https://preza-backend.onrender.com/payment/success',
           errorUrl:   'https://limbotools.tilda.ws/preza?payment=error',
           shopUrl:    'https://limbotools.tilda.ws/preza',
           ignoreActivePurchase: Boolean(ignoreActivePurchase),
@@ -145,6 +146,19 @@ router.post('/paywall/checkout', async (req, res) => {
     const data = await resp.json();
     const checkoutUrl = data.checkoutUrl || data.checkout_url || data.url;
     if (!checkoutUrl) return res.status(502).json({ error: 'No checkout URL returned' });
+
+    // Mark that this user has opened the paywall (intent to pay)
+    if (db.usersCollection) {
+      db.usersCollection.updateOne(
+        { installationId },
+        { $set: { paywallOpened: true, lastSeenAt: new Date() } },
+        { upsert: true }
+      ).catch(() => {});
+    }
+
+    // Fire-and-forget notification
+    notifyCheckoutOpened({ installationId, email: email.endsWith('@preza.user') ? null : email, priceId }).catch(() => {});
+
     res.json({ checkoutUrl });
   } catch (err) {
     console.error('[Paywall] Checkout error:', err.message);
@@ -239,6 +253,9 @@ router.post(
       const webhookEmail = data.email || data.user?.email || null;
 
       console.log('[Webhook] Monetize event:', event, 'installationId:', installationId);
+
+      // Notify for every event — fire-and-forget
+      notifyWebhookEvent({ event, installationId, email: webhookEmail }).catch(() => {});
 
       if (db.usersCollection && installationId) {
         const PAID_EVENTS = [

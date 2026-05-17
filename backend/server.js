@@ -147,6 +147,21 @@ app.get('/', (req, res) => {
   res.json({ status: 'ok', message: 'Preza Backend API', version: '1.0.0' });
 });
 
+// Payment success landing page — appbox redirects here after a successful checkout.
+// The service worker detects this URL, notifies the side panel, and closes this tab.
+app.get('/payment/success', (_req, res) => {
+  res.send(`<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>Payment successful</title>
+<style>body{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:sans-serif;background:#f0fdf4}
+.card{background:#fff;border-radius:16px;padding:40px 48px;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.08);max-width:380px}
+h1{margin:0 0 8px;font-size:24px;color:#15803d}p{margin:0;color:#4b5563;font-size:15px}</style>
+</head><body><div class="card">
+<div style="font-size:48px;margin-bottom:16px">🎉</div>
+<h1>Payment successful!</h1>
+<p>You're all set. This tab will close automatically — head back to the Preza extension.</p>
+</div></body></html>`);
+});
+
 // ── Startup ───────────────────────────────────────────────────────────────────
 
 connectMongo().catch(err => {

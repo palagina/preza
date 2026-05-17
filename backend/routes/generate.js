@@ -14,7 +14,6 @@ import {
 import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_OPENAI_MODEL,
-  LIMITS,
   AVAILABLE_TEMPLATES,
 } from '../constants.js';
 import { db } from '../db/mongo.js';
@@ -107,7 +106,7 @@ router.post('/generate', async (req, res) => {
           { installationId },
           {
             $set: { googleSub: googleIdentity.sub, email: googleIdentity.email, lastSeenAt: new Date() },
-            $setOnInsert: { installationId, hourlyUsed: 0, monthlyUsed: 0, createdAt: new Date(), plan: 'free', presentations: [] },
+            $setOnInsert: { installationId, monthlyUsed: 0, createdAt: new Date(), plan: 'free', presentations: [] },
           },
           { upsert: true }
         );
@@ -129,7 +128,7 @@ router.post('/generate', async (req, res) => {
   let installationCheck;
   if (shouldTrack) {
     if (isPaid) {
-      installationCheck = { allowed: true, hourlyUsed: 0, monthlyUsed: 0, hourlyLeft: null, monthlyLeft: null };
+      installationCheck = { allowed: true, monthlyUsed: 0, monthlyLeft: null };
     } else {
       const country = await getCountryFromRequest(req);
       installationCheck = await trackAndIncrementUser(installationId, presentationData, country);
@@ -137,11 +136,8 @@ router.post('/generate', async (req, res) => {
       if (!installationCheck.allowed) {
         return res.status(429).json({
           error: 'Rate limit exceeded',
-          message: installationCheck.hourlyLeft === 0
-            ? `You've reached your hourly limit (${LIMITS.hourly} presentations per hour).`
-            : `You've reached your monthly limit. Upgrade to continue.`,
-          remaining: { hourlyLeft: installationCheck.hourlyLeft, monthlyLeft: installationCheck.monthlyLeft },
-          nextHourlyReset:  installationCheck.nextHourlyReset,
+          message: 'You\'ve reached your monthly limit. Upgrade to continue.',
+          remaining: { monthlyLeft: installationCheck.monthlyLeft },
           nextMonthlyReset: installationCheck.nextMonthlyReset,
           paywallEligible: true,
           isUS: installationCheck.isUS || false,
@@ -260,7 +256,6 @@ router.post('/generate', async (req, res) => {
       `attachment; filename="${presentationData.filename}"; filename*=UTF-8''${presentationData.filenameEncoded}`
     );
     if (shouldTrack) {
-      res.setHeader('X-Hourly-Left',  String(installationCheck.hourlyLeft));
       res.setHeader('X-Monthly-Left', String(installationCheck.monthlyLeft));
     }
 

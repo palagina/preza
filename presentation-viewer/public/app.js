@@ -537,7 +537,6 @@ const USER_COLUMNS = [
   { key: 'googleSub',         label: 'Google Sub',        cls: '' },
   { key: 'plan',              label: 'Plan',              cls: '' },
   { key: 'acquisitionCountry', label: 'Country',          cls: '' },
-  { key: 'hourlyUsed',        label: 'Hourly Used',       cls: 'col-num' },
   { key: 'monthlyUsed',       label: 'Monthly Used',      cls: 'col-num' },
   { key: 'totalPresentations', label: 'All-time Pres.',   cls: 'col-num' },
   { key: 'lastRequest',       label: 'Last Request',      cls: '' },
@@ -570,7 +569,6 @@ function renderUsersTable(users, wrapper) {
       <td>${escapeHtml(u.googleSub || '—')}</td>
       <td>${planBadge}</td>
       <td>${escapeHtml(u.acquisitionCountry || '—')}</td>
-      <td class="col-num">${u.hourlyUsed ?? '—'}</td>
       <td class="col-num">${u.monthlyUsed ?? '—'}</td>
       <td class="col-num">${u.totalPresentations ?? '—'}</td>
       <td>${u.lastRequest ? formatShortDateTime(u.lastRequest) : '—'}</td>

@@ -4,9 +4,9 @@ import { getBackendUrl } from './config';
 const BACKEND_URL = getBackendUrl();
 
 export interface LimitsResponse {
-  remaining: { hourly: number; monthly: number };
-  used: { hourly: number; monthly: number };
-  nextReset: { hourly: number | null; monthly: number | null };
+  remaining: { monthly: number };
+  used: { monthly: number };
+  nextReset: { monthly: number | null };
   rated: boolean;
 }
 
@@ -24,15 +24,12 @@ export async function fetchLimitsFromBackend(): Promise<LimitsResponse> {
     // Backend now returns hourlyLeft, monthlyLeft, nextHourlyReset, nextMonthlyReset directly
     return {
       remaining: {
-        hourly: data.hourlyLeft ?? 10,
         monthly: data.monthlyLeft ?? 15
       },
       used: {
-        hourly: data.hourlyUsed ?? 0,
         monthly: data.monthlyUsed ?? 0
       },
       nextReset: {
-        hourly: data.nextHourlyReset ?? null,
         monthly: data.nextMonthlyReset ?? null
       },
       rated: data.rated ?? false

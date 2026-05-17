@@ -55,9 +55,9 @@ export async function fetchPaywallPrices(): Promise<PaywallPrice[]> {
 /**
  * Create a Monetize checkout session for the given price and open the
  * checkout URL in a new browser tab.
- * Returns true if the tab was opened successfully.
+ * Returns null on success, or an error message string on failure.
  */
-export async function startPaywallCheckout(priceId: string): Promise<boolean> {
+export async function startPaywallCheckout(priceId: string): Promise<string | null> {
   try {
     const installationId = await getOrCreateInstallationId();
     const googleToken = await getGoogleToken(false);
@@ -70,13 +70,21 @@ export async function startPaywallCheckout(priceId: string): Promise<boolean> {
       },
       body: JSON.stringify({ priceId }),
     });
-    if (!resp.ok) return false;
-    const data = await resp.json();
-    if (!data.checkoutUrl) return false;
-    chrome.tabs.create({ url: data.checkoutUrl });
-    return true;
-  } catch {
-    return false;
+    let data: Record<string, unknown> = {};
+    try { data = await resp.json(); } catch { /* non-JSON body */ }
+    if (!resp.ok) {
+      return (data.error as string) || `Request failed (${resp.status})`;
+    }
+    if (!data.checkoutUrl) return 'No checkout URL returned by server';
+    // Delegate to service worker in extension context; fall back to window.open in local dev
+    if (typeof chrome !== 'undefined' && chrome?.runtime?.sendMessage) {
+      chrome.runtime.sendMessage({ type: 'OPEN_TAB', url: data.checkoutUrl as string });
+    } else {
+      window.open(data.checkoutUrl as string, '_blank', 'noopener,noreferrer');
+    }
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : 'Network error';
   }
 }
 
@@ -100,7 +108,11 @@ export async function openCustomerPortal(): Promise<boolean> {
     if (!resp.ok) return false;
     const data = await resp.json();
     if (!data.portalUrl) return false;
-    chrome.tabs.create({ url: data.portalUrl });
+    if (typeof chrome !== 'undefined' && chrome?.runtime?.sendMessage) {
+      chrome.runtime.sendMessage({ type: 'OPEN_TAB', url: data.portalUrl });
+    } else {
+      window.open(data.portalUrl, '_blank', 'noopener,noreferrer');
+    }
     return true;
   } catch {
     return false;
@@ -168,7 +180,13 @@ export async function initializePaywallBootstrap(): Promise<PaywallBootstrapConf
  * Returns false if the user is a legacy user (no installDate) — they are exempt.
  */
 export async function isPaywallEligible(): Promise<boolean> {
-  const { installDate } = await chrome.storage.sync.get('installDate');
-  return Boolean(installDate);
+  try {
+    const storage = chrome.storage?.sync ?? chrome.storage?.local;
+    if (!storage) return true;
+    const { installDate } = await storage.get('installDate');
+    return Boolean(installDate);
+  } catch {
+    return true;
+  }
 }
 

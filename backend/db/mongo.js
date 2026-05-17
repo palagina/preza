@@ -16,7 +16,7 @@ const mongoOptions = {
   tlsAllowInvalidHostnames: false,
 };
 
-const isLocalDev = process.env.NODE_ENV !== 'production' && !process.env.MONGO_ENABLE_LOCAL;
+const isLocalDev = false //process.env.NODE_ENV !== 'production' && !process.env.MONGO_ENABLE_LOCAL;
 
 export const mongoClient = (process.env.MONGODB_URI && !isLocalDev)
   ? new MongoClient(process.env.MONGODB_URI, mongoOptions)

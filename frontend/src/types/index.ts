@@ -26,15 +26,12 @@ export interface Slide {
 export interface AIResponse {
   slides: Slide[];
   remaining?: {
-    hourly: number;
     monthly: number;
   };
   used?: {
-    hourly: number;
     monthly: number;
   };
   nextReset?: {
-    hourly: number | null;
     monthly: number | null;
   };
 }

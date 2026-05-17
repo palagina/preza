@@ -11,7 +11,7 @@ import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
 import { PaywallBootstrapConfig, PaywallPrice, fetchPaywallPrices, startPaywallCheckout, initializePaywallBootstrap, checkUserPaid, isPaywallEligible } from '../lib/paywallBootstrap';
-import { getOrCreateInstallationId } from '../lib/limitsUtil';
+import { getOrCreateInstallationId, fetchLimitsFromBackend } from '../lib/limitsUtil';
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -23,8 +23,8 @@ function App() {
   });
   const [files, setFiles] = useState<File[]>([]);
   const [inputText, setInputText] = useState<string>('');
-  const [remaining, setRemaining] = useState<{ hourly: number; monthly: number } | null>(null);
-  const [nextReset, _setNextReset] = useState<{ hourly: number | null; monthly: number | null } | null>(null);
+  const [remaining, setRemaining] = useState<{ monthly: number } | null>(null);
+  const [nextReset, setNextReset] = useState<{ monthly: number | null } | null>(null);
   const [rated, _setRated] = useState<boolean>(false);
 
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
@@ -34,8 +34,10 @@ function App() {
   const [isPaid, setIsPaid] = useState<boolean>(false);
   const [showPricing, setShowPricing] = useState<boolean>(false);
   const [prices, setPrices] = useState<PaywallPrice[]>([]);
+  const [selectedPriceId, setSelectedPriceId] = useState<string | null>(null);
   const [installationId, setInstallationId] = useState<string | null>(null);
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   // Trigger a browser download from a Blob
   const triggerBlobDownload = (blob: Blob, filename: string) => {
@@ -66,6 +68,33 @@ function App() {
     initializePaywallBootstrap().then(setPaywallConfig);
     getOrCreateInstallationId().then(setInstallationId);
     checkUserPaid().then(setIsPaid);
+    fetchLimitsFromBackend().then(limits => {
+      setRemaining(limits.remaining);
+      setNextReset(limits.nextReset);
+    }).catch(() => {});
+  }, []);
+
+  // Listen for payment success from the service worker
+  useEffect(() => {
+    if (typeof chrome === 'undefined' || !chrome?.runtime?.onMessage) return;
+    const listener = (message: { type: string }) => {
+      if (message?.type === 'PAYMENT_SUCCESS') {
+        setIsPaid(true);
+        setShowPricing(false);
+        setCheckoutError(null);
+        // Optimistically apply paid limits — backend webhook updates MongoDB async
+        setRemaining({ monthly: 50 });
+        // Refetch after a short delay to sync with the actual backend state
+        setTimeout(() => {
+          fetchLimitsFromBackend().then(limits => {
+            setRemaining(limits.remaining);
+            setNextReset(limits.nextReset);
+          }).catch(() => {});
+        }, 3000);
+      }
+    };
+    chrome.runtime.onMessage.addListener(listener);
+    return () => chrome.runtime.onMessage.removeListener(listener);
   }, []);
 
   const openPricingModal = async () => {
@@ -74,15 +103,23 @@ function App() {
     if (prices.length === 0) {
       const fetched = await fetchPaywallPrices();
       setPrices(fetched);
+      // Default to yearly plan (cheapest per month), else first
+      const yearly = fetched.find(p => p.interval === 'year');
+      setSelectedPriceId((yearly ?? fetched[0])?.id ?? null);
     }
     setShowPricing(true);
   };
 
   const handleCheckout = async (priceId: string) => {
     setCheckoutLoading(priceId);
-    await startPaywallCheckout(priceId);
+    setCheckoutError(null);
+    const error = await startPaywallCheckout(priceId);
     setCheckoutLoading(null);
-    setShowPricing(false);
+    if (error === null) {
+      setShowPricing(false);
+    } else {
+      setCheckoutError(error);
+    }
   };
 
   // Auto-resize textarea based on content
@@ -383,8 +420,8 @@ function App() {
 
         setFiles([]);
         setInputText('');
-        if (templateResult.hourlyLeft !== undefined && templateResult.monthlyLeft !== undefined) {
-          setRemaining({ hourly: templateResult.hourlyLeft, monthly: templateResult.monthlyLeft });
+        if (templateResult.monthlyLeft !== undefined) {
+          setRemaining({ monthly: templateResult.monthlyLeft });
         }
         setStatus({ stage: 'downloaded', statusKey: 'downloaded', progress: 100 });
 
@@ -431,33 +468,22 @@ function App() {
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
 
         {/* Presentation Limit Notification */}
-        {status.stage === 'idle' && remaining && (
-          // Display the limit popup if hourly limit is hit (and not removed), 
-          // or monthly limit is hit
-          (
-            (remaining.monthly === 0 && !isPaid) || 
-            (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
-          ) && (
-            <div className="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm font-semibold flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <svg className="w-5 h-5 text-red-500 min-w-max" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" /></svg>
-                {remaining.monthly === 0 ? (
-                  <span>{t('alerts.monthlyLimit', { resetDate: formatResetDate(nextReset?.monthly ?? null) })}</span>
-                ) : (
-                  <span>{t('alerts.hourlyLimit')}</span>
-                )}
-              </div>
-              
-              {remaining.monthly === 0 && paywallConfig?.enabled && !isPaid && (
-                <button
-                  onClick={() => openPricingModal()}
-                  className="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded text-sm whitespace-nowrap transition-colors"
-                >
-                  Upgrade to Premium
-                </button>
-              )}
+        {status.stage === 'idle' && remaining && remaining.monthly === 0 && !isPaid && (
+          <div className="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm font-semibold flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <svg className="w-5 h-5 text-red-500 min-w-max" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" /></svg>
+              <span>{t('alerts.monthlyLimit', { resetDate: formatResetDate(nextReset?.monthly ?? null) })}</span>
             </div>
-          )
+            
+            {paywallConfig?.enabled && (
+              <button
+                onClick={() => openPricingModal()}
+                className="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded text-sm whitespace-nowrap transition-colors"
+              >
+                Upgrade to Premium
+              </button>
+            )}
+          </div>
         )}
 
         <div className="bg-emerald-700 rounded-2xl shadow-xl border-2 border-emerald-800 overflow-hidden">
@@ -571,10 +597,7 @@ function App() {
                 disabled={
                   ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
                   (!inputText.trim() && !files.some(f => /\.(docx?|pdf|txt)$/i.test(f.name))) ||
-                  !!(remaining && !isPaid && (
-                    (remaining.monthly === 0 && !paywallConfig?.enabled) ||
-                    (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
-                  ))
+                  !!(remaining && !isPaid && remaining.monthly === 0 && !paywallConfig?.enabled)
                 }
                 className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap w-64 text-center"
               >
@@ -588,7 +611,7 @@ function App() {
               </button>
               
               {/* Tooltip for disabled button */}
-              {!inputText.trim() && status.stage !== 'parsing' && status.stage !== 'analyzing' && status.stage !== 'generating' && !(remaining && (remaining.hourly === 0 || remaining.monthly === 0)) && (
+              {!inputText.trim() && status.stage !== 'parsing' && status.stage !== 'analyzing' && status.stage !== 'generating' && !(remaining && remaining.monthly === 0) && (
                 <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
                   {t('alerts.enterTextTooltip')}
                   <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-gray-900"></div>
@@ -609,17 +632,8 @@ function App() {
                   </div>
                 </div>
                 
-                {/* Hourly Usage (only show if monthly limit not exhausted) */}
-                {remaining.monthly > 0 && (
-                  <div className="text-xs">
-                    <span className="font-medium">{10 - remaining.hourly}/10 {t('hourlyUsage')}</span>
-                    {nextReset?.hourly && remaining.hourly < 5 && (
-                      <span> • {t('resets')} {formatResetDate(nextReset.hourly)}</span>
-                    )}
-                  </div>
-                )}
-                
-                {nextReset?.monthly && (
+                {/* Monthly Usage counter */}
+                {remaining.monthly > 0 && nextReset?.monthly && (
                   <div className="text-xs">
                     {t('monthlyResets')} {formatResetDate(nextReset.monthly)}
                   </div>
@@ -684,47 +698,125 @@ function App() {
       )}
 
       {/* Pricing modal */}
-      {showPricing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 relative">
-            <button
-              onClick={() => setShowPricing(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-xl leading-none"
+      {showPricing && (() => {
+        const selectedPrice = prices.find(p => p.id === selectedPriceId) ?? prices[0] ?? null;
+        const intervalLabel = (p: PaywallPrice) =>
+          p.interval === 'year' ? 'year' : p.interval === 'month' ? 'month' : p.interval === 'week' ? 'week' : p.interval;
+        const displayAmount = (p: PaywallPrice) => {
+          const raw = p.amount; // already in dollars
+          if (p.interval === 'year') return (raw / 12).toFixed(2);
+          return raw.toFixed(2);
+        };
+        const currencySymbol = (p: PaywallPrice) => {
+          const c = p.currency?.toUpperCase();
+          if (!c || c === 'USD') return '$';
+          if (c === 'EUR') return '€';
+          if (c === 'GBP') return '£';
+          return `${c} `;
+        };
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
+            onClick={() => { setShowPricing(false); setCheckoutError(null); }}
+          >
+            <div
+              className="bg-white rounded-2xl shadow-2xl w-full max-w-sm relative overflow-hidden"
+              onClick={e => e.stopPropagation()}
             >
-              ✕
-            </button>
-            <h2 className="text-xl font-bold text-gray-900 mb-1">Upgrade to Premium</h2>
-            <p className="text-sm text-gray-500 mb-5">Unlimited presentations, no monthly cap.</p>
+              {/* Close */}
+              <button
+                onClick={() => { setShowPricing(false); setCheckoutError(null); }}
+                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-lg leading-none z-10"
+                aria-label="Close"
+              >✕</button>
 
-            {prices.length === 0 ? (
-              <p className="text-center text-gray-400 py-6">Loading plans…</p>
-            ) : (
-              <div className="space-y-3">
-                {prices.map((price) => {
-                  const label = price.interval === 'year' ? 'year'
-                    : price.interval === 'month' ? 'month'
-                    : price.interval === 'week' ? 'week'
-                    : price.interval;
-                  const amount = (price.amount / 100).toFixed(2);
-                  return (
-                    <button
-                      key={price.id}
-                      onClick={() => handleCheckout(price.id)}
-                      disabled={checkoutLoading !== null}
-                      className="w-full flex items-center justify-between border-2 border-violet-500 rounded-xl px-4 py-3 hover:bg-violet-50 transition-colors disabled:opacity-50"
-                    >
-                      <span className="font-semibold text-gray-800">{price.name || `Per ${label}`}</span>
-                      <span className="text-violet-600 font-bold">
-                        {checkoutLoading === price.id ? '…' : `${price.currency?.toUpperCase() ?? '$'}${amount}/${label}`}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div className="px-7 pt-8 pb-6">
+                <h2 className="text-2xl font-bold text-gray-900 text-center leading-tight mb-6">
+                  Get a plan to continue<br />using our service
+                </h2>
+
+                {prices.length === 0 ? (
+                  <p className="text-center text-gray-400 py-6">Loading plans…</p>
+                ) : (
+                  <div className="space-y-3 mb-5">
+                    {prices.map((price) => {
+                      const isSelected = price.id === selectedPriceId;
+                      const isYearly = price.interval === 'year';
+                      const amt = displayAmount(price);
+                      const sym = currencySymbol(price);
+                      const label = intervalLabel(price);
+                      return (
+                        <div
+                          key={price.id}
+                          onClick={() => setSelectedPriceId(price.id)}
+                          className={`relative cursor-pointer rounded-xl border-2 px-4 py-4 transition-colors ${
+                            isSelected
+                              ? 'border-blue-500 bg-white'
+                              : 'border-gray-200 bg-white hover:border-gray-300'
+                          }`}
+                        >
+                          {isYearly && (
+                            <span className="absolute -top-px right-4 bg-blue-500 text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-b-md">
+                              Most Popular
+                            </span>
+                          )}
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-0.5">
+                                {price.name || (isYearly ? 'Yearly Plan' : label.charAt(0).toUpperCase() + label.slice(1) + 'ly Plan')}
+                              </p>
+                              <p className="text-2xl font-bold text-gray-900">
+                                {sym}{amt}
+                                <span className="text-sm font-normal text-gray-500"> / month</span>
+                              </p>
+                            </div>
+                            <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                              isSelected ? 'border-blue-500 bg-blue-500' : 'border-gray-300'
+                            }`}>
+                              {isSelected && (
+                                <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                </svg>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Error */}
+                {checkoutError && (
+                  <p className="text-red-500 text-xs text-center mb-3">{checkoutError}</p>
+                )}
+
+                {/* CTA button */}
+                <button
+                  onClick={() => selectedPrice && handleCheckout(selectedPrice.id)}
+                  disabled={!selectedPrice || checkoutLoading !== null}
+                  className="w-full py-4 rounded-full text-white font-bold text-base transition-opacity disabled:opacity-50"
+                  style={{ background: 'linear-gradient(135deg, #4f7cff 0%, #1a4fd8 100%)' }}
+                >
+                  {checkoutLoading ? '…' : selectedPrice
+                    ? `Get ${selectedPrice.name || (selectedPrice.interval === 'year' ? 'Yearly' : 'Monthly')} Plan`
+                    : 'Get Plan'}
+                </button>
+
+                {/* Money-back guarantee */}
+                <div className="mt-5 pt-5 border-t border-gray-100 text-center">
+                  <p className="font-semibold text-gray-800 text-sm flex items-center justify-center gap-1.5">
+                    <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-green-500 text-white text-xs">$</span>
+                    100% Money-Back Guarantee
+                  </p>
+                  <p className="text-xs text-gray-400 mt-1">Not satisfied? We&apos;ll refund you — no questions asked.</p>
+                </div>
               </div>
-            )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Close outermost container */}
     </main>

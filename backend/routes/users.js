@@ -47,65 +47,55 @@ router.get('/limits', async (req, res) => {
 
   if (!installationId || !validateInstallationId(installationId)) {
     return res.json({
-      hourlyUsed: 0, monthlyUsed: 0,
-      hourlyLeft: LIMITS.hourly, monthlyLeft: LIMITS.monthly,
-      lastHourlyReset: now, lastMonthlyReset: now,
+      monthlyUsed: 0,
+      monthlyLeft: LIMITS.monthly,
+      lastMonthlyReset: now,
+      nextMonthlyReset: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
       tracked: false,
     });
   }
 
   try {
-    const oneHour  = 3600000;
     const oneMonth = 30 * 24 * 60 * 60 * 1000;
 
     const user = await db.usersCollection.findOneAndUpdate(
       { installationId },
       {
         $setOnInsert: {
-          installationId, hourlyUsed: 0, monthlyUsed: 0,
-          lastHourlyReset: now, lastMonthlyReset: now, createdAt: now,
+          installationId, monthlyUsed: 0,
+          lastMonthlyReset: now, createdAt: now,
         },
       },
       { upsert: true, returnDocument: 'after' }
     );
 
-    if (!user.hourlyUsed && !user.monthlyUsed) {
+    if (!user.monthlyUsed) {
       return res.json({
-        hourlyUsed: 0, monthlyUsed: 0,
-        hourlyLeft:  user.plan === 'paid' ? 100 : LIMITS.hourly,
-        monthlyLeft: user.plan === 'paid' ? 50  : LIMITS.monthly,
-        lastHourlyReset: now, lastMonthlyReset: now,
+        monthlyUsed: 0,
+        monthlyLeft: user.plan === 'paid' ? 50 : LIMITS.monthly,
+        lastMonthlyReset: now,
+        nextMonthlyReset: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
         tracked: true,
       });
     }
 
-    let hourlyUsed   = user.hourlyUsed  || 0;
     let monthlyUsed  = user.monthlyUsed || 0;
-    let lastHourlyReset  = user.lastHourlyReset  ? new Date(user.lastHourlyReset)  : now;
     let lastMonthlyReset = user.lastMonthlyReset ? new Date(user.lastMonthlyReset) : now;
-    let needsUpdate = false;
 
-    if (now - lastHourlyReset  >= oneHour)  { hourlyUsed  = 0; lastHourlyReset  = now; needsUpdate = true; }
-    if (now - lastMonthlyReset >= oneMonth) { monthlyUsed = 0; lastMonthlyReset = now; needsUpdate = true; }
-
-    if (needsUpdate) {
+    if (now - lastMonthlyReset >= oneMonth) {
+      monthlyUsed = 0; lastMonthlyReset = now;
       await db.usersCollection.updateOne(
         { installationId },
-        { $set: { hourlyUsed, monthlyUsed, lastHourlyReset, lastMonthlyReset } }
+        { $set: { monthlyUsed, lastMonthlyReset } }
       );
     }
 
-    const currentHourlyLimit  = user.plan === 'paid' ? 100 : LIMITS.hourly;
-    const currentMonthlyLimit = user.plan === 'paid' ? 50  : LIMITS.monthly;
+    const currentMonthlyLimit = user.plan === 'paid' ? 50 : LIMITS.monthly;
 
     res.json({
-      hourlyUsed,
       monthlyUsed,
-      hourlyLeft:  Math.max(0, currentHourlyLimit  - hourlyUsed),
       monthlyLeft: Math.max(0, currentMonthlyLimit - monthlyUsed),
-      lastHourlyReset,
       lastMonthlyReset,
-      nextHourlyReset:  new Date(lastHourlyReset.getTime()  + oneHour),
       nextMonthlyReset: new Date(lastMonthlyReset.getTime() + oneMonth),
       rated:   user.rated || false,
       tracked: true,
@@ -113,9 +103,10 @@ router.get('/limits', async (req, res) => {
   } catch (err) {
     console.error('Error fetching limits:', err.message);
     res.json({
-      hourlyUsed: 0, monthlyUsed: 0,
-      hourlyLeft: LIMITS.hourly, monthlyLeft: LIMITS.monthly,
-      lastHourlyReset: now, lastMonthlyReset: now,
+      monthlyUsed: 0,
+      monthlyLeft: LIMITS.monthly,
+      lastMonthlyReset: now,
+      nextMonthlyReset: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
       tracked: false, error: 'Could not fetch user data',
     });
   }
@@ -136,11 +127,11 @@ router.post('/reset-limits', async (req, res) => {
     const now = new Date();
     await db.usersCollection.updateOne(
       { installationId },
-      { $set: { hourlyUsed: 0, monthlyUsed: 0, lastHourlyReset: now, lastMonthlyReset: now } },
+      { $set: { monthlyUsed: 0, lastMonthlyReset: now } },
       { upsert: false }
     );
     console.log(`[Admin] Reset limits for user: ${installationId}`);
-    res.json({ success: true, message: 'Limits reset', hourlyUsed: 0, monthlyUsed: 0 });
+    res.json({ success: true, message: 'Limits reset', monthlyUsed: 0 });
   } catch (err) {
     console.error('Error resetting limits:', err.message);
     res.status(500).json({ error: 'Failed to reset limits', message: sanitizeErrorMessage(err) });
