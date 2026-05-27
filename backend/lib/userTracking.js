@@ -9,6 +9,11 @@ export async function trackAndIncrementUser(installationId, presentationData, co
   const now = new Date();
   const oneMonth = 30 * 24 * 60 * 60 * 1000;
 
+  // Mock: simulate exhausted limit for local testing
+  if (process.env.MOCK_LIMIT_EXHAUSTED === 'true') {
+    return { allowed: false, monthlyUsed: 999, monthlyLeft: 0, nextMonthlyReset: new Date(now.getTime() + oneMonth), isUS: true };
+  }
+
   try {
     if (!db.usersCollection) throw new Error('MongoDB not connected');
 
@@ -73,7 +78,13 @@ export async function trackAndIncrementUser(installationId, presentationData, co
     let monthlyUsed  = user.monthlyUsed || 0;
     let lastMonthlyReset = user.lastMonthlyReset ? new Date(user.lastMonthlyReset) : now;
 
-    if (now - lastMonthlyReset >= oneMonth) { monthlyUsed = 0; lastMonthlyReset = now; }
+    if (now - lastMonthlyReset >= oneMonth) {
+      // Roll the reset date forward by whole months (handles multi-month gaps)
+      while (now - lastMonthlyReset >= oneMonth) {
+        lastMonthlyReset = new Date(lastMonthlyReset.getTime() + oneMonth);
+      }
+      monthlyUsed = 0;
+    }
 
     if (monthlyUsed >= maxMonthly) {
       return {

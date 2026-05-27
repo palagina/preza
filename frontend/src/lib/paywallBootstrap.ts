@@ -130,7 +130,6 @@ export interface PaywallBootstrapConfig {
   policy: {
     usOnly: boolean;
     legacyAlwaysFree: boolean;
-    removeHourlyLimit: boolean;
   };
   source: 'backend' | 'local-fallback';
 }
@@ -143,7 +142,7 @@ function getLocalFallbackConfig(): PaywallBootstrapConfig {
     configured,
     reason: MONETIZE_ENABLED ? (configured ? null : 'missing_config') : 'feature_disabled',
     paywallId: MONETIZE_ENABLED ? MONETIZE_PAYWALL_ID : '',
-    policy: { usOnly: true, legacyAlwaysFree: true, removeHourlyLimit: true },
+    policy: { usOnly: true, legacyAlwaysFree: true },
     source: 'local-fallback',
   };
 }
@@ -166,7 +165,6 @@ export async function initializePaywallBootstrap(): Promise<PaywallBootstrapConf
       policy: {
         usOnly: Boolean(data.policy?.usOnly),
         legacyAlwaysFree: Boolean(data.policy?.legacyAlwaysFree),
-        removeHourlyLimit: Boolean(data.policy?.removeHourlyLimit),
       },
       source: 'backend',
     };

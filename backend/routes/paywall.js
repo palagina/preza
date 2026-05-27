@@ -29,7 +29,7 @@ router.get('/paywall/bootstrap', (req, res) => {
     configured: hasMonetizeConfig,
     reason: paywallEnabled ? null : (!MONETIZE_ENABLED ? 'feature_disabled' : 'missing_config'),
     paywallId: paywallEnabled ? MONETIZE_PAYWALL_ID : '',
-    policy: { usOnly: true, legacyAlwaysFree: true, removeHourlyLimit: true },
+    policy: { usOnly: true, legacyAlwaysFree: true },
     session: {
       hasInstallationId: Boolean(validInstallationId),
       installIdType: validInstallationId

@@ -45,6 +45,16 @@ router.get('/limits', async (req, res) => {
   const installationId = req.headers['x-installation-id'];
   const now = new Date();
 
+  // Mock: simulate exhausted limit for local testing
+  if (process.env.MOCK_LIMIT_EXHAUSTED === 'true') {
+    return res.json({
+      monthlyUsed: 999, monthlyLeft: 0,
+      lastMonthlyReset: now,
+      nextMonthlyReset: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+      tracked: true,
+    });
+  }
+
   if (!installationId || !validateInstallationId(installationId)) {
     return res.json({
       monthlyUsed: 0,
@@ -83,7 +93,11 @@ router.get('/limits', async (req, res) => {
     let lastMonthlyReset = user.lastMonthlyReset ? new Date(user.lastMonthlyReset) : now;
 
     if (now - lastMonthlyReset >= oneMonth) {
-      monthlyUsed = 0; lastMonthlyReset = now;
+      // Roll the reset date forward by whole months (handles multi-month gaps)
+      while (now - lastMonthlyReset >= oneMonth) {
+        lastMonthlyReset = new Date(lastMonthlyReset.getTime() + oneMonth);
+      }
+      monthlyUsed = 0;
       await db.usersCollection.updateOne(
         { installationId },
         { $set: { monthlyUsed, lastMonthlyReset } }

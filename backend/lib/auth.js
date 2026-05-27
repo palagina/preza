@@ -42,6 +42,8 @@ export async function isUserPaid(installationId) {
  * Returns a 2-letter ISO country code (e.g. 'US'), or null if unknown.
  */
 export async function getCountryFromRequest(req) {
+  if (process.env.MOCK_COUNTRY) return process.env.MOCK_COUNTRY;
+
   const cfCountry = req.headers['cf-ipcountry'];
   if (cfCountry && /^[A-Z]{2}$/.test(cfCountry) && cfCountry !== 'XX') {
     return cfCountry;
