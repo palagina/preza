@@ -214,6 +214,7 @@ function App() {
           const MAX_DOC_CHARS = 45000;
           let docText = parsedDocument.text;
           if (docText.length > MAX_DOC_CHARS) {
+            console.warn(`[Preza] Document truncated from ${parsedDocument.text.length} to ${MAX_DOC_CHARS} chars`);
             docText = docText.substring(0, MAX_DOC_CHARS) + `\n\n[Document truncated: showing first ${MAX_DOC_CHARS.toLocaleString()} of ${parsedDocument.text.length.toLocaleString()} characters]`;
           }
           docSections += `\n\n--- Document: ${file.name} ---\n${docText}`;
