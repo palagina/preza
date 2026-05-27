@@ -1,42 +1,93 @@
-# Preza 🎯
+## For Full Stack Project evaluators
 
-NB: TO START FRONTEND IN BROWSER:
-nvm use 22
-npx vite --mode dev --host
+### What the project does
 
-AI-powered document to presentation converter. Transform documents, images, and text into professional PowerPoint presentations using Google Gemini AI.
+Preza is a Chrome Extension (Manifest V3) that converts documents, images, and plain text into downloadable PowerPoint presentations using GPT-4o mini. Users upload a file or type text, click one button, and receive a fully formatted `.pptx` file within seconds. The backend runs on Render and handles AI calls, image search (Pexels), rate limiting (MongoDB), and PPTX rendering (python-pptx). AI Presentation Maker Chrome Extension is available in Chrome Web Store, over 2700 users since December 2025.
 
-## ✨ Features
+### Live application
 
-- 📄 **Multiple Input Formats**: DOCX, images (PNG, JPG, GIF, WebP), and plain text
-- 🤖 **AI-Powered**: Uses Google Gemini 1.5 Flash for intelligent slide generation
-- 🎨 **Professional Layouts**: PowerPoint template-based generation with 15+ slide layouts (title, content, comparison, section headers, and more)
-- 🌍 **Multi-Language**: Supports 7 languages (EN, RU, ES, DE, FR, ZH, JA)
-- 💾 **PowerPoint Export**: Downloads as .pptx files
-- 🔒 **Secure**: API key protected on backend with rate limiting
-- ⚡ **Fast**: Generates presentations in seconds
+| Resource | URL | Notes |
+|----------|-----|-------|
+| Chrome Extension | [Chrome Web Store](https://chromewebstore.google.com/detail/ai-presentation-maker/jknpnodnikhjihaejobkgmnfnghejeik) | 2700+ installs since Dec 2025 |
+| Stats Viewer (only for admin and project evaluators)| [preza-viewer.onrender.com](https://preza-viewer.onrender.com/) | login: `palagina` / pw: `e2a3eedb6f32008fc2f01fd0f6ee1b98` |
 
-## 🚀 Quick Start
+### How to use the application
+
+1. Install the extension from the Chrome Web Store link above.
+2. Click the Preza icon in Chrome's toolbar to open the side panel.
+3. Upload a `.docx` file, one or more images, or type/paste text into the input box.
+4. Optionally add instructions (e.g. "make it formal, 8 slides").
+5. Click **Generate Presentation** — a `.pptx` file downloads automatically.
+
+No account or API key required for end users.
+
+### Work hours
+
+Full per-phase log with dates and task descriptions: **[hours.md](hours.md)**
+
+**Total: 280 hours** (threshold for 10 credits: 175 h)
+
+### Use of AI tools
+
+AI tools (GitHub Copilot, Claude) were used as a consulting aid. Specific uses:
+
+- Evaluated which Gemini / GPT model variant best suits structured JSON slide generation
+- Discussed architecture trade-offs (client-side PptxGenJS vs. server-side python-pptx subprocess)
+- Consulted on Gemini prompt structure to enforce strict JSON output and layout diversity
+- Discussed rate-limiting strategy (MongoDB-backed per-installation counters) and CORS setup
+- Troubleshot specific issues: PPTX placeholder mapping, MV3 service worker constraints, Vitest mocks
+- Went through potential security vulnerabilities
+- Discussed future paywall options, work in progress in "paywall" branch
+- Analysis of Chrome Web Store requirements to get "Featured" badge. Making a list of required fixes to pass the evaluation. Eventually, "Featured" badge was received in CWS.
+
+All product decisions and core implementation were written by the developer.
+
+
+
+
+=============================================
+
+# Preza
+
+AI Presentation Maker Chrome Extension transform documents, images, and text into professional PowerPoint presentations using GPT or Google Gemini AI (currently set to GPT‑4o mini).
+
+---
+
+## Live Application
+
+- **Chrome Extension**: [Install from Chrome Web Store](https://chromewebstore.google.com/detail/ai-presentation-maker/jknpnodnikhjihaejobkgmnfnghejeik)
+
+---
+
+## Features
+
+- **Multiple Input Formats**: DOCX, images (PNG, JPG, GIF, WebP), and plain text
+- **AI-Powered**: Uses GPT‑4o mini for intelligent slide generation
+- **Professional Layouts**: PowerPoint template-based generation with 15+ slide layouts (title, content, comparison, section headers, and more)
+- **Multi-Language**: UI supports 7 languages (EN, RU, ES, DE, FR, ZH, JA), presentations created in the language of input.
+- **PowerPoint Export**: Downloads as .pptx files
+- **Secure**: API key protected on backend with rate limiting
+- **Fast**: Generates presentations in seconds
+
+## Quick Start
 
 ### For Users
-
 1. Install Preza from the Chrome Web Store
 2. Click the Preza icon in your browser
 3. Upload files or paste text
 4. Click "Generate Presentation"
-5. Done! Your .pptx file downloads automatically
-
-No configuration needed!
+5. Your .pptx file downloads automatically
 
 ---
 
-## 👨‍💻 For Developers
+## For Developers 
 
 ### Prerequisites
 
 - Node.js 22.x
-- Google Gemini API key ([Get one free](https://aistudio.google.com/app/apikey))
-- Render account (free tier works)
+- OpenAI API key ([Get one here](https://platform.openai.com/api-keys)) — used by default (GPT-4o mini)
+- Google Gemini API key ([Get one free](https://aistudio.google.com/app/apikey)) — optional alternative
+- Render account
 
 ### Local Development
 
@@ -58,8 +109,14 @@ npm install
 # Install Python dependencies (for PPTX template generation)
 pip3 install -r ppt-templates/requirements.txt
 
-# Create .env file
-echo "GEMINI_API_KEY=your_api_key_here" > .env
+# Create .env file — set the key for whichever provider you want to use
+echo "OPENAI_API_KEY=your_openai_key_here" > .env
+# Or use Gemini instead:
+# echo "GEMINI_API_KEY=your_gemini_key_here" > .env
+
+# To switch the active AI provider, pass `aiProvider` in the request body:
+# aiProvider: "openai"  → GPT-4o mini (default)
+# aiProvider: "gemini"  → Gemini 2.5 Flash
 
 # Start server (runs on http://localhost:3000)
 npm start
@@ -85,9 +142,9 @@ npx vite --mode dev --host
 
 #### 4. Test in Browser
 
-Open http://localhost:5173/standalone.html
+Open http://localhost:5173/
 
-This loads the full app with Chrome API mocks - perfect for testing without loading the extension!
+The dev server runs the full app with Chrome API mocks active — perfect for testing without loading the extension.
 
 ### Load as Chrome Extension
 
@@ -105,7 +162,7 @@ npm run build
 
 ---
 
-## 🌐 Deployment
+## Deployment
 
 ### Backend (Render)
 
@@ -116,7 +173,10 @@ npm run build
    - **Root Directory**: `backend`
    - **Build Command**: `npm install && pip3 install -r ppt-templates/requirements.txt`
    - **Start Command**: `npm start`
-   - **Environment Variable**: `GEMINI_API_KEY`
+   - **Environment Variables**:
+     - `OPENAI_API_KEY` — for GPT-4o mini (default)
+     - `GEMINI_API_KEY` — for Gemini 2.5 Flash (optional)
+     - At least one key is required. Set both to enable switching.
 5. Deploy!
 
 Your backend URL: `https://preza-backend.onrender.com`
@@ -140,13 +200,13 @@ Upload `preza-extension.zip` to Chrome Web Store!
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 preza/
 ├── backend/                # Express.js API server
 │   ├── server.js           # Express server & API routes
-│   ├── prompts.js          # Gemini AI prompts
+│   ├── prompts.js          # GPT-4o mini prompts
 │   ├── imageService.js     # Pexels image search
 │   ├── ppt-templates/      # PowerPoint template pipeline
 │   │   ├── generate.py     # Python PPTX renderer (python-pptx)
@@ -163,7 +223,6 @@ preza/
 │   │   └── i18n/           # Translations
 │   ├── public/
 │   │   └── manifest.json   # Extension manifest
-│   └── standalone.html     # Browser test mode
 ├── docs/                   # Project documentation
 └── render.yaml             # Render deployment config
 ```
@@ -181,7 +240,9 @@ preza/
 
 ### Backend
 - Node.js + Express
-- Google Gemini 1.5 Flash
+- OpenAI GPT-4o mini (default) / Google Gemini 2.5 Flash (alternative)
+  - Switch by setting `aiProvider: "openai"` or `aiProvider: "gemini"` in the request body
+  - Requires `OPENAI_API_KEY` and/or `GEMINI_API_KEY` in backend `.env`
 - Python + python-pptx (PPTX template rendering)
 - Pexels API (stock images)
 - MongoDB (rate limiting & usage tracking)
@@ -200,25 +261,9 @@ preza/
 
 ## 🔒 Rate Limits
 
-- **5 presentations per hour** per installation
-- **20 presentations per day** per installation
+- **10 presentations per hour** per installation
+- **20 presentations per month** per installation
 - Tracked by Installation ID + IP address
-
-Fair usage ensures quality service for everyone!
-
----
-
-## 🌍 Supported Languages
-
-- 🇬🇧 English
-- 🇷🇺 Russian
-- 🇪🇸 Spanish
-- 🇩🇪 German
-- 🇫🇷 French
-- 🇨🇳 Chinese
-- 🇯🇵 Japanese
-
-Auto-detected from browser settings!
 
 ---
 
@@ -240,13 +285,13 @@ First request after 15 minutes of inactivity takes ~30 seconds. Upgrade to paid 
 
 ## 📝 License
 
-MIT License - feel free to use and modify!
+MIT License
 
 ---
 
 ## 🙏 Credits
 
-- Google Gemini AI for content generation
+- Google Gemini and GPT AI for content generation
 - python-pptx for PowerPoint template rendering
 - Mammoth.js for DOCX parsing
 - Pexels for stock images
@@ -254,4 +299,4 @@ MIT License - feel free to use and modify!
 
 ---
 
-**Made with ❤️ by the Preza team**
+**Made with ❤️ by the Limbo Tools team**

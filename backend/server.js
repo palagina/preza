@@ -506,12 +506,6 @@ app.get('/api/paywall/bootstrap', async (req, res) => {
 app.post('/api/webhooks/monetize', async (req, res) => {
   try {
     const payload = req.body;
-    
-    // 1. Verify Webhook Signature here (Recommended)
-    // const signature = req.headers['x-monetize-signature'];
-    // if (!verifySignature(JSON.stringify(payload), signature, MONETIZE_WEBHOOK_SECRET)) {
-    //   throw new Error("Invalid signature");
-    // }
 
     console.log('[Webhook] Received Monetize event:', payload.type || payload.event);
 

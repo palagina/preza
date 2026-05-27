@@ -213,11 +213,8 @@ function App() {
         if (parsedDocument.text && documentFiles.includes(file.name)) {
           const MAX_DOC_CHARS = 45000;
           let docText = parsedDocument.text;
-          console.log(`[DOCX] Extracted from "${file.name}": ${docText.length} chars`);
-          console.log(`[DOCX] Preview (first 500 chars): ${docText.substring(0, 500)}`);
           if (docText.length > MAX_DOC_CHARS) {
             docText = docText.substring(0, MAX_DOC_CHARS) + `\n\n[Document truncated: showing first ${MAX_DOC_CHARS.toLocaleString()} of ${parsedDocument.text.length.toLocaleString()} characters]`;
-            console.warn(`[DOCX] "${file.name}" text truncated from ${parsedDocument.text.length} to ${MAX_DOC_CHARS} chars`);
           }
           docSections += `\n\n--- Document: ${file.name} ---\n${docText}`;
         }

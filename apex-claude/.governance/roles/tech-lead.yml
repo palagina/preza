@@ -1,7 +1,0 @@
-# Tech Lead Role Configuration
-role: tech-lead
-modules: [core-policies, development-workflow, phase-workflow, testing-quality, security-controls, integration-patterns, process-improvement]
-personas: [architect, developer]
-secondary_personas: [contrarian, quality-engineer, improvement-engineer]
-phase_ownership: [all]
-sdlc_loops: [all]

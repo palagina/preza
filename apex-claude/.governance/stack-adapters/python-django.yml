@@ -1,9 +1,0 @@
-# Python + Django Stack Adapter
-stack: python-django
-languages: [python]
-frameworks: [django, django-rest-framework]
-testing: [pytest, factory-boy]
-build: [pip, poetry]
-coverage_tool: coverage.py
-lint: [ruff, mypy]
-ci: [github-actions]
