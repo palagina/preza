@@ -13,11 +13,11 @@ export async function generateWithOpenAI({ openai, systemPrompt, userPrompt, mod
   while (retries <= maxRetries) {
     try {
       // Use the Responses API (supports gpt-5.x and all current models)
+      // json_object format is deprecated on gpt-5.x; the system prompt enforces JSON output
       const response = await openai.responses.create({
         model,
         instructions: systemPrompt,
         input: userPrompt,
-        text: { format: { type: 'json_object' } },
         temperature: opts.temperature ?? 0.9,
         top_p: opts.top_p ?? 0.95,
         max_output_tokens: opts.max_tokens ?? 4096,
