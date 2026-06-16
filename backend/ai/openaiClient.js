@@ -12,19 +12,18 @@ export async function generateWithOpenAI({ openai, systemPrompt, userPrompt, mod
   let retries = 0;
   while (retries <= maxRetries) {
     try {
-      const completion = await openai.chat.completions.create({
+      // Use the Responses API (supports gpt-5.x and all current models)
+      const response = await openai.responses.create({
         model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt }
-        ],
-        response_format: { type: 'json_object' },
+        instructions: systemPrompt,
+        input: userPrompt,
+        text: { format: { type: 'json_object' } },
         temperature: opts.temperature ?? 0.9,
         top_p: opts.top_p ?? 0.95,
-        max_tokens: opts.max_tokens ?? 4096,
+        max_output_tokens: opts.max_tokens ?? 4096,
       });
 
-      const generatedText = completion?.choices?.[0]?.message?.content;
+      const generatedText = response?.output_text;
       if (!generatedText || typeof generatedText !== 'string') {
         throw new Error('OpenAI returned empty content');
       }
