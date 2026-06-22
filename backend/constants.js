@@ -19,7 +19,7 @@ export const DIVERSITY_EXTRACT_NUMBER_RE = /\$?\d[\d,]*(?:\.\d+)?[KMB]?%?|\d+%|[
 // ─── AI models ────────────────────────────────────────────────────────────────
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-export const DEFAULT_OPENAI_MODEL = 'gpt-5.4-mini';
+export const DEFAULT_OPENAI_MODEL = 'gpt-4.1-mini';
 
 // ─── Rate limits ──────────────────────────────────────────────────────────────
 

@@ -1120,7 +1120,7 @@ app.post('/api/generate', async (req, res) => {
   }
 
   // Optional AI provider/model override for testing
-  let aiProvider = typeof req.body.aiProvider === 'string' ? req.body.aiProvider.trim().toLowerCase() : 'openai';
+  let aiProvider = typeof req.body.aiProvider === 'string' ? req.body.aiProvider.trim().toLowerCase() : 'gemini';
   if (!['openai', 'gemini'].includes(aiProvider)) {
     return res.status(400).json({ error: 'aiProvider must be one of: openai, gemini' });
   }
