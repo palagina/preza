@@ -17,6 +17,7 @@ const PORT = process.env.PORT || 4000;
 const mongoClient = new MongoClient(process.env.MONGODB_URI);
 let presentationsCollection;
 let statsCollection;
+let eventsCollection;
 
 async function connectMongo() {
   try {
@@ -24,6 +25,7 @@ async function connectMongo() {
     const db = mongoClient.db('preza');
     presentationsCollection = db.collection('presentations');
     statsCollection = db.collection('daily_stats');
+    eventsCollection = db.collection('user_events');
     console.log('✅ Connected to MongoDB');
   } catch (error) {
     console.error('❌ MongoDB connection failed:', error.message);
@@ -236,43 +238,57 @@ app.get('/api/presentations/:id', async (req, res) => {
   }
 });
 
-// API: Download presentation as file
-app.get('/api/presentations/:id/download', async (req, res) => {
+// API: Last 100 active users with their recent action timelines
+app.get('/api/user-events', async (req, res) => {
   try {
-    const { id } = req.params;
-    const presentation = await presentationsCollection.findOne({ _id: new ObjectId(id) });
-    
-    if (!presentation) {
-      return res.status(404).json({ success: false, error: 'Presentation not found' });
+    if (!eventsCollection) {
+      return res.status(503).json({ success: false, error: 'Events database not available' });
     }
-    
-    // Decode base64 to binary
-    const buffer = Buffer.from(presentation.fileData, 'base64');
-    
-    // Aggressive filename sanitization to prevent header errors
-    // Replace problematic Unicode characters (fancy quotes, etc.)
-    const sanitizedFileName = (presentation.fileName || 'presentation.pptx')
-      .replace(/[\u201C\u201D\u201E\u201F\u2033\u2036]/g, '') // Remove fancy quotes (", ", „, ‟, ″, ‶)
-      .replace(/[\u2018\u2019\u201A\u201B]/g, '') // Remove fancy single quotes (', ', ‚, ‛)
-      .replace(/[\x00-\x1F\x7F]/g, '') // Remove control characters
-      .replace(/[<>:"|?*\\\/]/g, '_') // Replace unsafe filesystem chars
-      .replace(/["'`]/g, '') // Remove all regular quote characters
-      .replace(/\s+/g, ' ') // Normalize whitespace
-      .trim()
-      .substring(0, 200) || 'presentation.pptx'; // Fallback if empty after sanitization
-    
-    // Properly encode for RFC 5987 (UTF-8 encoding in headers)
-    const encodedFileName = encodeURIComponent(sanitizedFileName)
-      .replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-    
-    // Set headers for file download (use only filename* for UTF-8 support)
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
-    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodedFileName}`);
-    res.setHeader('Content-Length', buffer.length);
-    
-    res.send(buffer);
+
+    // Group all events by user id so every action a user took ends up in a
+    // single bucket. Events are collected in chronological order (oldest first)
+    // so each user's card reads as a flow from first action to last.
+    const users = await eventsCollection
+      .aggregate([
+        { $sort: { createdAt: 1 } },
+        {
+          $group: {
+            _id: '$installationId',
+            firstSeen: { $first: '$createdAt' },
+            lastSeen: { $last: '$createdAt' },
+            totalEvents: { $sum: 1 },
+            uninstalled: {
+              $max: { $cond: [{ $eq: ['$event', 'uninstalled'] }, 1, 0] },
+            },
+            // All events for the user, in chronological order (oldest -> newest)
+            events: {
+              $push: {
+                event: '$event',
+                metadata: '$metadata',
+                createdAt: '$createdAt',
+              },
+            },
+          },
+        },
+        { $sort: { lastSeen: -1 } },
+        { $limit: 300 },
+        {
+          $project: {
+            _id: 0,
+            installationId: '$_id',
+            lastSeen: 1,
+            firstSeen: 1,
+            totalEvents: 1,
+            uninstalled: { $eq: ['$uninstalled', 1] },
+            events: 1,
+          },
+        },
+      ])
+      .toArray();
+
+    res.json({ success: true, users });
   } catch (error) {
-    console.error('Error downloading presentation:', error);
+    console.error('Error fetching user events:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -282,11 +298,11 @@ app.delete('/api/presentations/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const result = await presentationsCollection.deleteOne({ _id: new ObjectId(id) });
-    
+
     if (result.deletedCount === 0) {
       return res.status(404).json({ success: false, error: 'Presentation not found' });
     }
-    
+
     res.json({ success: true, message: 'Presentation deleted' });
   } catch (error) {
     console.error('Error deleting presentation:', error);

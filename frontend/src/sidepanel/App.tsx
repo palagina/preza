@@ -10,7 +10,7 @@ import { AIClient } from '../lib/aiClient';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
-import { PaywallBootstrapConfig, openMonetizePaywall } from '../lib/paywallBootstrap';
+import { trackEvent } from '../lib/analytics';
 
 function App() {
   const { t, i18n } = useTranslation();
@@ -29,7 +29,6 @@ function App() {
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('navy');
-  const [paywallConfig, _setPaywallConfig] = useState<PaywallBootstrapConfig | null>(null);
 
   // Trigger a browser download from a Blob
   const triggerBlobDownload = (blob: Blob, filename: string) => {
@@ -54,6 +53,14 @@ function App() {
       minute: '2-digit'
     });
   };
+
+  // Report that the side panel was opened (once per mount)
+  const appOpenedTracked = useRef(false);
+  useEffect(() => {
+    if (appOpenedTracked.current) return;
+    appOpenedTracked.current = true;
+    trackEvent('app_opened');
+  }, []);
 
   // Auto-resize textarea based on content
   useEffect(() => {
@@ -121,6 +128,7 @@ function App() {
     }
     
     setFiles(prev => [...prev, ...newFiles]);
+    trackEvent('file_added', { count: newFiles.length });
   };
 
   const handleFileRemove = (index: number) => {
@@ -132,6 +140,7 @@ function App() {
       });
     }
     setFiles(prev => prev.filter((_, i) => i !== index));
+    trackEvent('file_removed');
   };
 
   const handleDismissStatus = () => {
@@ -274,6 +283,7 @@ function App() {
   };
 
   const handleGenerate = async () => {
+    trackEvent('generate_clicked', { template: selectedTemplate });
     // Set a timeout to catch stuck generation
     const timeoutId = setTimeout(() => {
       setStatus({
@@ -310,7 +320,11 @@ function App() {
 
       // Parse files
       const { combinedText, allImages, documentFiles, imageFiles } = await parseUploadedFiles();
-
+      trackEvent('generate_started', {
+        template: selectedTemplate,
+        fileCount: files.length,
+        hasText: inputText.trim().length > 0,
+      });
       // ── Generate via backend template ─────────────────────────────────────
       setStatus({ stage: 'generating', statusKey: 'generating', progress: 40 });
 
@@ -342,6 +356,7 @@ function App() {
         setStatus({ stage: 'generating', statusKey: 'finalizingPresentation', progress: 95 });
         await new Promise(resolve => setTimeout(resolve, 300));
 
+        trackEvent('pptx_downloaded', { template: selectedTemplate });
         triggerBlobDownload(templateResult.blob, templateResult.filename);
 
         // Read the presentation id saved by the backend
@@ -356,6 +371,8 @@ function App() {
         }
         setStatus({ stage: 'downloaded', statusKey: 'downloaded', progress: 100 });
 
+        trackEvent('generate_success', { template: selectedTemplate });
+
         if (!import.meta.env.DEV) {
           setTimeout(() => setShowFeedbackPopup(true), 1500);
         }
@@ -364,6 +381,7 @@ function App() {
     } catch (error) {
       clearTimeout(timeoutId);
       const errorMessage = error instanceof Error ? error.message : 'An error occurred';
+      trackEvent('generate_failed', { reason: errorMessage.slice(0, 120) });
       setStatus({
         stage: 'idle',
         statusKey: 'error',
@@ -395,12 +413,7 @@ function App() {
 
         {/* Presentation Limit Notification */}
         {status.stage === 'idle' && remaining && (
-          // Display the limit popup if hourly limit is hit (and not removed), 
-          // or monthly limit is hit
-          (
-            (remaining.monthly === 0) || 
-            (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
-          ) && (
+          (remaining.monthly === 0 || remaining.hourly === 0) && (
             <div className="bg-red-100 border border-red-300 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm font-semibold flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <svg className="w-5 h-5 text-red-500 min-w-max" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z" /></svg>
@@ -410,15 +423,6 @@ function App() {
                   <span>{t('alerts.hourlyLimit')}</span>
                 )}
               </div>
-              
-              {remaining.monthly === 0 && paywallConfig?.enabled && (
-                <button
-                  onClick={() => openMonetizePaywall(paywallConfig)}
-                  className="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded text-sm whitespace-nowrap transition-colors"
-                >
-                  Upgrade to Premium
-                </button>
-              )}
             </div>
           )
         )}
@@ -523,30 +527,18 @@ function App() {
             {/* Generate Button */}
             <div className="relative group">
               <button
-                onClick={() => {
-                  // Trigger paywall if config is enabled and monthly limit is empty
-                  if (remaining && remaining.monthly === 0 && paywallConfig?.enabled) {
-                    openMonetizePaywall(paywallConfig);
-                    return;
-                  }
-                  handleGenerate();
-                }}
+                onClick={handleGenerate}
                 disabled={
                   ['parsing', 'analyzing', 'generating'].includes(status.stage) ||
                   (!inputText.trim() && !files.some(f => /\.(docx?|pdf|txt)$/i.test(f.name))) ||
-                  !!(remaining && (
-                    (remaining.monthly === 0 && !paywallConfig?.enabled) ||
-                    (remaining.hourly === 0 && !(paywallConfig?.enabled && paywallConfig.policy.removeHourlyLimit))
-                  ))
+                  !!(remaining && (remaining.monthly === 0 || remaining.hourly === 0))
                 }
                 className="mx-auto block bg-violet-500 hover:bg-violet-600 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold py-2 px-6 rounded-xl transition-all duration-300 shadow-xl hover:shadow-violet-600/50 transform hover:-translate-y-1 min-w-fit whitespace-nowrap w-64 text-center"
               >
                 <span className="text-base">
-                  {remaining && remaining.monthly === 0 && paywallConfig?.enabled 
-                    ? 'Upgrade to Generate' 
-                    : (status.stage === 'idle' || status.stage === 'downloaded') 
-                      ? t('buttons.generate') 
-                      : t('buttons.processing')}
+                  {(status.stage === 'idle' || status.stage === 'downloaded') 
+                    ? t('buttons.generate') 
+                    : t('buttons.processing')}
                 </span>
               </button>
               

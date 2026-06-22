@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { trackEvent } from '../../lib/analytics';
 import type { ProcessingStatus as ProcessingStatusType } from '../../types';
 
 interface ProcessingStatusProps {
@@ -148,6 +149,7 @@ function ProcessingStatus({ status, onDismiss }: ProcessingStatusProps) {
             <button
               type="button"
               onClick={() => {
+                trackEvent('open_downloads_page');
                 if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.create) {
                   chrome.tabs.create({ url: 'chrome://downloads/' });
                 } else if (typeof window !== 'undefined') {

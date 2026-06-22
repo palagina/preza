@@ -1,14 +1,19 @@
 import { useState } from 'react';
 
 import type { TFunction } from 'i18next';
+import { trackEvent } from '../../lib/analytics';
 
 export default function AccordionInstructions({ t }: { t: TFunction }) {
   const [open, setOpen] = useState(false);
+  const handleToggle = () => {
+    if (!open) trackEvent('instructions_expanded');
+    setOpen((v) => !v);
+  };
   return (
     <div className="bg-white/10 rounded-lg border border-white/20">
       <button
         className="w-full flex items-center justify-between px-3 py-2 focus:outline-none text-left"
-        onClick={() => setOpen((v) => !v)}
+        onClick={handleToggle}
         aria-expanded={open}
         aria-controls="instructions-content"
       >

@@ -14,16 +14,22 @@ const totalSizeEl = document.getElementById('totalSize');
 const feedbackFilterCheckbox = document.getElementById('feedbackFilter');
 const statsContent = document.getElementById('statsContent');
 
-// Load presentations and stats on page load
+// Load presentations on page load; stats load lazily when the Usage tab is first opened
 document.addEventListener('DOMContentLoaded', () => {
-  loadPresentations();
+  // Usage tab is active by default — load stats immediately
   loadStats();
 });
 
-// Refresh button
+// Refresh button (presentations tab)
 refreshBtn.addEventListener('click', () => {
   loadPresentations();
 });
+
+// Refresh button (usage/stats tab)
+const refreshStatsBtn = document.getElementById('refreshStatsBtn');
+if (refreshStatsBtn) {
+  refreshStatsBtn.addEventListener('click', () => loadStats());
+}
 
 // Search functionality
 searchInput.addEventListener('input', (e) => {
@@ -208,9 +214,6 @@ function renderPresentations(presentations) {
       <div class="card-header">
         <h3 class="card-title">${escapeHtml(p.fileName)}</h3>
         <div class="card-actions">
-          <button class="btn-small btn-download" onclick="downloadPresentation('${p._id}', '${escapeHtml(p.fileName)}')">
-            ⬇️ Download
-          </button>
           <button class="btn-small btn-delete" onclick="deletePresentation('${p._id}')">
             🗑️ Delete
           </button>
@@ -278,42 +281,6 @@ function renderPresentations(presentations) {
       ` : ''}
     </div>
   `).join('');
-}
-
-// Download presentation
-async function downloadPresentation(id, fileName) {
-  try {
-    const btn = event.target;
-    btn.disabled = true;
-    btn.textContent = '⏳ Downloading...';
-    
-    const response = await fetch(`${API_URL}/api/presentations/${id}/download`);
-    
-    if (!response.ok) {
-      throw new Error('Download failed');
-    }
-    
-    const blob = await response.blob();
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.URL.revokeObjectURL(url);
-    
-    btn.disabled = false;
-    btn.textContent = '✅ Downloaded!';
-    setTimeout(() => {
-      btn.textContent = '⬇️ Download';
-    }, 2000);
-    
-  } catch (error) {
-    alert('Failed to download presentation: ' + error.message);
-    event.target.disabled = false;
-    event.target.textContent = '⬇️ Download';
-  }
 }
 
 // Delete presentation
@@ -388,3 +355,238 @@ function escapeHtml(text) {
   div.textContent = text;
   return div.innerHTML;
 }
+
+// ─── Tab navigation ──────────────────────────────────────────────────────────
+
+const tabButtons = document.querySelectorAll('.tab-btn');
+const tabPanels = document.querySelectorAll('.tab-panel');
+let usersLoaded = false;
+let presentationsLoaded = false;
+
+tabButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const target = btn.getAttribute('data-tab');
+
+    tabButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    tabPanels.forEach((p) => {
+      p.classList.toggle('active', p.id === `tab-${target}`);
+    });
+
+    if (target === 'users' && !usersLoaded) {
+      loadUsers();
+    }
+    if (target === 'presentations' && !presentationsLoaded) {
+      loadPresentations();
+      presentationsLoaded = true;
+    }
+  });
+});
+
+// ─── User actions tab ────────────────────────────────────────────────────────
+
+let allUsers = [];
+let filteredUsers = [];
+let currentPage = 1;
+const PAGE_SIZE = 50;
+
+const usersList = document.getElementById('usersList');
+const usersPagination = document.getElementById('usersPagination');
+const usersLoadingState = document.getElementById('usersLoadingState');
+const usersErrorState = document.getElementById('usersErrorState');
+const usersEmptyState = document.getElementById('usersEmptyState');
+const refreshUsersBtn = document.getElementById('refreshUsersBtn');
+const userSearchInput = document.getElementById('userSearchInput');
+const uninstalledFilter = document.getElementById('uninstalledFilter');
+
+// Friendly labels and icons for each event type
+const EVENT_META = {
+  installed:         { icon: '🟢', label: 'Installed' },
+  app_opened:        { icon: '📂', label: 'Opened side panel' },
+  file_added:        { icon: '📎', label: 'Added file(s)' },
+  file_removed:      { icon: '🗑️', label: 'Removed file' },
+  template_dropdown_opened: { icon: '🎨', label: 'Opened design dropdown' },
+  template_selected: { icon: '🖌️', label: 'Chose design' },
+  language_changed:  { icon: '🌐', label: 'Changed language' },
+  instructions_expanded: { icon: '📖', label: 'Expanded instructions' },
+  generate_clicked:  { icon: '🖱️', label: 'Clicked Generate' },
+  generate_started:  { icon: '⚙️', label: 'Started generation' },
+  generate_success:  { icon: '✅', label: 'Generated presentation' },
+  generate_failed:   { icon: '❌', label: 'Generation failed' },
+  pptx_downloaded:   { icon: '💾', label: 'PPTX file downloaded' },
+  open_downloads_page: { icon: '📥', label: 'Opened Downloads page' },
+  feedback_positive: { icon: '👍', label: 'Positive feedback' },
+  feedback_negative: { icon: '👎', label: 'Negative feedback' },
+  report_submitted:  { icon: '📝', label: 'Submitted report' },
+  review_clicked:    { icon: '⭐', label: 'Clicked rating' },
+  limit_reached:     { icon: '🚫', label: 'Hit usage limit' },
+  uninstalled:       { icon: '🔴', label: 'Uninstalled' },
+};
+
+if (refreshUsersBtn) {
+  refreshUsersBtn.addEventListener('click', () => loadUsers());
+}
+
+if (userSearchInput) {
+  userSearchInput.addEventListener('input', () => applyUserFilters());
+}
+
+if (uninstalledFilter) {
+  uninstalledFilter.addEventListener('change', () => applyUserFilters());
+}
+
+function applyUserFilters() {
+  const query = (userSearchInput?.value || '').toLowerCase();
+  const onlyUninstalled = uninstalledFilter?.checked;
+  filteredUsers = allUsers.filter((u) =>
+    u.installationId.toLowerCase().includes(query)
+  );
+  if (onlyUninstalled) {
+    filteredUsers = filteredUsers.filter((u) => u.uninstalled);
+  }
+  currentPage = 1; // reset to first page on filter change
+  renderUsersPage();
+}
+
+function renderUsersPage() {
+  const total = filteredUsers.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageUsers = filteredUsers.slice(start, start + PAGE_SIZE);
+
+  renderUsers(pageUsers, total, totalPages);
+}
+
+async function loadUsers() {
+  try {
+    usersLoadingState.style.display = 'block';
+    usersErrorState.style.display = 'none';
+    usersEmptyState.style.display = 'none';
+    usersList.innerHTML = '';
+
+    const response = await fetch(`${API_URL}/api/user-events`);
+    const data = await response.json();
+
+    if (!data.success) {
+      throw new Error(data.error || 'Failed to load user events');
+    }
+
+    usersLoaded = true;
+    allUsers = data.users || [];
+
+    usersLoadingState.style.display = 'none';
+
+    if (allUsers.length === 0) {
+      usersEmptyState.style.display = 'block';
+    } else {
+      currentPage = 1;
+      applyUserFilters();
+    }
+  } catch (error) {
+    usersLoadingState.style.display = 'none';
+    usersErrorState.style.display = 'block';
+    usersErrorState.querySelector('.error-message').textContent = `Error: ${error.message}`;
+  }
+}
+
+function renderMetaSummary(metadata) {
+  if (!metadata || typeof metadata !== 'object') return '';
+  const parts = Object.entries(metadata)
+    .filter(([, v]) => v !== '' && v !== null && v !== undefined)
+    .map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(String(v))}`);
+  if (parts.length === 0) return '';
+  return `<span class="event-meta">${parts.join(' · ')}</span>`;
+}
+
+const EVENTS_PREVIEW = 20; // events shown before "show all" toggle
+
+function renderEventTimeline(events) {
+  const all = events || [];
+  const preview = all.slice(0, EVENTS_PREVIEW);
+  const rest = all.slice(EVENTS_PREVIEW);
+
+  // `startIndex` keeps the step numbering continuous across preview + hidden rows
+  const renderRows = (list, startIndex = 0) =>
+    list.map((e, i) => {
+      const meta = EVENT_META[e.event] || { icon: '•', label: e.event };
+      const step = startIndex + i + 1;
+      return `
+        <li class="event-row">
+          <span class="event-step">${step}</span>
+          <span class="event-icon">${meta.icon}</span>
+          <span class="event-label">${escapeHtml(meta.label)}</span>
+          ${renderMetaSummary(e.metadata)}
+          <span class="event-time">${formatDate(e.createdAt)}</span>
+        </li>`;
+    }).join('');
+
+  const hiddenHtml = rest.length > 0
+    ? `<li class="event-row-more" data-count="${rest.length}">
+         <button class="show-more-btn">▼ Show ${rest.length} more step${rest.length !== 1 ? 's' : ''}</button>
+         <ul class="event-timeline-hidden" style="display:none;">${renderRows(rest, EVENTS_PREVIEW)}</ul>
+       </li>`
+    : '';
+
+  return renderRows(preview, 0) + hiddenHtml;
+}
+
+function renderUsers(users, total = users.length, totalPages = 1) {
+  if (users.length === 0) {
+    usersList.innerHTML = '<p class="no-results">No users match your filters.</p>';
+    if (usersPagination) usersPagination.style.display = 'none';
+    return;
+  }
+
+  // Pagination bar
+  if (usersPagination) {
+    const showing = `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, total)} of ${total} user${total !== 1 ? 's' : ''}`;
+    usersPagination.style.display = totalPages > 1 ? 'flex' : 'none';
+    usersPagination.innerHTML = `
+      <button class="page-btn" id="pagePrev" ${currentPage <= 1 ? 'disabled' : ''}>← Prev</button>
+      <span class="page-info">Page ${currentPage} of ${totalPages} &nbsp;·&nbsp; ${showing}</span>
+      <button class="page-btn" id="pageNext" ${currentPage >= totalPages ? 'disabled' : ''}>Next →</button>
+    `;
+    document.getElementById('pagePrev')?.addEventListener('click', () => {
+      if (currentPage > 1) { currentPage--; renderUsersPage(); }
+    });
+    document.getElementById('pageNext')?.addEventListener('click', () => {
+      if (currentPage < totalPages) { currentPage++; renderUsersPage(); }
+    });
+  }
+
+  usersList.innerHTML = users
+    .map((u) => {
+      const shortId = escapeHtml(u.installationId);
+      return `
+        <div class="user-card ${u.uninstalled ? 'user-uninstalled' : ''}">
+          <div class="user-header">
+            <div class="user-id" title="${shortId}">👤 ${shortId}</div>
+            <div class="user-badges">
+              ${u.uninstalled ? '<span class="badge badge-uninstalled">Uninstalled</span>' : '<span class="badge badge-active">Active</span>'}
+              <span class="badge badge-count">${u.totalEvents} event${u.totalEvents !== 1 ? 's' : ''}</span>
+            </div>
+          </div>
+          <div class="user-sub">
+            Flow: ${formatDate(u.firstSeen)} → ${formatDate(u.lastSeen)} · ${u.totalEvents} step${u.totalEvents !== 1 ? 's' : ''}
+          </div>
+          <ul class="event-timeline">${renderEventTimeline(u.events)}</ul>
+        </div>`;
+    })
+    .join('');
+
+  // Wire "show more" toggles
+  usersList.querySelectorAll('.show-more-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const li = btn.closest('.event-row-more');
+      const hidden = li.querySelector('.event-timeline-hidden');
+      const isOpen = hidden.style.display !== 'none';
+      hidden.style.display = isOpen ? 'none' : 'block';
+      const count = li.dataset.count;
+      btn.textContent = isOpen
+        ? `▼ Show ${count} more step${count !== '1' ? 's' : ''}`
+        : `▲ Hide ${count} step${count !== '1' ? 's' : ''}`;
+    });
+  });
+}
+

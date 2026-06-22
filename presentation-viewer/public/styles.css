@@ -103,6 +103,28 @@ h1 {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
 }
 
+.stats-panel-full {
+  background: #f9fafb;
+  border-radius: 12px;
+  border: 2px solid #e0e0e0;
+  padding: 20px 24px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.stats-panel-full .stats-panel-content {
+  column-count: 2;
+  column-gap: 32px;
+}
+
+.stats-panel-full .stats-week {
+  break-inside: avoid;
+  margin-bottom: 20px;
+}
+
+.stats-panel-full .stats-summary {
+  column-span: all;
+}
+
 .stats-panel-title {
   font-size: 1.1rem;
   font-weight: 700;
@@ -568,4 +590,253 @@ details[open] .input-text-summary::before {
   .content-layout {
     flex-direction: column;
   }
+
+  .stats-panel-full .stats-panel-content {
+    column-count: 1;
+  }
+}
+
+/* ─── Tabs ──────────────────────────────────────────────────────────────── */
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 28px;
+  border-bottom: 2px solid #eef0f5;
+}
+
+.tab-btn {
+  background: none;
+  border: none;
+  padding: 12px 20px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #888;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.tab-btn:hover {
+  color: #555;
+}
+
+.tab-btn.active {
+  color: #764ba2;
+  border-bottom-color: #764ba2;
+}
+
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: block;
+}
+
+/* ─── User actions ──────────────────────────────────────────────────────── */
+
+.users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.user-card {
+  border: 1px solid #e7e9f0;
+  border-radius: 12px;
+  padding: 18px 20px;
+  background: #fbfbfe;
+  transition: box-shadow 0.2s;
+}
+
+.user-card:hover {
+  box-shadow: 0 6px 18px rgba(118, 75, 162, 0.12);
+}
+
+.user-uninstalled {
+  border-color: #f3c2c2;
+  background: #fdf6f6;
+}
+
+.user-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.user-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #444;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+  white-space: nowrap;
+}
+
+.user-badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge-active {
+  background: #e3f6ec;
+  color: #1e8e52;
+}
+
+.badge-uninstalled {
+  background: #fbe3e3;
+  color: #c0392b;
+}
+
+.badge-count {
+  background: #eee6f6;
+  color: #764ba2;
+}
+
+.user-sub {
+  font-size: 0.78rem;
+  color: #999;
+  margin: 6px 0 12px;
+}
+
+.event-timeline {
+  list-style: none;
+  border-top: 1px dashed #e7e9f0;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.event-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: #444;
+}
+
+.event-step {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #eee6f6;
+  color: #764ba2;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 50%;
+}
+
+.event-icon {
+  width: 18px;
+  text-align: center;
+}
+
+.event-label {
+  font-weight: 600;
+}
+
+.event-meta {
+  color: #888;
+  font-size: 0.78rem;
+}
+
+.event-time {
+  margin-left: auto;
+  color: #aaa;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.no-results {
+  text-align: center;
+  color: #999;
+  padding: 30px;
+}
+
+
+/* ── Pagination ─────────────────────────────────────────────────── */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px 0 8px;
+  flex-wrap: wrap;
+}
+
+.page-btn {
+  padding: 8px 18px;
+  border: 1.5px solid #764ba2;
+  border-radius: 8px;
+  background: #fff;
+  color: #764ba2;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.page-btn:hover:not(:disabled) {
+  background: #764ba2;
+  color: #fff;
+}
+
+.page-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.page-info {
+  font-size: 0.85rem;
+  color: #666;
+  white-space: nowrap;
+}
+
+/* ── Show-more events toggle ─────────────────────────────────────── */
+.event-row-more {
+  list-style: none;
+  padding-top: 4px;
+}
+
+.show-more-btn {
+  background: none;
+  border: none;
+  color: #764ba2;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.show-more-btn:hover {
+  color: #5a3680;
+}
+
+.event-timeline-hidden {
+  list-style: none;
+  padding: 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }

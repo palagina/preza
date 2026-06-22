@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getOrCreateInstallationId, fetchLimitsFromBackend } from '../limitsUtil';
+import { getOrCreateInstallationId, fetchLimitsFromBackend, _resetInstallationIdCache } from '../limitsUtil';
 
 // Mock fetch
 global.fetch = vi.fn();
@@ -7,6 +7,7 @@ global.fetch = vi.fn();
 describe('limitsUtil', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    _resetInstallationIdCache();
     vi.stubGlobal('chrome', {
       storage: {
         local: {

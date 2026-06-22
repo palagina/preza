@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import Rating from './Rating';
 import { BACKEND_URL } from '../../lib/config';
+import { trackEvent } from '../../lib/analytics';
 
 interface FeedbackPopupProps {
   presentationId: string | null;
@@ -59,6 +60,7 @@ export default function FeedbackPopup({ presentationId, onClose, onStarClick, us
     }
 
     setIsSubmitting(true);
+    trackEvent('feedback_positive');
     try {
       // Send userHappy: true to backend
       await fetch(`${BACKEND_URL}/api/presentations/${presentationId}/feedback`, {
@@ -96,6 +98,7 @@ export default function FeedbackPopup({ presentationId, onClose, onStarClick, us
     }
 
     setIsSubmitting(true);
+    trackEvent('feedback_negative');
     try {
       // Send userHappy: false to backend
       await fetch(`${BACKEND_URL}/api/presentations/${presentationId}/feedback`, {
@@ -119,6 +122,7 @@ export default function FeedbackPopup({ presentationId, onClose, onStarClick, us
     if (!presentationId || !reportText.trim()) return;
 
     setIsSubmitting(true);
+    trackEvent('report_submitted');
     try {
       await fetch(`${BACKEND_URL}/api/presentations/${presentationId}/feedback`, {
         method: 'PATCH',

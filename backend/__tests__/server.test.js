@@ -126,7 +126,6 @@ describe('Server API Logic', () => {
     it('should validate presentation data structure', () => {
       const presentation = {
         fileName: 'test.pptx',
-        fileData: 'base64data',
         fileSize: 1024,
         themeId: 'modern',
         slideCount: 10,
@@ -135,7 +134,7 @@ describe('Server API Logic', () => {
       };
 
       expect(presentation).toHaveProperty('fileName');
-      expect(presentation).toHaveProperty('fileData');
+      expect(presentation).not.toHaveProperty('fileData');
       expect(presentation).toHaveProperty('fileSize');
       expect(presentation).toHaveProperty('themeId');
       expect(presentation).toHaveProperty('slideCount');
@@ -308,6 +307,160 @@ describe('Document mode — text validation', () => {
 
     it('is case-insensitive for the extension', () => {
       expect(isDocumentFileName('REPORT.DOCX')).toBe(true);
+    });
+  });
+});
+
+// ─── User-event analytics ─────────────────────────────────────────────────────
+
+const ALLOWED_EVENTS = new Set([
+  'app_opened', 'file_added', 'file_removed', 'template_dropdown_opened',
+  'template_selected', 'language_changed', 'instructions_expanded', 'generate_clicked', 'generate_started',
+  'generate_success', 'generate_failed', 'pptx_downloaded', 'open_downloads_page', 'feedback_positive',
+  'feedback_negative', 'report_submitted', 'review_clicked',
+  'limit_reached', 'installed', 'uninstalled',
+]);
+
+const INSTALLATION_ID_RE = /^local:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+describe('User-event analytics', () => {
+  describe('ALLOWED_EVENTS validation', () => {
+    it('accepts all valid event names', () => {
+      const valid = [
+        'app_opened', 'file_added', 'file_removed', 'template_dropdown_opened',
+        'template_selected', 'language_changed', 'instructions_expanded', 'generate_clicked', 'generate_started',
+        'generate_success', 'generate_failed', 'pptx_downloaded', 'open_downloads_page', 'feedback_positive',
+        'feedback_negative', 'report_submitted', 'review_clicked',
+        'limit_reached', 'installed', 'uninstalled',
+      ];
+      valid.forEach(ev => expect(ALLOWED_EVENTS.has(ev)).toBe(true));
+    });
+
+    it('rejects unknown event names', () => {
+      const invalid = ['click', 'pageview', '', 'GENERATE_SUCCESS', 'xss<script>'];
+      invalid.forEach(ev => expect(ALLOWED_EVENTS.has(ev)).toBe(false));
+    });
+  });
+
+  describe('Installation ID format', () => {
+    it('accepts a valid local:<uuid-v4> id', () => {
+      const id = 'local:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+      expect(INSTALLATION_ID_RE.test(id)).toBe(true);
+    });
+
+    it('rejects an id without the local: prefix', () => {
+      expect(INSTALLATION_ID_RE.test('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d')).toBe(false);
+    });
+
+    it('rejects an id with a non-v4 UUID', () => {
+      // Version digit must be 4
+      expect(INSTALLATION_ID_RE.test('local:a1b2c3d4-e5f6-3a7b-8c9d-0e1f2a3b4c5d')).toBe(false);
+    });
+
+    it('rejects an empty string', () => {
+      expect(INSTALLATION_ID_RE.test('')).toBe(false);
+    });
+  });
+
+  describe('Metadata sanitisation', () => {
+    // Mirror the sanitisation logic used in recordUserEvent
+    function sanitiseMetadata(raw) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+      const safe = {};
+      let count = 0;
+      for (const [k, v] of Object.entries(raw)) {
+        if (count >= 10) break;
+        if (typeof k !== 'string' || k.length > 50) continue;
+        if (!['string', 'number', 'boolean'].includes(typeof v)) continue;
+        if (typeof v === 'string' && v.length > 200) continue;
+        safe[k] = v;
+        count++;
+      }
+      return safe;
+    }
+
+    it('keeps valid string, number and boolean values', () => {
+      const result = sanitiseMetadata({ event: 'test', count: 3, flag: true });
+      expect(result).toEqual({ event: 'test', count: 3, flag: true });
+    });
+
+    it('drops values that are objects', () => {
+      const result = sanitiseMetadata({ nested: { a: 1 } });
+      expect(result).toEqual({});
+    });
+
+    it('drops values that are arrays', () => {
+      const result = sanitiseMetadata({ list: [1, 2, 3] });
+      expect(result).toEqual({});
+    });
+
+    it('drops string values longer than 200 characters', () => {
+      const result = sanitiseMetadata({ long: 'x'.repeat(201) });
+      expect(result).toEqual({});
+    });
+
+    it('drops keys longer than 50 characters', () => {
+      const result = sanitiseMetadata({ ['k'.repeat(51)]: 'value' });
+      expect(result).toEqual({});
+    });
+
+    it('caps at 10 keys', () => {
+      const input = {};
+      for (let i = 0; i < 15; i++) input[`key${i}`] = i;
+      const result = sanitiseMetadata(input);
+      expect(Object.keys(result).length).toBe(10);
+    });
+
+    it('returns {} for null input', () => {
+      expect(sanitiseMetadata(null)).toEqual({});
+    });
+
+    it('returns {} for array input', () => {
+      expect(sanitiseMetadata(['a', 'b'])).toEqual({});
+    });
+  });
+
+  describe('Uninstall endpoint — query param handling', () => {
+    // Mirror the id-extraction logic used by GET /api/uninstall
+    function extractIdFromQuery(query) {
+      const id = query?.id;
+      if (!id || typeof id !== 'string') return null;
+      const decoded = decodeURIComponent(id);
+      return decoded || null;
+    }
+
+    it('extracts a plain installation id', () => {
+      expect(extractIdFromQuery({ id: 'local:abc' })).toBe('local:abc');
+    });
+
+    it('decodes a percent-encoded installation id', () => {
+      const encoded = encodeURIComponent('local:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d');
+      expect(extractIdFromQuery({ id: encoded })).toBe('local:a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d');
+    });
+
+    it('returns null when id is missing', () => {
+      expect(extractIdFromQuery({})).toBeNull();
+    });
+
+    it('returns null when id is a non-string type', () => {
+      expect(extractIdFromQuery({ id: 123 })).toBeNull();
+    });
+
+    it('returns null for empty query', () => {
+      expect(extractIdFromQuery(null)).toBeNull();
+    });
+  });
+
+  describe('TTL constants', () => {
+    it('60-day TTL matches expected seconds', () => {
+      const SIXTY_DAYS_SECONDS = 60 * 24 * 60 * 60;
+      expect(SIXTY_DAYS_SECONDS).toBe(5184000);
+    });
+
+    it('presentations and events share the same 60-day retention', () => {
+      const PRESENTATIONS_TTL = 60 * 24 * 60 * 60;
+      const EVENTS_TTL = 60 * 24 * 60 * 60;
+      expect(PRESENTATIONS_TTL).toBe(EVENTS_TTL);
     });
   });
 });

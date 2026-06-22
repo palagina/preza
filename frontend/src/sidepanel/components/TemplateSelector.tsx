@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { trackEvent } from '../../lib/analytics';
 
 import navySlide1 from '../../assets/theme-thumbnails/navy/1.png';
 import navySlide2 from '../../assets/theme-thumbnails/navy/2.png';
@@ -148,8 +149,17 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
   }, [isOpen]);
 
   const handleSelect = (id: string) => {
+    trackEvent('template_selected', { template: id });
     onTemplateChange(id);
     setIsOpen(false);
+  };
+
+  const handleToggle = () => {
+    const next = !isOpen;
+    if (next) {
+      trackEvent('template_dropdown_opened');
+    }
+    setIsOpen(next);
   };
 
   const PREVIEW_W = 320;
@@ -183,7 +193,7 @@ export const TemplateSelector: React.FC<TemplateSelectorProps> = ({
     >
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={handleToggle}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         className="w-full border-2 border-gray-300 rounded-lg p-3 bg-white hover:border-gray-400 transition-all flex items-center justify-between"

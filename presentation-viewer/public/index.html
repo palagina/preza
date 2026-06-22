@@ -13,6 +13,25 @@
       <p class="subtitle">View and download presentations stored in MongoDB</p>
     </header>
 
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="usage">📈 Usage</button>
+      <button class="tab-btn" data-tab="presentations">📑 Presentations</button>
+      <button class="tab-btn" data-tab="users">👥 User Actions</button>
+    </nav>
+
+    <section id="tab-usage" class="tab-panel active">
+      <div class="actions">
+        <button id="refreshStatsBtn" class="btn btn-primary">🔄 Refresh</button>
+      </div>
+      <div class="stats-panel stats-panel-full">
+        <h2 class="stats-panel-title">Usage (last 60 days)</h2>
+        <div id="statsContent" class="stats-panel-content">
+          Loading stats...
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-presentations" class="tab-panel">
     <div class="stats">
       <div class="stat-card">
         <span class="stat-label">Total Presentations</span>
@@ -33,35 +52,52 @@
       </label>
     </div>
 
-    <div class="content-layout">
-      <div class="content-main">
-        <div id="loadingState" class="loading">
-          <div class="spinner"></div>
-          <p>Loading presentations...</p>
-        </div>
+    <div id="loadingState" class="loading">
+      <div class="spinner"></div>
+      <p>Loading presentations...</p>
+    </div>
 
-        <div id="errorState" class="error-state" style="display: none;">
-          <p class="error-message"></p>
-        </div>
+    <div id="errorState" class="error-state" style="display: none;">
+      <p class="error-message"></p>
+    </div>
 
-        <div id="emptyState" class="empty-state" style="display: none;">
-          <div class="empty-icon">📭</div>
-          <h2>No Presentations Found</h2>
-          <p>Generate a presentation using the Chrome extension to see it here.</p>
-        </div>
+    <div id="emptyState" class="empty-state" style="display: none;">
+      <div class="empty-icon">📭</div>
+      <h2>No Presentations Found</h2>
+      <p>Generate a presentation using the Chrome extension to see it here.</p>
+    </div>
 
-        <div id="presentationsList" class="presentations-list"></div>
+    <div id="presentationsList" class="presentations-list"></div>
+    </section>
+
+    <section id="tab-users" class="tab-panel">
+      <div class="actions">
+        <button id="refreshUsersBtn" class="btn btn-primary">🔄 Refresh</button>
+        <input type="text" id="userSearchInput" placeholder="🔍 Search by installation id..." />
+        <label class="filter-toggle">
+          <input type="checkbox" id="uninstalledFilter" />
+          <span>Show uninstalled users only</span>
+        </label>
       </div>
 
-      <aside class="content-sidebar">
-        <div class="stats-panel">
-          <h2 class="stats-panel-title">Usage (last 60 days)</h2>
-          <div id="statsContent" class="stats-panel-content">
-            Loading stats...
-          </div>
-        </div>
-      </aside>
-    </div>
+      <div id="usersLoadingState" class="loading">
+        <div class="spinner"></div>
+        <p>Loading user actions...</p>
+      </div>
+
+      <div id="usersErrorState" class="error-state" style="display: none;">
+        <p class="error-message"></p>
+      </div>
+
+      <div id="usersEmptyState" class="empty-state" style="display: none;">
+        <div class="empty-icon">👤</div>
+        <h2>No User Activity Yet</h2>
+        <p>User behaviour events will appear here once the extension reports them.</p>
+      </div>
+
+      <div id="usersList" class="users-list"></div>
+      <div id="usersPagination" class="pagination" style="display:none;"></div>
+    </section>
   </div>
 
   <script src="app.js"></script>

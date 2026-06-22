@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import StarIcon from './StarIcon';
 import { useTranslation } from 'react-i18next';
+import { trackEvent } from '../../lib/analytics';
 
 // Validated external URLs (HTTPS only)
 const feedbackFormUrl = 'https://forms.gle/cDXFui3V3Ephz4bx5';
@@ -43,7 +44,7 @@ export default function Rating({ onStarClick }: RatingProps) {
               aria-label={star < 4 ? `Rate ${star} star${star > 1 ? 's' : ''} - Send feedback` : `Rate ${star} stars - Write a review`}
               onMouseEnter={() => setHovered(star)}
               onMouseLeave={() => setHovered(null)}
-              onClick={() => onStarClick?.()}
+              onClick={() => { trackEvent('review_clicked', { stars: star }); onStarClick?.(); }}
               className=""
             >
               <StarIcon

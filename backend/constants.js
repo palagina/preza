@@ -16,14 +16,6 @@ export const BIG_NUMBER_AUTOFIX_RE = /(\$?\d[\d,]*(?:\.\d+)?%?|\d+%|\$\d+[BMK]?|
 export const DIVERSITY_NUMBER_RE = /\d+%|\$\d+|\d+\$|\d[\d,]*(?:\.\d+)?[KMB]?%?|\d+ (billion|million|thousand|users|customers|companies|year|years|percent)/i;
 export const DIVERSITY_EXTRACT_NUMBER_RE = /\$?\d[\d,]*(?:\.\d+)?[KMB]?%?|\d+%|[\d.]+[BMK]/;
 
-// ─── Monetize config ──────────────────────────────────────────────────────────
-
-export const MONETIZE_ENABLED = process.env.MONETIZE_ENABLED === 'true';
-export const MONETIZE_PROJECT_PUBLIC_KEY = process.env.MONETIZE_PROJECT_PUBLIC_KEY || '';
-export const MONETIZE_PAYWALL_ID = process.env.MONETIZE_PAYWALL_ID || '';
-export const MONETIZE_PAID_OFFER_ID = process.env.MONETIZE_PAID_OFFER_ID || '';
-export const MONETIZE_WEBHOOK_SECRET = process.env.MONETIZE_WEBHOOK_SECRET || '';
-
 // ─── AI models ────────────────────────────────────────────────────────────────
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';

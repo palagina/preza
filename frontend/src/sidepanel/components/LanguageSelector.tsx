@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { trackEvent } from '../../lib/analytics';
 
 const languages = [
   { code: 'en', name: 'English', flag: '🇺🇸' },
@@ -14,6 +15,7 @@ export default function LanguageSelector() {
   const { i18n } = useTranslation();
 
   const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    trackEvent('language_changed', { language: e.target.value });
     i18n.changeLanguage(e.target.value);
   };
 

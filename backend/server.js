@@ -15,11 +15,6 @@ import {
   BIG_NUMBER_AUTOFIX_RE,
   DIVERSITY_NUMBER_RE,
   DIVERSITY_EXTRACT_NUMBER_RE,
-  MONETIZE_ENABLED,
-  MONETIZE_PROJECT_PUBLIC_KEY,
-  MONETIZE_PAYWALL_ID,
-  MONETIZE_PAID_OFFER_ID,
-  MONETIZE_WEBHOOK_SECRET,
   DEFAULT_GEMINI_MODEL,
   DEFAULT_OPENAI_MODEL,
   LIMITS,
@@ -88,6 +83,7 @@ const mongoClient = process.env.MONGODB_URI ? new MongoClient(process.env.MONGOD
 let usersCollection;
 let statsCollection;
 let presentationsCollection;
+let eventsCollection;
 
 async function connectMongo() {
   if (!mongoClient) {
@@ -100,6 +96,7 @@ async function connectMongo() {
     usersCollection = db.collection('users');
     statsCollection = db.collection('daily_stats');
     presentationsCollection = db.collection('presentations');
+    eventsCollection = db.collection('user_events');
     
     // Create unique index on installationId to prevent duplicates
     await usersCollection.createIndex({ installationId: 1 }, { unique: true });
@@ -113,6 +110,25 @@ async function connectMongo() {
       { createdAt: 1 },
       { expireAfterSeconds: 60 * 24 * 60 * 60 }
     );
+    
+    // User behaviour events: index for per-user timelines and a TTL (~60 days)
+    await eventsCollection.createIndex({ installationId: 1, createdAt: -1 });
+    await eventsCollection.createIndex({ createdAt: -1 });
+    const EVENTS_TTL_SECONDS = 60 * 24 * 60 * 60;
+    try {
+      await eventsCollection.createIndex(
+        { createdAt: 1 },
+        { expireAfterSeconds: EVENTS_TTL_SECONDS }
+      );
+    } catch (ttlErr) {
+      // Index already exists with a different TTL (e.g. an older 90-day setting):
+      // update it in place via collMod instead of recreating it.
+      console.warn('[Mongo] Updating user_events TTL via collMod:', ttlErr.message);
+      await db.command({
+        collMod: 'user_events',
+        index: { keyPattern: { createdAt: 1 }, expireAfterSeconds: EVENTS_TTL_SECONDS }
+      });
+    }
     
     // Verify connection
     await db.admin().ping();
@@ -465,104 +481,6 @@ function checkLimitsEndpointRateLimit(ip) {
   return true;
 }
 
-// Paywall bootstrap endpoint (safe to call before full integration)
-app.get('/api/paywall/bootstrap', async (req, res) => {
-  const installationId = req.headers['x-installation-id'];
-  const validInstallationId = installationId && validateInstallationId(installationId);
-
-  const hasMonetizeConfig = Boolean(
-    MONETIZE_PROJECT_PUBLIC_KEY && MONETIZE_PAYWALL_ID && MONETIZE_PAID_OFFER_ID
-  );
-  const paywallEnabled = MONETIZE_ENABLED && hasMonetizeConfig;
-
-  res.json({
-    provider: 'monetize',
-    enabled: paywallEnabled,
-    configured: hasMonetizeConfig,
-    reason: paywallEnabled
-      ? null
-      : (!MONETIZE_ENABLED ? 'feature_disabled' : 'missing_config'),
-    projectPublicKey: paywallEnabled ? MONETIZE_PROJECT_PUBLIC_KEY : '',
-    paywallId: paywallEnabled ? MONETIZE_PAYWALL_ID : '',
-    paidOfferId: paywallEnabled ? MONETIZE_PAID_OFFER_ID : '',
-    policy: {
-      usOnly: true,
-      legacyAlwaysFree: true,
-      removeHourlyLimit: true
-    },
-    session: {
-      hasInstallationId: Boolean(validInstallationId),
-      installIdType: validInstallationId
-        ? String(installationId).split(':')[0]
-        : 'unknown'
-    },
-    readiness: {
-      hasWebhookSecret: Boolean(MONETIZE_WEBHOOK_SECRET)
-    }
-  });
-});
-
-// Monetize Webhook Endpoint (Receives subscription events)
-app.post('/api/webhooks/monetize', async (req, res) => {
-  try {
-    const payload = req.body;
-
-    console.log('[Webhook] Received Monetize event:', payload.type || payload.event);
-
-    if (!payload) return res.status(400).send('No payload attached');
-    if (!usersCollection) return res.status(503).send('Database unavailable');
-
-    // Expected Monetize structure (adjust keys depending on exact SDK docs)
-    const eventType = payload.event || payload.type;
-    const data = payload.data || payload;
-    
-    // Map customer/metadata backwards to our frontend token
-    // For Option A, you MUST pass "installationId" to Monetize during checkout (via metadata or customFields)
-    const installationId = data.metadata?.installationId || data.customFields?.installationId || data.customerId;
-
-    if (!installationId) {
-      console.warn('[Webhook] Missing installationId in payload, skipping user update.');
-      return res.status(200).send('OK'); 
-    }
-
-    if (['subscription.created', 'subscription.renewed', 'payment.success'].includes(eventType)) {
-      if (data.offerId === MONETIZE_PAID_OFFER_ID || data.planId === MONETIZE_PAID_OFFER_ID) {
-        
-        await usersCollection.updateOne(
-          { installationId },
-          { 
-            $set: { 
-              plan: 'paid',
-              subscriptionStatus: 'active',
-              lastMonthlyReset: new Date(),
-              monthlyUsed: 0,
-              hourlyUsed: 0
-            }
-          }
-        );
-        console.log(`[Webhook] User ${installationId} explicitly upgraded to paid.`);
-      }
-    } else if (['subscription.canceled', 'subscription.expired', 'payment.failed'].includes(eventType)) {
-      
-      await usersCollection.updateOne(
-        { installationId },
-        { 
-          $set: { 
-            plan: 'free',
-            subscriptionStatus: 'canceled'
-          }
-        }
-      );
-      console.log(`[Webhook] User ${installationId} downgraded to free.`);
-    }
-
-    res.status(200).send('Webhook processed');
-  } catch (error) {
-    console.error('[Webhook] Monetize parsing error:', error.message);
-    res.status(500).send('Webhook error');
-  }
-});
-
 // Endpoint to get current limits for a user
 app.get('/api/limits', async (req, res) => {
   const ip = req.ip || req.socket.remoteAddress;
@@ -610,8 +528,8 @@ app.get('/api/limits', async (req, res) => {
       return res.json({
         hourlyUsed: 0,
         monthlyUsed: 0,
-        hourlyLeft: user.plan === 'paid' ? 100 : LIMITS.hourly,
-        monthlyLeft: user.plan === 'paid' ? 50 : LIMITS.monthly,
+        hourlyLeft: LIMITS.hourly,
+        monthlyLeft: LIMITS.monthly,
         lastHourlyReset: now,
         lastMonthlyReset: now,
         tracked: true
@@ -643,8 +561,8 @@ app.get('/api/limits', async (req, res) => {
       );
     }
 
-    const currentHourlyLimit = user.plan === 'paid' ? 100 : LIMITS.hourly;
-    const currentMonthlyLimit = user.plan === 'paid' ? 50 : LIMITS.monthly;
+    const currentHourlyLimit = LIMITS.hourly;
+    const currentMonthlyLimit = LIMITS.monthly;
     
     res.json({
       hourlyUsed,
@@ -1078,10 +996,9 @@ app.post('/api/generate', async (req, res) => {
         { upsert: true, returnDocument: 'after' }
       );
       
-      // Determine current limits based on plan
-      const userPlan = user.plan || 'free';
-      const maxHourly = userPlan === 'paid' ? 100 : LIMITS.hourly;
-      const maxMonthly = userPlan === 'paid' ? 50 : LIMITS.monthly;
+      // Determine current limits
+      const maxHourly = LIMITS.hourly;
+      const maxMonthly = LIMITS.monthly;
 
       // If this is a brand new user (first request), use atomic operation
       if (!user.lastRequest) {
@@ -3030,47 +2947,57 @@ app.post('/api/generate', async (req, res) => {
     console.log(`[Template] ✅ PPTX generated in ${elapsed}ms, size=${pptxBuffer.length} bytes`);
 
     if (res.headersSent) return;
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
-    
-    // Use both ASCII filename and RFC 5987 filename* for better compatibility
-    const asciiFilename = presentationData.filename || 'presentation.pptx';
-    const encodedFilename = presentationData.filenameEncoded || 'presentation.pptx';
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`
-    );
-    if (shouldTrack) {
-      res.setHeader('X-Hourly-Left',  String(installationCheck.hourlyLeft));
-      res.setHeader('X-Monthly-Left', String(installationCheck.monthlyLeft));
-    }
 
-    // Save presentation file + metadata to MongoDB
-    if (presentationsCollection) {
-      try {
-        // Build attached files list from document + image names
-        const attachedFiles = [];
-        if (fileName) attachedFiles.push({ name: fileName });
-        if (Array.isArray(imageNames)) {
-          imageNames.forEach(name => attachedFiles.push({ name }));
-        }
+    // ── File is ready ─────────────────────────────────────────────────────
+    // From here on the presentation has been generated successfully. Any
+    // failure in setting headers, saving to MongoDB, etc. must NOT prevent the
+    // user from receiving their file, so everything below is best-effort.
+    try {
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
 
-        const record = {
-          fileName: sanitizeString(presentationData.filename || asciiFilename, 500),
-          themeId: sanitizeString(templateId, 50),
-          slideCount: presentationData.slideCount || 0,
-          installationId: installationId || 'anonymous',
-          fileData: pptxBuffer.toString('base64'),
-          fileSize: pptxBuffer.length,
-          inputText: text ? sanitizeString(text, 1000) : undefined,
-          attachedFiles: attachedFiles.length > 0 ? attachedFiles : undefined,
-          createdAt: new Date(),
-        };
-        const insertResult = await presentationsCollection.insertOne(record);
-        res.setHeader('X-Presentation-Id', String(insertResult.insertedId));
-        console.log(`[Presentations] Saved: ${record.fileName} (${record.fileSize} bytes)`);
-      } catch (saveErr) {
-        console.error('[Presentations] Failed to save:', saveErr.message);
+      // Use both ASCII filename and RFC 5987 filename* for better compatibility
+      const asciiFilename = presentationData.filename || 'presentation.pptx';
+      const encodedFilename = presentationData.filenameEncoded || 'presentation.pptx';
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodedFilename}`
+      );
+      if (shouldTrack) {
+        res.setHeader('X-Hourly-Left',  String(installationCheck.hourlyLeft));
+        res.setHeader('X-Monthly-Left', String(installationCheck.monthlyLeft));
       }
+
+      // Save presentation metadata to MongoDB (best-effort)
+      if (presentationsCollection) {
+        try {
+          // Build attached files list from document + image names
+          const attachedFiles = [];
+          if (fileName) attachedFiles.push({ name: fileName });
+          if (Array.isArray(imageNames)) {
+            imageNames.forEach(name => attachedFiles.push({ name }));
+          }
+
+          const record = {
+            fileName: sanitizeString(presentationData.filename || asciiFilename, 500),
+            themeId: sanitizeString(templateId, 50),
+            slideCount: presentationData.slideCount || 0,
+            installationId: installationId || 'anonymous',
+            fileSize: pptxBuffer.length,
+            inputText: text ? sanitizeString(text, 1000) : undefined,
+            attachedFiles: attachedFiles.length > 0 ? attachedFiles : undefined,
+            createdAt: new Date(),
+          };
+          const insertResult = await presentationsCollection.insertOne(record);
+          res.setHeader('X-Presentation-Id', String(insertResult.insertedId));
+          console.log(`[Presentations] Saved: ${record.fileName} (${record.fileSize} bytes)`);
+        } catch (saveErr) {
+          console.error('[Presentations] Failed to save:', saveErr.message);
+        }
+      }
+    } catch (postErr) {
+      // Header-setting or other post-generation work failed — log and still
+      // deliver the file the user already paid (a quota slot) for.
+      console.error('[Generate] Post-generation step failed, sending file anyway:', postErr.message);
     }
 
     return res.status(200).send(pptxBuffer);
@@ -3147,6 +3074,102 @@ function generatePptxFromTemplate(payload) {
 // GET /api/templates — returns the list of available templates
 app.get('/api/templates', (req, res) => {
   return res.status(200).json({ templates: AVAILABLE_TEMPLATES });
+});
+
+// ─── User behaviour analytics ────────────────────────────────────────────────
+
+// Whitelist of accepted event types from the extension. Anything else is ignored.
+const ALLOWED_EVENTS = new Set([
+  'app_opened',
+  'file_added',
+  'file_removed',
+  'template_dropdown_opened',
+  'template_selected',
+  'language_changed',
+  'instructions_expanded',
+  'generate_clicked',
+  'generate_started',
+  'generate_success',
+  'generate_failed',
+  'pptx_downloaded',
+  'open_downloads_page',
+  'feedback_positive',
+  'feedback_negative',
+  'report_submitted',
+  'review_clicked',
+  'limit_reached',
+  'installed',
+  'uninstalled',
+]);
+
+// URL the user is sent to when they uninstall the extension (feedback form)
+const UNINSTALL_FEEDBACK_URL = process.env.UNINSTALL_FEEDBACK_URL || 'https://forms.gle/cDXFui3V3Ephz4bx5';
+
+// Records a single behaviour event. Best-effort: never throws to the caller.
+async function recordUserEvent(installationId, event, metadata = {}) {
+  if (!eventsCollection) return;
+  if (!validateInstallationId(installationId)) return;
+  if (!ALLOWED_EVENTS.has(event)) return;
+
+  // Keep metadata small and sanitised
+  const safeMeta = {};
+  if (metadata && typeof metadata === 'object') {
+    for (const [key, value] of Object.entries(metadata)) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        safeMeta[sanitizeString(key, 40)] = value;
+      } else if (typeof value === 'boolean') {
+        safeMeta[sanitizeString(key, 40)] = value;
+      } else if (typeof value === 'string') {
+        safeMeta[sanitizeString(key, 40)] = sanitizeString(value, 200);
+      }
+    }
+  }
+
+  try {
+    await eventsCollection.insertOne({
+      installationId,
+      event,
+      metadata: safeMeta,
+      createdAt: new Date(),
+    });
+  } catch (err) {
+    console.warn('[Events] Failed to record event:', err.message);
+  }
+}
+
+// POST /api/events — extension reports a user behaviour event
+app.post('/api/events', async (req, res) => {
+  try {
+    const installationId = req.headers['x-installation-id'];
+    const { event, metadata } = req.body || {};
+
+    if (!validateInstallationId(installationId)) {
+      return res.status(400).json({ error: 'Invalid installation id' });
+    }
+    if (!event || typeof event !== 'string' || !ALLOWED_EVENTS.has(event)) {
+      return res.status(400).json({ error: 'Invalid event' });
+    }
+
+    await recordUserEvent(installationId, event, metadata);
+    return res.status(202).json({ success: true });
+  } catch (error) {
+    console.error('[Events] Error:', error.message);
+    return res.status(500).json({ error: 'Failed to record event' });
+  }
+});
+
+// GET /api/uninstall — Chrome opens this when the extension is removed.
+// Records the uninstall moment, then redirects the user to the feedback form.
+app.get('/api/uninstall', async (req, res) => {
+  try {
+    const installationId = req.query.id;
+    if (validateInstallationId(installationId)) {
+      await recordUserEvent(installationId, 'uninstalled', {});
+    }
+  } catch (error) {
+    console.error('[Uninstall] Error:', error.message);
+  }
+  return res.redirect(302, UNINSTALL_FEEDBACK_URL);
 });
 
 app.listen(PORT, () => {

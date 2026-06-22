@@ -47,7 +47,24 @@ export async function fetchLimitsFromBackend(): Promise<LimitsResponse> {
  * Uses chrome.storage.local for persistence across extension updates.
  * Falls back to in-memory ID if storage is unavailable.
  */
+let installationIdPromise: Promise<string> | null = null;
+
+/** Clears the cached installation-id promise. Intended for tests. */
+export function _resetInstallationIdCache(): void {
+  installationIdPromise = null;
+}
+
 export async function getOrCreateInstallationId(): Promise<string> {
+  // Cache the in-flight promise so concurrent callers (e.g. several analytics
+  // events firing at once on a fresh install) all share the same id instead of
+  // each generating and persisting their own, which created duplicate users.
+  if (!installationIdPromise) {
+    installationIdPromise = resolveInstallationId();
+  }
+  return installationIdPromise;
+}
+
+async function resolveInstallationId(): Promise<string> {
   // Try chrome.storage.local first (persists across extension updates)
   const persisted = await getPersistedInstallationId();
   if (persisted) {
@@ -55,7 +72,10 @@ export async function getOrCreateInstallationId(): Promise<string> {
   }
   const newId = `local:${generateUUID()}`;
   await persistInstallationId(newId);
-  return newId;
+  // Re-read after persisting in case another context wrote first; prefer the
+  // stored value so all contexts converge on a single id.
+  const confirmed = await getPersistedInstallationId();
+  return confirmed || newId;
 }
 
 /**
