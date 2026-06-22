@@ -193,8 +193,9 @@ app.use(helmet({
 }));
 
 // Initialize OpenAI (used for content moderation + slide generation)
+// 90s timeout per attempt — allows retries within the 4-minute request budget
 const openai = process.env.OPENAI_API_KEY
-  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 90000 })
   : null;
 
 // Middleware

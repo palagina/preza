@@ -32,12 +32,21 @@ export async function generateWithOpenAI({ openai, systemPrompt, userPrompt, mod
     } catch (err) {
       const isRateLimit = err?.status === 429 || err?.message?.includes('rate limit') || err?.message?.includes('quota');
       const isServiceUnavailable = err?.status === 503 || err?.message?.includes('503') || err?.message?.includes('overloaded');
+      const isNetworkError = !err?.status && (
+        err?.message?.includes('Premature close') ||
+        err?.message?.includes('ECONNRESET') ||
+        err?.message?.includes('ETIMEDOUT') ||
+        err?.message?.includes('ENOTFOUND') ||
+        err?.message?.includes('fetch failed') ||
+        err?.message?.includes('network') ||
+        err?.message?.includes('socket hang up')
+      );
 
-      if (isRateLimit || isServiceUnavailable) {
+      if (isRateLimit || isServiceUnavailable || isNetworkError) {
         retries++;
         if (retries > maxRetries) {
-          const status = isRateLimit ? 429 : 503;
-          const msg = 'OpenAI service temporarily unavailable';
+          const status = isRateLimit ? 429 : isServiceUnavailable ? 503 : 502;
+          const msg = isNetworkError ? 'Network error communicating with OpenAI, please try again' : 'OpenAI service temporarily unavailable';
           const e = new Error(msg);
           e.status = status;
           throw e;
