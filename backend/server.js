@@ -84,6 +84,73 @@ let usersCollection;
 let statsCollection;
 let presentationsCollection;
 let eventsCollection;
+let installMonthlyCollection;
+
+async function backfillInstallMonthlyStats() {
+  if (!eventsCollection || !installMonthlyCollection) return;
+
+  const cutoff = new Date();
+  cutoff.setUTCDate(1);
+  cutoff.setUTCHours(0, 0, 0, 0);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - 6);
+
+  const cursor = eventsCollection
+    .find({
+      event: { $in: ['installed', 'uninstalled'] },
+      createdAt: { $gte: cutoff },
+    })
+    .project({ installationId: 1, event: 1, createdAt: 1 });
+
+  let bufferedOps = [];
+  let processed = 0;
+
+  for await (const doc of cursor) {
+    if (!doc.installationId || !doc.event || !doc.createdAt) continue;
+
+    const createdAt = new Date(doc.createdAt);
+    const year = createdAt.getUTCFullYear();
+    const month = createdAt.getUTCMonth();
+    const monthStart = new Date(Date.UTC(year, month, 1));
+    const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+    const expiresAt = new Date(Date.UTC(year, month + 7, 1));
+
+    bufferedOps.push({
+      updateOne: {
+        filter: {
+          monthKey,
+          event: doc.event,
+          installationId: doc.installationId,
+        },
+        update: {
+          $setOnInsert: {
+            monthKey,
+            monthStart,
+            event: doc.event,
+            installationId: doc.installationId,
+            createdAt,
+            expiresAt,
+          },
+        },
+        upsert: true,
+      },
+    });
+
+    if (bufferedOps.length >= 500) {
+      await installMonthlyCollection.bulkWrite(bufferedOps, { ordered: false });
+      processed += bufferedOps.length;
+      bufferedOps = [];
+    }
+  }
+
+  if (bufferedOps.length > 0) {
+    await installMonthlyCollection.bulkWrite(bufferedOps, { ordered: false });
+    processed += bufferedOps.length;
+  }
+
+  if (processed > 0) {
+    console.log(`[Mongo] Monthly install stats backfill processed ${processed} lifecycle events`);
+  }
+}
 
 async function connectMongo() {
   if (!mongoClient) {
@@ -97,6 +164,7 @@ async function connectMongo() {
     statsCollection = db.collection('daily_stats');
     presentationsCollection = db.collection('presentations');
     eventsCollection = db.collection('user_events');
+    installMonthlyCollection = db.collection('install_monthly_stats');
     
     // Create unique index on installationId to prevent duplicates
     await usersCollection.createIndex({ installationId: 1 }, { unique: true });
@@ -111,10 +179,10 @@ async function connectMongo() {
       { expireAfterSeconds: 60 * 24 * 60 * 60 }
     );
     
-    // User behaviour events: index for per-user timelines and a TTL (~60 days)
+    // User behaviour events: index for per-user timelines and a TTL (4 weeks)
     await eventsCollection.createIndex({ installationId: 1, createdAt: -1 });
     await eventsCollection.createIndex({ createdAt: -1 });
-    const EVENTS_TTL_SECONDS = 60 * 24 * 60 * 60;
+    const EVENTS_TTL_SECONDS = 28 * 24 * 60 * 60;
     try {
       await eventsCollection.createIndex(
         { createdAt: 1 },
@@ -129,6 +197,21 @@ async function connectMongo() {
         index: { keyPattern: { createdAt: 1 }, expireAfterSeconds: EVENTS_TTL_SECONDS }
       });
     }
+
+    // Monthly lifecycle rollups: one unique row per (month,event,installationId)
+    // so we can keep monthly install/uninstall counts for 6 months after
+    // detailed user_events have already expired.
+    await installMonthlyCollection.createIndex(
+      { monthKey: 1, event: 1, installationId: 1 },
+      { unique: true }
+    );
+    await installMonthlyCollection.createIndex({ monthStart: 1 });
+    await installMonthlyCollection.createIndex(
+      { expiresAt: 1 },
+      { expireAfterSeconds: 0 }
+    );
+
+    await backfillInstallMonthlyStats();
     
     // Verify connection
     await db.admin().ping();
@@ -3126,13 +3209,44 @@ async function recordUserEvent(installationId, event, metadata = {}) {
     }
   }
 
+  const createdAt = new Date();
+
   try {
     await eventsCollection.insertOne({
       installationId,
       event,
       metadata: safeMeta,
-      createdAt: new Date(),
+      createdAt,
     });
+
+    // Persist monthly unique install/uninstall markers for 6-month history.
+    if (
+      installMonthlyCollection &&
+      (event === 'installed' || event === 'uninstalled')
+    ) {
+      const year = createdAt.getUTCFullYear();
+      const month = createdAt.getUTCMonth();
+      const monthStart = new Date(Date.UTC(year, month, 1));
+      const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+      // Keep each monthly marker for six full months plus the current month.
+      const expiresAt = new Date(Date.UTC(year, month + 7, 1));
+
+      await installMonthlyCollection.updateOne(
+        { monthKey, event, installationId },
+        {
+          $setOnInsert: {
+            monthKey,
+            monthStart,
+            event,
+            installationId,
+            createdAt,
+            expiresAt,
+          },
+        },
+        { upsert: true }
+      );
+    }
   } catch (err) {
     console.warn('[Events] Failed to record event:', err.message);
   }

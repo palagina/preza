@@ -1,19 +1,15 @@
 // Centralised backend URL configuration
-// Enforces HTTPS for all remote connections, allows HTTP only for localhost
+// Production builds always use Render endpoint
+// Development (vite serve) can use localhost from .env
 
 export const getBackendUrl = (): string => {
+  // In production builds, always use Render
+  if (!import.meta.env.DEV) {
+    return 'https://preza.onrender.com';
+  }
+
+  // In development, allow localhost from .env
   const url = import.meta.env.VITE_BACKEND_URL || 'https://preza.onrender.com';
-
-  // Allow http for localhost development
-  if (url.includes('localhost') || url.includes('127.0.0.1')) {
-    return url;
-  }
-
-  // Always enforce HTTPS for remote
-  if (!url.startsWith('https://')) {
-    throw new Error('Invalid backend configuration - HTTPS required');
-  }
-
   return url;
 };
 

@@ -15,6 +15,7 @@
 
     <nav class="tabs">
       <button class="tab-btn active" data-tab="usage">📈 Usage</button>
+      <button class="tab-btn" data-tab="installs">📦 Installations</button>
       <button class="tab-btn" data-tab="presentations">📑 Presentations</button>
       <button class="tab-btn" data-tab="users">👥 User Actions</button>
     </nav>
@@ -27,6 +28,18 @@
         <h2 class="stats-panel-title">Usage (last 60 days)</h2>
         <div id="statsContent" class="stats-panel-content">
           Loading stats...
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-installs" class="tab-panel">
+      <div class="actions">
+        <button id="refreshInstallStatsBtn" class="btn btn-primary">🔄 Refresh</button>
+      </div>
+      <div class="stats-panel stats-panel-full">
+        <h2 class="stats-panel-title">Installations (last 4 weeks + past 6 months)</h2>
+        <div id="installStatsContent" class="stats-panel-content">
+          Loading installation stats...
         </div>
       </div>
     </section>

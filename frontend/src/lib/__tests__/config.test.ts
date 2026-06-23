@@ -1,39 +1,42 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-// Reset modules after each test so env changes don't leak
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
 });
 
 describe('getBackendUrl', () => {
-  it('returns the default HTTPS URL when no env var is set', async () => {
+  it('returns Render URL in production builds', async () => {
+    vi.stubEnv('DEV', false);
     vi.stubEnv('VITE_BACKEND_URL', '');
     const { getBackendUrl } = await import('../config');
     expect(getBackendUrl()).toBe('https://preza.onrender.com');
   });
 
-  it('returns a valid HTTPS env var unchanged', async () => {
-    vi.stubEnv('VITE_BACKEND_URL', 'https://my-backend.example.com');
+  it('ignores localhost env var in production builds', async () => {
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('VITE_BACKEND_URL', 'http://localhost:3000');
     const { getBackendUrl } = await import('../config');
-    expect(getBackendUrl()).toBe('https://my-backend.example.com');
+    expect(getBackendUrl()).toBe('https://preza.onrender.com');
   });
 
-  it('allows HTTP for localhost', async () => {
+  it('returns env var in development mode', async () => {
+    vi.stubEnv('DEV', true);
     vi.stubEnv('VITE_BACKEND_URL', 'http://localhost:3000');
     const { getBackendUrl } = await import('../config');
     expect(getBackendUrl()).toBe('http://localhost:3000');
   });
 
-  it('allows HTTP for 127.0.0.1', async () => {
-    vi.stubEnv('VITE_BACKEND_URL', 'http://127.0.0.1:3000');
+  it('defaults to Render URL in development when env var is empty', async () => {
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('VITE_BACKEND_URL', '');
     const { getBackendUrl } = await import('../config');
-    expect(getBackendUrl()).toBe('http://127.0.0.1:3000');
+    expect(getBackendUrl()).toBe('https://preza.onrender.com');
   });
 
-  it('throws for a remote HTTP URL', async () => {
-    vi.stubEnv('VITE_BACKEND_URL', 'http://my-backend.example.com');
-    // config.ts throws at module level when it exports BACKEND_URL = getBackendUrl()
-    await expect(import('../config')).rejects.toThrow('Invalid backend configuration - HTTPS required');
+  it('exports BACKEND_URL constant', async () => {
+    vi.stubEnv('DEV', false);
+    const { BACKEND_URL } = await import('../config');
+    expect(BACKEND_URL).toBe('https://preza.onrender.com');
   });
 });

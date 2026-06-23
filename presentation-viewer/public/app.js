@@ -13,6 +13,7 @@ const totalCountEl = document.getElementById('totalCount');
 const totalSizeEl = document.getElementById('totalSize');
 const feedbackFilterCheckbox = document.getElementById('feedbackFilter');
 const statsContent = document.getElementById('statsContent');
+const installStatsContent = document.getElementById('installStatsContent');
 
 // Load presentations on page load; stats load lazily when the Usage tab is first opened
 document.addEventListener('DOMContentLoaded', () => {
@@ -29,6 +30,11 @@ refreshBtn.addEventListener('click', () => {
 const refreshStatsBtn = document.getElementById('refreshStatsBtn');
 if (refreshStatsBtn) {
   refreshStatsBtn.addEventListener('click', () => loadStats());
+}
+
+const refreshInstallStatsBtn = document.getElementById('refreshInstallStatsBtn');
+if (refreshInstallStatsBtn) {
+  refreshInstallStatsBtn.addEventListener('click', () => loadInstallStats());
 }
 
 // Search functionality
@@ -178,6 +184,99 @@ function renderStats(stats) {
   `;
 
   statsContent.innerHTML = weeklyHtml + summaryHtml;
+}
+
+// Load installation statistics from API
+async function loadInstallStats() {
+  if (!installStatsContent) return;
+
+  try {
+    installStatsContent.textContent = 'Loading installation stats...';
+    const response = await fetch(`${API_URL}/api/install-stats`);
+    const data = await response.json();
+
+    if (!data.success) {
+      throw new Error(data.error || 'Failed to load installation stats');
+    }
+
+    renderInstallStats(data);
+  } catch (error) {
+    installStatsContent.textContent = 'Failed to load installation stats.';
+  }
+}
+
+function renderInstallStats(stats) {
+  if (!installStatsContent) return;
+
+  const {
+    weeks = [],
+    months = [],
+    totals6Months = { installed: 0, uninstalled: 0 },
+    last4Weeks = { installed: 0, uninstalled: 0 },
+    fourWeeksDays = 28,
+    monthlyWindowMonths = 6,
+  } = stats;
+
+  const formatShortDate = (iso) => {
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+
+  const weeklyHtml = weeks.length
+    ? weeks.map((week) => {
+        const label = `${week.label} (${formatShortDate(week.start)} - ${formatShortDate(week.end)})`;
+        return `
+          <details class="stats-section stats-week" open>
+            <summary class="stats-week-summary">${label}</summary>
+            <div class="stats-week-body">
+              <ul class="stats-list">
+                <li class="stats-list-item">
+                  <div class="stats-list-label">Installed</div>
+                  <div class="stats-list-value">${week.installed}</div>
+                </li>
+                <li class="stats-list-item">
+                  <div class="stats-list-label">Uninstalled</div>
+                  <div class="stats-list-value">${week.uninstalled}</div>
+                </li>
+              </ul>
+            </div>
+          </details>
+        `;
+      }).join('')
+    : '<p class="stats-empty">No installation lifecycle events in the selected window.</p>';
+
+  const summaryHtml = `
+    <div class="install-summary-grid">
+      <div class="install-summary-card">
+        <div class="install-summary-title">Last ${fourWeeksDays} Days (4 weeks)</div>
+        <div class="install-summary-row">Installed: <strong>${last4Weeks.installed}</strong></div>
+        <div class="install-summary-row">Uninstalled: <strong>${last4Weeks.uninstalled}</strong></div>
+      </div>
+      <div class="install-summary-card">
+        <div class="install-summary-title">Past ${monthlyWindowMonths} Months (total)</div>
+        <div class="install-summary-row">Installed: <strong>${totals6Months.installed}</strong></div>
+        <div class="install-summary-row">Uninstalled: <strong>${totals6Months.uninstalled}</strong></div>
+      </div>
+    </div>
+  `;
+
+  const monthsHtml = months.length
+    ? `
+      <div class="stats-section">
+        <h3 class="stats-section-title">Monthly breakdown (past ${monthlyWindowMonths} months)</h3>
+        <ul class="stats-list">
+          ${months.map((month) => `
+            <li class="stats-list-item">
+              <div class="stats-list-label">${month.monthLabel}</div>
+              <div class="stats-list-value">${month.installed} installed · ${month.uninstalled} uninstalled</div>
+            </li>
+          `).join('')}
+        </ul>
+      </div>
+    `
+    : '<p class="stats-empty">No monthly installation data yet.</p>';
+
+  installStatsContent.innerHTML = weeklyHtml + summaryHtml + monthsHtml;
 }
 
 function hasFeedbackText(presentation) {
@@ -362,6 +461,7 @@ const tabButtons = document.querySelectorAll('.tab-btn');
 const tabPanels = document.querySelectorAll('.tab-panel');
 let usersLoaded = false;
 let presentationsLoaded = false;
+let installStatsLoaded = false;
 
 tabButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -374,6 +474,10 @@ tabButtons.forEach((btn) => {
 
     if (target === 'users' && !usersLoaded) {
       loadUsers();
+    }
+    if (target === 'installs' && !installStatsLoaded) {
+      loadInstallStats();
+      installStatsLoaded = true;
     }
     if (target === 'presentations' && !presentationsLoaded) {
       loadPresentations();

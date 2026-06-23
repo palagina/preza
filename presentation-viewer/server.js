@@ -18,6 +18,7 @@ const mongoClient = new MongoClient(process.env.MONGODB_URI);
 let presentationsCollection;
 let statsCollection;
 let eventsCollection;
+let installMonthlyCollection;
 
 async function connectMongo() {
   try {
@@ -26,6 +27,7 @@ async function connectMongo() {
     presentationsCollection = db.collection('presentations');
     statsCollection = db.collection('daily_stats');
     eventsCollection = db.collection('user_events');
+    installMonthlyCollection = db.collection('install_monthly_stats');
     console.log('✅ Connected to MongoDB');
   } catch (error) {
     console.error('❌ MongoDB connection failed:', error.message);
@@ -217,6 +219,153 @@ app.get('/api/stats', async (req, res) => {
     });
   } catch (error) {
     console.error('Error generating stats:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// API: Installation lifecycle stats (installs/uninstalls)
+app.get('/api/install-stats', async (req, res) => {
+  try {
+    if (!eventsCollection || !installMonthlyCollection) {
+      return res.status(503).json({ success: false, error: 'Events database not available' });
+    }
+
+    const now = new Date();
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+
+    const FOUR_WEEKS_DAYS = 28;
+    const MONTHS_BACK = 6;
+    const daysBack = FOUR_WEEKS_DAYS;
+
+    const cutoff = new Date(today);
+    cutoff.setDate(cutoff.getDate() - daysBack + 1);
+
+    const docs = await eventsCollection
+      .find({
+        event: { $in: ['installed', 'uninstalled'] },
+        createdAt: { $gte: cutoff, $lte: now },
+      })
+      .project({ event: 1, installationId: 1, createdAt: 1 })
+      .toArray();
+
+    const MS_PER_DAY = 24 * 60 * 60 * 1000;
+    const last4WeeksInstalls = new Set();
+    const last4WeeksUninstalls = new Set();
+
+    const weeks = Array.from({ length: 4 }, (_, index) => {
+      const end = new Date(today);
+      end.setDate(end.getDate() - (index * 7));
+
+      const start = new Date(end);
+      start.setDate(start.getDate() - 6);
+
+      return {
+        index,
+        start,
+        end,
+        installs: new Set(),
+        uninstalls: new Set(),
+      };
+    });
+
+    for (const doc of docs) {
+      if (!doc.installationId || !doc.createdAt) continue;
+
+      const eventDay = new Date(doc.createdAt);
+      eventDay.setHours(0, 0, 0, 0);
+      const dayDiff = Math.floor((today.getTime() - eventDay.getTime()) / MS_PER_DAY);
+
+      if (dayDiff < 0) continue;
+
+      if (dayDiff < FOUR_WEEKS_DAYS) {
+        const weekIndex = Math.floor(dayDiff / 7);
+        const week = weeks[weekIndex];
+        if (!week) continue;
+
+        if (doc.event === 'installed') {
+          week.installs.add(doc.installationId);
+          last4WeeksInstalls.add(doc.installationId);
+        } else if (doc.event === 'uninstalled') {
+          week.uninstalls.add(doc.installationId);
+          last4WeeksUninstalls.add(doc.installationId);
+        }
+      }
+    }
+
+    const monthStarts = Array.from({ length: MONTHS_BACK }, (_, index) => {
+      const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - index, 1));
+      const monthKey = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+      return { monthStart: d, monthKey };
+    });
+
+    const oldestMonthStart = monthStarts[monthStarts.length - 1].monthStart;
+    const monthDocs = await installMonthlyCollection
+      .aggregate([
+        {
+          $match: {
+            monthStart: { $gte: oldestMonthStart },
+            event: { $in: ['installed', 'uninstalled'] },
+          },
+        },
+        {
+          $group: {
+            _id: { monthKey: '$monthKey', event: '$event' },
+            count: { $sum: 1 },
+          },
+        },
+      ])
+      .toArray();
+
+    const monthCounts = new Map();
+    for (const item of monthDocs) {
+      const key = `${item._id.monthKey}:${item._id.event}`;
+      monthCounts.set(key, item.count || 0);
+    }
+
+    const months = monthStarts.map(({ monthStart, monthKey }) => ({
+      monthKey,
+      monthLabel: monthStart.toLocaleDateString('en-US', {
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }),
+      monthStart: monthStart.toISOString(),
+      installed: monthCounts.get(`${monthKey}:installed`) || 0,
+      uninstalled: monthCounts.get(`${monthKey}:uninstalled`) || 0,
+    }));
+
+    const totals6Months = months.reduce(
+      (acc, item) => {
+        acc.installed += item.installed;
+        acc.uninstalled += item.uninstalled;
+        return acc;
+      },
+      { installed: 0, uninstalled: 0 }
+    );
+
+    const weekData = weeks.map((week) => ({
+      label: `Week ${week.index + 1}`,
+      start: week.start.toISOString(),
+      end: week.end.toISOString(),
+      installed: week.installs.size,
+      uninstalled: week.uninstalls.size,
+    }));
+
+    res.json({
+      success: true,
+      last4Weeks: {
+        installed: last4WeeksInstalls.size,
+        uninstalled: last4WeeksUninstalls.size,
+      },
+      weeks: weekData,
+      months,
+      totals6Months,
+      fourWeeksDays: FOUR_WEEKS_DAYS,
+      monthlyWindowMonths: MONTHS_BACK,
+    });
+  } catch (error) {
+    console.error('Error generating install stats:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
