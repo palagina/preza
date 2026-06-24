@@ -3186,8 +3186,9 @@ const ALLOWED_EVENTS = new Set([
   'uninstalled',
 ]);
 
-// URL the user is sent to when they uninstall the extension (feedback form)
-const UNINSTALL_FEEDBACK_URL = process.env.UNINSTALL_FEEDBACK_URL || 'https://forms.gle/cDXFui3V3Ephz4bx5';
+// Dedicated forms
+const UNINSTALL_FEEDBACK_URL = process.env.UNINSTALL_FEEDBACK_URL || 'https://forms.gle/aCfo48TFPcuQ2KXA7';
+const FEEDBACK_FORM_URL = process.env.FEEDBACK_FORM_URL || 'https://forms.gle/ujT2zx8TPPmKqBo26';
 
 // Records a single behaviour event. Best-effort: never throws to the caller.
 async function recordUserEvent(installationId, event, metadata = {}) {
@@ -3285,6 +3286,11 @@ app.get('/api/uninstall', async (req, res) => {
     console.error('[Uninstall] Error:', error.message);
   }
   return res.redirect(302, UNINSTALL_FEEDBACK_URL);
+});
+
+// GET /api/feedback-form — dedicated feedback form redirect.
+app.get('/api/feedback-form', (_req, res) => {
+  return res.redirect(302, FEEDBACK_FORM_URL);
 });
 
 app.listen(PORT, () => {

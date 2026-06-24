@@ -1,4 +1,4 @@
-const FEEDBACK_UNINSTALL_URL = 'https://forms.gle/cDXFui3V3Ephz4bx5';
+const UNINSTALL_FORM_URL = 'https://forms.gle/aCfo48TFPcuQ2KXA7';
 // Hardcoded here (not imported) so the standalone service-worker tsc compile
 // in the build does not depend on Vite's import.meta.env types.
 const BACKEND_URL = 'https://preza.onrender.com';
@@ -27,7 +27,7 @@ function getInstallationId(): Promise<string> {
 // feedback form. Falls back to the raw feedback form if anything fails.
 async function configureUninstallFeedbackUrl(): Promise<void> {
   try {
-    let target = FEEDBACK_UNINSTALL_URL;
+    let target = UNINSTALL_FORM_URL;
     try {
       const installationId = await getInstallationId();
       target = `${BACKEND_URL}/api/uninstall?id=${encodeURIComponent(installationId)}`;
