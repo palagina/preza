@@ -605,34 +605,34 @@ function renderMetaSummary(metadata) {
 
 const EVENTS_PREVIEW = 20; // events shown before "show all" toggle
 
+function renderEventRows(list, startIndex = 0) {
+  return list.map((e, i) => {
+    const meta = EVENT_META[e.event] || { icon: '•', label: e.event };
+    const step = startIndex + i + 1;
+    return `
+      <li class="event-row">
+        <span class="event-step">${step}</span>
+        <span class="event-icon">${meta.icon}</span>
+        <span class="event-label">${escapeHtml(meta.label)}</span>
+        ${renderMetaSummary(e.metadata)}
+        <span class="event-time">${formatDate(e.createdAt)}</span>
+      </li>`;
+  }).join('');
+}
+
 function renderEventTimeline(events) {
   const all = events || [];
   const preview = all.slice(0, EVENTS_PREVIEW);
   const rest = all.slice(EVENTS_PREVIEW);
 
-  // `startIndex` keeps the step numbering continuous across preview + hidden rows
-  const renderRows = (list, startIndex = 0) =>
-    list.map((e, i) => {
-      const meta = EVENT_META[e.event] || { icon: '•', label: e.event };
-      const step = startIndex + i + 1;
-      return `
-        <li class="event-row">
-          <span class="event-step">${step}</span>
-          <span class="event-icon">${meta.icon}</span>
-          <span class="event-label">${escapeHtml(meta.label)}</span>
-          ${renderMetaSummary(e.metadata)}
-          <span class="event-time">${formatDate(e.createdAt)}</span>
-        </li>`;
-    }).join('');
-
   const hiddenHtml = rest.length > 0
     ? `<li class="event-row-more" data-count="${rest.length}">
          <button class="show-more-btn">▼ Show ${rest.length} more step${rest.length !== 1 ? 's' : ''}</button>
-         <ul class="event-timeline-hidden" style="display:none;">${renderRows(rest, EVENTS_PREVIEW)}</ul>
+         <ul class="event-timeline-hidden" style="display:none;"></ul>
        </li>`
     : '';
 
-  return renderRows(preview, 0) + hiddenHtml;
+  return renderEventRows(preview, 0) + hiddenHtml;
 }
 
 function renderUsers(users, total = users.length, totalPages = 1) {
@@ -663,7 +663,7 @@ function renderUsers(users, total = users.length, totalPages = 1) {
     .map((u) => {
       const shortId = escapeHtml(u.installationId);
       return `
-        <div class="user-card ${u.uninstalled ? 'user-uninstalled' : ''}">
+        <div class="user-card ${u.uninstalled ? 'user-uninstalled' : ''}" data-installation-id="${shortId}">
           <div class="user-header">
             <div class="user-id" title="${shortId}">👤 ${shortId}</div>
             <div class="user-badges">
@@ -685,6 +685,15 @@ function renderUsers(users, total = users.length, totalPages = 1) {
       const li = btn.closest('.event-row-more');
       const hidden = li.querySelector('.event-timeline-hidden');
       const isOpen = hidden.style.display !== 'none';
+      const card = btn.closest('.user-card');
+      const installationId = card?.dataset.installationId || '';
+
+      if (!isOpen && hidden.childElementCount === 0) {
+        const user = allUsers.find((entry) => entry.installationId === installationId);
+        const rest = (user?.events || []).slice(EVENTS_PREVIEW);
+        hidden.innerHTML = renderEventRows(rest, EVENTS_PREVIEW);
+      }
+
       hidden.style.display = isOpen ? 'none' : 'block';
       const count = li.dataset.count;
       btn.textContent = isOpen
