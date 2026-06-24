@@ -445,7 +445,8 @@ function formatDate(dateString) {
     day: 'numeric',
     year: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    second: '2-digit'
   });
 }
 
@@ -577,7 +578,16 @@ async function loadUsers() {
     }
 
     usersLoaded = true;
-    allUsers = data.users || [];
+    allUsers = (data.users || [])
+      .map((user) => ({
+        ...user,
+        events: [...(user.events || [])].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        ),
+      }))
+      .sort(
+        (a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime()
+      );
 
     usersLoadingState.style.display = 'none';
 
@@ -672,7 +682,7 @@ function renderUsers(users, total = users.length, totalPages = 1) {
             </div>
           </div>
           <div class="user-sub">
-            Flow: ${formatDate(u.firstSeen)} → ${formatDate(u.lastSeen)} · ${u.totalEvents} step${u.totalEvents !== 1 ? 's' : ''}
+            Recent activity: ${formatDate(u.lastSeen)} → ${formatDate(u.firstSeen)} · ${u.totalEvents} step${u.totalEvents !== 1 ? 's' : ''}
           </div>
           <ul class="event-timeline">${renderEventTimeline(u.events)}</ul>
         </div>`;
