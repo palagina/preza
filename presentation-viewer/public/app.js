@@ -538,6 +538,8 @@ const usersEmptyState = document.getElementById('usersEmptyState');
 const refreshUsersBtn = document.getElementById('refreshUsersBtn');
 const userSearchInput = document.getElementById('userSearchInput');
 const uninstalledFilter = document.getElementById('uninstalledFilter');
+const userSortSelect = document.getElementById('userSortSelect');
+const countryFilter = document.getElementById('countryFilter');
 
 // Friendly labels and icons for each event type
 const EVENT_META = {
@@ -575,16 +577,43 @@ if (uninstalledFilter) {
   uninstalledFilter.addEventListener('change', () => applyUserFilters());
 }
 
+if (userSortSelect) {
+  userSortSelect.addEventListener('change', () => applyUserFilters());
+}
+
+if (countryFilter) {
+  countryFilter.addEventListener('change', () => applyUserFilters());
+}
+
+function populateCountryFilter(users) {
+  if (!countryFilter) return;
+  const countries = [...new Set(users.map(u => u.country).filter(Boolean))].sort();
+  countryFilter.innerHTML = '<option value="">🌍 All countries</option>' +
+    countries.map(c => {
+      const flag = [...c.toUpperCase()].map(ch => String.fromCodePoint(0x1F1E6 - 65 + ch.charCodeAt(0))).join('');
+      return `<option value="${c}">${flag} ${c}</option>`;
+    }).join('');
+}
+
 function applyUserFilters() {
   const query = (userSearchInput?.value || '').toLowerCase();
   const onlyUninstalled = uninstalledFilter?.checked;
-  filteredUsers = allUsers.filter((u) =>
-    u.installationId.toLowerCase().includes(query)
-  );
-  if (onlyUninstalled) {
-    filteredUsers = filteredUsers.filter((u) => u.uninstalled);
-  }
-  currentPage = 1; // reset to first page on filter change
+  const sortBy = userSortSelect?.value || 'presentations';
+  const country = (countryFilter?.value || '').toUpperCase();
+
+  filteredUsers = allUsers.filter((u) => {
+    if (query && !u.installationId.toLowerCase().includes(query)) return false;
+    if (onlyUninstalled && !u.uninstalled) return false;
+    if (country && (u.country || '').toUpperCase() !== country) return false;
+    return true;
+  });
+
+  filteredUsers.sort((a, b) => {
+    if (sortBy === 'presentations') return b.presentationCount - a.presentationCount;
+    return new Date(b.lastSeen) - new Date(a.lastSeen);
+  });
+
+  currentPage = 1;
   renderUsersPage();
 }
 
@@ -630,7 +659,20 @@ async function loadUsers() {
     if (allUsers.length === 0) {
       usersEmptyState.style.display = 'block';
     } else {
+      // Populate summary stats
+      const statsEl = document.getElementById('usersStats');
+      if (statsEl) statsEl.style.display = '';
+      const activeInstalls = allUsers.filter(u => !u.uninstalled).length;
+      const usUsers = allUsers.filter(u => (u.country || '').toUpperCase() === 'US').length;
+      const totalPresentations = allUsers.reduce((sum, u) => sum + (u.presentationCount || 0), 0);
+      const el = (id) => document.getElementById(id);
+      if (el('statsActiveInstalls')) el('statsActiveInstalls').textContent = activeInstalls;
+      if (el('statsTotalUsers')) el('statsTotalUsers').textContent = allUsers.length;
+      if (el('statsUsUsers')) el('statsUsUsers').textContent = usUsers;
+      if (el('statsUserPresentations')) el('statsUserPresentations').textContent = totalPresentations;
+
       currentPage = 1;
+      populateCountryFilter(allUsers);
       applyUserFilters();
     }
   } catch (error) {

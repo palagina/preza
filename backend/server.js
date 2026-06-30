@@ -22,6 +22,7 @@ import {
   LIMITS,
   PAYWALL_INTRO_FREE,
   PAYWALL_MONTHLY_FREE,
+  PAYWALL_PAID_MONTHLY,
   PAYWALL_COUNTRIES,
   PAYWALL_ENABLED,
   TEST_COUNTRY,
@@ -502,12 +503,15 @@ function computePaywallTier({ country, lifetimeGenerations = 0, monthlyUsed = 0,
   }
 
   if (subscriptionStatus === 'active') {
+    const paidLeft = Math.max(0, PAYWALL_PAID_MONTHLY - monthlyUsed);
     return {
       gated: true,
-      paywalled: false,
-      tier: 'subscribed',
+      paywalled: paidLeft === 0,
+      tier: paidLeft === 0 ? 'paid_limit' : 'subscribed',
       introFreeLeft: 0,
       monthlyFreeLeft: PAYWALL_MONTHLY_FREE,
+      paidMonthlyLeft: paidLeft,
+      paidMonthlyTotal: PAYWALL_PAID_MONTHLY,
     };
   }
 

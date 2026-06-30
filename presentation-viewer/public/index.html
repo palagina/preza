@@ -92,10 +92,36 @@
       <div class="actions">
         <button id="refreshUsersBtn" class="btn btn-primary">🔄 Refresh</button>
         <input type="text" id="userSearchInput" placeholder="🔍 Search by installation id..." />
+        <select id="countryFilter" class="filter-select">
+          <option value="">🌍 All countries</option>
+        </select>
         <label class="filter-toggle">
           <input type="checkbox" id="uninstalledFilter" />
-          <span>Show uninstalled users only</span>
+          <span>Show uninstalled only</span>
         </label>
+        <select id="userSortSelect" class="filter-select">
+          <option value="lastSeen">Sort: Most recent</option>
+          <option value="presentations" selected>Sort: Most presentations ↓</option>
+        </select>
+      </div>
+
+      <div class="stats" id="usersStats" style="display:none;">
+        <div class="stat-card">
+          <span class="stat-label">Active Installs</span>
+          <span class="stat-value" id="statsActiveInstalls">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Total Users</span>
+          <span class="stat-value" id="statsTotalUsers">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">US Users</span>
+          <span class="stat-value" id="statsUsUsers">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Total Presentations</span>
+          <span class="stat-value" id="statsUserPresentations">0</span>
+        </div>
       </div>
 
       <div id="usersLoadingState" class="loading">
