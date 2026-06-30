@@ -36,7 +36,7 @@ function App() {
   const [showPaywall, setShowPaywall] = useState<boolean>(false);
   const [paywallInfo, setPaywallInfo] = useState<{ introFreeLeft: number; monthlyFreeLeft: number } | null>(null);
   const [paywallEmail, setPaywallEmail] = useState<string>('');
-  const [paywallLimits, setPaywallLimits] = useState<{ gated: boolean; tier: string; introFreeLeft: number; monthlyFreeLeft: number } | null>(null);
+  const [paywallLimits, setPaywallLimits] = useState<{ gated: boolean; tier: string; introFreeLeft: number; monthlyFreeLeft: number; paidMonthlyLeft?: number | null; paidMonthlyTotal?: number | null } | null>(null);
 
   // Trigger a browser download from a Blob
   const triggerBlobDownload = (blob: Blob, filename: string) => {
@@ -82,6 +82,8 @@ function App() {
             tier: limits.paywall.tier,
             introFreeLeft: limits.paywall.introFreeLeft,
             monthlyFreeLeft: limits.paywall.monthlyFreeLeft,
+            paidMonthlyLeft: (limits.paywall as any).paidMonthlyLeft ?? null,
+            paidMonthlyTotal: (limits.paywall as any).paidMonthlyTotal ?? null,
           });
         }
       })
@@ -644,9 +646,16 @@ function App() {
                       ) : paywallLimits.tier === 'monthly_free' ? (
                         <span className="font-semibold text-sm">{paywallLimits.monthlyFreeLeft} of 2 free presentations this month</span>
                       ) : paywallLimits.tier === 'subscribed' ? (
-                        <span className="font-semibold text-sm">✨ Pro — unlimited presentations</span>
+                        <span className="font-semibold text-sm">✨ Pro — {paywallLimits.paidMonthlyLeft ?? 35} of {paywallLimits.paidMonthlyTotal ?? 35} presentations this month</span>
+                      ) : paywallLimits.tier === 'paid_limit' ? (
+                        <span className="font-semibold text-sm">Monthly limit reached — resets next month</span>
                       ) : (
-                        <span className="font-semibold text-sm">Free limit reached — upgrade to continue</span>
+                        <button
+                          onClick={() => setShowPaywall(true)}
+                          className="font-semibold text-sm underline underline-offset-2 hover:opacity-80 transition-opacity"
+                        >
+                          Free limit reached — upgrade to continue
+                        </button>
                       )
                     ) : (
                       // Ungated user — show standard rate-limit counter

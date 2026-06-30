@@ -55,9 +55,7 @@
   "paywall": {
     "title": "Upgrade to Preza Pro",
     "subtitle": "You've used all your free presentations.",
-    "benefitUnlimited": "Unlimited presentations",
-    "benefitPriority": "Priority generation speed",
-    "benefitSupport": "Premium support",
+    "benefitPresentations": "35 presentations per month",
     "emailLabel": "Email address",
     "upgradeCta": "Upgrade now",
     "redirecting": "Redirecting to checkout…",

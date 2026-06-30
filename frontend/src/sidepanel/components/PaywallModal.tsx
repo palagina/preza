@@ -20,11 +20,12 @@ export default function PaywallModal({ onClose, initialEmail = '' }: PaywallModa
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const emailValid = /.+@.+\..+/.test(email.trim());
+  const trimmed = email.trim();
+  const emailValid = trimmed.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
 
   const handleUpgrade = async () => {
     setError(null);
-    const finalEmail = email.trim().toLowerCase();
+    const finalEmail = trimmed.toLowerCase();
     if (!emailValid) {
       setError(t('paywall.invalidEmail'));
       return;
@@ -66,9 +67,7 @@ export default function PaywallModal({ onClose, initialEmail = '' }: PaywallModa
         </div>
 
         <ul className="text-sm text-gray-700 space-y-2 mb-5">
-          <li className="flex items-start gap-2"><span>✅</span>{t('paywall.benefitUnlimited')}</li>
-          <li className="flex items-start gap-2"><span>✅</span>{t('paywall.benefitPriority')}</li>
-          <li className="flex items-start gap-2"><span>✅</span>{t('paywall.benefitSupport')}</li>
+          <li className="flex items-start gap-2"><span>✅</span>{t('paywall.benefitPresentations')}</li>
         </ul>
 
         <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="paywall-email">
@@ -77,6 +76,8 @@ export default function PaywallModal({ onClose, initialEmail = '' }: PaywallModa
         <input
           id="paywall-email"
           type="email"
+          autoComplete="email"
+          name="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@example.com"

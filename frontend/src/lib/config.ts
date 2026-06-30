@@ -3,14 +3,17 @@
 // Development (vite serve) can use localhost from .env
 
 export const getBackendUrl = (): string => {
-  // In production builds, always use Render
+  // Allow explicit override even in production builds (e.g. local unpacked testing).
+  if (import.meta.env.VITE_BACKEND_URL) {
+    return import.meta.env.VITE_BACKEND_URL;
+  }
+
+  // In production builds, default to Render.
   if (!import.meta.env.DEV) {
     return 'https://preza.onrender.com';
   }
 
-  // In development, allow localhost from .env
-  const url = import.meta.env.VITE_BACKEND_URL || 'https://preza.onrender.com';
-  return url;
+  return 'https://preza.onrender.com';
 };
 
 export const BACKEND_URL = getBackendUrl();
