@@ -709,12 +709,18 @@ function renderUsers(users, total = users.length, totalPages = 1) {
     .map((u) => {
       const shortId = escapeHtml(u.installationId);
       const presentationCount = (u.events || []).filter(e => e.event === 'generate_success').length;
+      const countryCode = u.country ? escapeHtml(u.country.toUpperCase()) : null;
+      // Convert ISO country code to flag emoji (each letter → regional indicator symbol)
+      const flagEmoji = countryCode
+        ? [...countryCode].map(c => String.fromCodePoint(0x1F1E6 - 65 + c.charCodeAt(0))).join('')
+        : null;
       return `
         <div class="user-card ${u.uninstalled ? 'user-uninstalled' : ''}" data-installation-id="${shortId}">
           <div class="user-header">
             <div class="user-id" title="${shortId}">👤 ${shortId}</div>
             <div class="user-badges">
               ${u.uninstalled ? '<span class="badge badge-uninstalled">Uninstalled</span>' : '<span class="badge badge-active">Active</span>'}
+              ${flagEmoji ? `<span class="badge badge-country" title="${countryCode}">${flagEmoji} ${countryCode}</span>` : ''}
               <span class="badge badge-count">${u.totalEvents} event${u.totalEvents !== 1 ? 's' : ''}</span>
               ${presentationCount > 0 ? `<button class="badge badge-presentations" onclick="setUserFilter('${shortId}')" title="View presentations by this user">📑 ${presentationCount} presentation${presentationCount !== 1 ? 's' : ''}</button>` : '<span class="badge badge-no-presentations">📑 0 presentations</span>'}
             </div>

@@ -19,6 +19,7 @@ let presentationsCollection;
 let statsCollection;
 let eventsCollection;
 let installMonthlyCollection;
+let usersCollection;
 
 async function connectMongo() {
   try {
@@ -28,6 +29,7 @@ async function connectMongo() {
     statsCollection = db.collection('daily_stats');
     eventsCollection = db.collection('user_events');
     installMonthlyCollection = db.collection('install_monthly_stats');
+    usersCollection = db.collection('users');
     console.log('✅ Connected to MongoDB');
   } catch (error) {
     console.error('❌ MongoDB connection failed:', error.message);
@@ -422,6 +424,14 @@ app.get('/api/user-events', async (req, res) => {
         { $sort: { lastSeen: -1 } },
         { $limit: 300 },
         {
+          $lookup: {
+            from: 'users',
+            localField: 'installationId',
+            foreignField: 'installationId',
+            as: 'userRecord',
+          },
+        },
+        {
           $project: {
             _id: 0,
             installationId: '$_id',
@@ -430,6 +440,7 @@ app.get('/api/user-events', async (req, res) => {
             totalEvents: 1,
             uninstalled: { $eq: ['$uninstalled', 1] },
             events: 1,
+            country: { $ifNull: [{ $arrayElemAt: ['$userRecord.country', 0] }, null] },
           },
         },
       ])
