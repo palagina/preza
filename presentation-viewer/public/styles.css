@@ -874,6 +874,79 @@ details[open] .input-text-summary::before {
   color: #764ba2;
 }
 
+.badge-presentations {
+  background: #e3eef6;
+  color: #1a6fa8;
+  border: none;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+}
+.badge-presentations:hover {
+  background: #c8dff0;
+}
+
+.badge-no-presentations {
+  background: #f2f2f2;
+  color: #aaa;
+}
+
+.user-link-btn {
+  background: none;
+  border: none;
+  color: #1a6fa8;
+  cursor: pointer;
+  font-size: 0.82rem;
+  padding: 0;
+  text-decoration: underline dotted;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+  display: inline-block;
+  vertical-align: middle;
+}
+.user-link-btn:hover {
+  color: #0f4a7a;
+}
+
+.meta-item-user {
+  width: 100%;
+}
+
+.user-filter-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #e3eef6;
+  border: 1px solid #b0ccdf;
+  border-radius: 8px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  color: #1a4a6a;
+  gap: 12px;
+}
+
+.btn-clear-filter {
+  background: none;
+  border: 1px solid #1a6fa8;
+  color: #1a6fa8;
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.btn-clear-filter:hover {
+  background: #1a6fa8;
+  color: #fff;
+}
+
 .user-sub {
   font-size: 0.78rem;
   color: #999;

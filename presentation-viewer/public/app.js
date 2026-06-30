@@ -37,24 +37,53 @@ if (refreshInstallStatsBtn) {
   refreshInstallStatsBtn.addEventListener('click', () => loadInstallStats());
 }
 
-// Search functionality
-searchInput.addEventListener('input', (e) => {
-  const query = e.target.value.toLowerCase();
-  const filtered = allPresentations.filter(p => 
-    p.fileName.toLowerCase().includes(query)
-  );
+// Active user filter for presentations tab
+let activeUserFilter = null;
+const userFilterBanner = document.getElementById('userFilterBanner');
+const clearUserFilterBtn = document.getElementById('clearUserFilter');
+
+function applyPresentationFilters() {
+  const query = searchInput.value.toLowerCase();
+  const filtered = allPresentations.filter(p => {
+    const matchesSearch = p.fileName.toLowerCase().includes(query);
+    const matchesUser = !activeUserFilter || p.installationId === activeUserFilter;
+    return matchesSearch && matchesUser;
+  });
   renderPresentations(filtered);
-});
+}
+
+function setUserFilter(installationId) {
+  activeUserFilter = installationId;
+  if (userFilterBanner && clearUserFilterBtn) {
+    userFilterBanner.style.display = installationId ? 'flex' : 'none';
+    userFilterBanner.querySelector('.filter-label').textContent =
+      `Showing presentations for: ${installationId}`;
+  }
+  // Switch to presentations tab
+  tabButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === 'presentations'));
+  tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-presentations'));
+  if (!presentationsLoaded) {
+    loadPresentations();
+    presentationsLoaded = true;
+  } else {
+    applyPresentationFilters();
+  }
+}
+
+if (clearUserFilterBtn) {
+  clearUserFilterBtn.addEventListener('click', () => {
+    activeUserFilter = null;
+    if (userFilterBanner) userFilterBanner.style.display = 'none';
+    applyPresentationFilters();
+  });
+}
+
+// Search functionality
+searchInput.addEventListener('input', () => applyPresentationFilters());
 
 // Feedback filter toggle
 if (feedbackFilterCheckbox) {
-  feedbackFilterCheckbox.addEventListener('change', () => {
-    const query = searchInput.value.toLowerCase();
-    const filtered = allPresentations.filter(p => 
-      p.fileName.toLowerCase().includes(query)
-    );
-    renderPresentations(filtered);
-  });
+  feedbackFilterCheckbox.addEventListener('change', () => applyPresentationFilters());
 }
 
 // Load presentations from API
@@ -75,7 +104,7 @@ async function loadPresentations() {
       showEmpty();
     } else {
       updateStats();
-      renderPresentations(allPresentations);
+      applyPresentationFilters();
     }
     
   } catch (error) {
@@ -320,6 +349,14 @@ function renderPresentations(presentations) {
       </div>
       
       <div class="card-meta">
+        ${p.installationId ? `
+        <div class="meta-item meta-item-user">
+          <span class="meta-label">User:</span>
+          <button class="user-link-btn" onclick="setUserFilter('${escapeHtml(p.installationId)}')" title="Filter presentations by this user">
+            👤 ${escapeHtml(p.installationId)}
+          </button>
+        </div>
+        ` : ''}
         <div class="meta-item">
           <span class="meta-label">Theme:</span>
           <span class="theme-badge">${p.themeId || 'default'}</span>
@@ -671,6 +708,7 @@ function renderUsers(users, total = users.length, totalPages = 1) {
   usersList.innerHTML = users
     .map((u) => {
       const shortId = escapeHtml(u.installationId);
+      const presentationCount = (u.events || []).filter(e => e.event === 'generate_success').length;
       return `
         <div class="user-card ${u.uninstalled ? 'user-uninstalled' : ''}" data-installation-id="${shortId}">
           <div class="user-header">
@@ -678,6 +716,7 @@ function renderUsers(users, total = users.length, totalPages = 1) {
             <div class="user-badges">
               ${u.uninstalled ? '<span class="badge badge-uninstalled">Uninstalled</span>' : '<span class="badge badge-active">Active</span>'}
               <span class="badge badge-count">${u.totalEvents} event${u.totalEvents !== 1 ? 's' : ''}</span>
+              ${presentationCount > 0 ? `<button class="badge badge-presentations" onclick="setUserFilter('${shortId}')" title="View presentations by this user">📑 ${presentationCount} presentation${presentationCount !== 1 ? 's' : ''}</button>` : '<span class="badge badge-no-presentations">📑 0 presentations</span>'}
             </div>
           </div>
           <div class="user-sub">
