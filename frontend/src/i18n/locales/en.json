@@ -52,6 +52,20 @@
     "serviceUnavailable": "The AI service is temporarily overloaded. Please try again in a few moments.",
     "genericError": "Failed to generate presentation: {{details}}"
   },
+  "paywall": {
+    "title": "Upgrade to Preza Pro",
+    "subtitle": "You've used all your free presentations.",
+    "benefitUnlimited": "Unlimited presentations",
+    "benefitPriority": "Priority generation speed",
+    "benefitSupport": "Premium support",
+    "emailLabel": "Email address",
+    "upgradeCta": "Upgrade now",
+    "redirecting": "Redirecting to checkout…",
+    "maybeLater": "Maybe later",
+    "close": "Close",
+    "invalidEmail": "Please enter a valid email address.",
+    "checkoutError": "Could not start checkout. Please try again."
+  },
   "language": {
     "select": "Language"
   },

@@ -6,9 +6,11 @@ import FeedbackPopup from './components/FeedbackPopup';
 import { TemplateSelector } from './components/TemplateSelector';
 import { parseDOCXWithImages } from '../lib/docxParser';
 import { parseImage } from '../lib/imageParser';
-import { AIClient } from '../lib/aiClient';
+import { AIClient, PaywallError } from '../lib/aiClient';
+import { getUserEmail, fetchLimitsFromBackend } from '../lib/limitsUtil';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
+import PaywallModal from './components/PaywallModal';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
 import { trackEvent } from '../lib/analytics';
 
@@ -29,6 +31,12 @@ function App() {
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('navy');
+
+  // Paywall state
+  const [showPaywall, setShowPaywall] = useState<boolean>(false);
+  const [paywallInfo, setPaywallInfo] = useState<{ introFreeLeft: number; monthlyFreeLeft: number } | null>(null);
+  const [paywallEmail, setPaywallEmail] = useState<string>('');
+  const [paywallLimits, setPaywallLimits] = useState<{ gated: boolean; tier: string; introFreeLeft: number; monthlyFreeLeft: number } | null>(null);
 
   // Trigger a browser download from a Blob
   const triggerBlobDownload = (blob: Blob, filename: string) => {
@@ -61,6 +69,24 @@ function App() {
     appOpenedTracked.current = true;
     trackEvent('app_opened');
   }, []);
+
+  // Fetch limits on mount so the counter is visible before the first generation
+  useEffect(() => {
+    fetchLimitsFromBackend()
+      .then((limits) => {
+        setRemaining({ hourly: limits.remaining.hourly, monthly: limits.remaining.monthly });
+        _setNextReset({ hourly: limits.nextReset.hourly, monthly: limits.nextReset.monthly });
+        if (limits.paywall.tier !== 'ungated') {
+          setPaywallLimits({
+            gated: true,
+            tier: limits.paywall.tier,
+            introFreeLeft: limits.paywall.introFreeLeft,
+            monthlyFreeLeft: limits.paywall.monthlyFreeLeft,
+          });
+        }
+      })
+      .catch(() => { /* non-critical, ignore */ });
+  }, []);;
 
   // Auto-resize textarea based on content
   useEffect(() => {
@@ -410,6 +436,17 @@ function App() {
 
     } catch (error) {
       clearTimeout(timeoutId);
+
+      // Paywall: show the upgrade modal instead of a generic error.
+      if (error instanceof PaywallError) {
+        trackEvent('paywall_shown', { tier: error.tier });
+        setPaywallInfo({ introFreeLeft: error.introFreeLeft, monthlyFreeLeft: error.monthlyFreeLeft });
+        getUserEmail().then((e) => setPaywallEmail(e)).catch(() => setPaywallEmail(''));
+        setShowPaywall(true);
+        setStatus({ stage: 'idle', statusKey: 'idle', progress: 0 });
+        return;
+      }
+
       const errorMessage = error instanceof Error ? error.message : 'An error occurred';
       trackEvent('generate_failed', { reason: errorMessage.slice(0, 120) });
       setStatus({
@@ -440,6 +477,16 @@ function App() {
 
         {/* Status Display */}
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
+
+        {/* Paywall upgrade modal */}
+        {showPaywall && (
+          <PaywallModal
+            onClose={() => setShowPaywall(false)}
+            introFreeLeft={paywallInfo?.introFreeLeft}
+            monthlyFreeLeft={paywallInfo?.monthlyFreeLeft}
+            initialEmail={paywallEmail}
+          />
+        )}
 
         {/* Presentation Limit Notification */}
         {status.stage === 'idle' && remaining && (
@@ -590,12 +637,26 @@ function App() {
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span className="font-semibold text-sm">{t('rateLimit')} {remaining.monthly} {t('perMonth')}</span>
+                    {paywallLimits?.gated ? (
+                      // Gated (US) user — show paywall free-tier counter
+                      paywallLimits.tier === 'intro_free' ? (
+                        <span className="font-semibold text-sm">{paywallLimits.introFreeLeft} of 5 free presentations left</span>
+                      ) : paywallLimits.tier === 'monthly_free' ? (
+                        <span className="font-semibold text-sm">{paywallLimits.monthlyFreeLeft} of 2 free presentations this month</span>
+                      ) : paywallLimits.tier === 'subscribed' ? (
+                        <span className="font-semibold text-sm">✨ Pro — unlimited presentations</span>
+                      ) : (
+                        <span className="font-semibold text-sm">Free limit reached — upgrade to continue</span>
+                      )
+                    ) : (
+                      // Ungated user — show standard rate-limit counter
+                      <span className="font-semibold text-sm">{t('rateLimit')} {remaining.monthly} {t('perMonth')}</span>
+                    )}
                   </div>
                 </div>
                 
-                {/* Hourly Usage (only show if monthly limit not exhausted) */}
-                {remaining.monthly > 0 && (
+                {/* Hourly usage — only for ungated users */}
+                {!paywallLimits?.gated && remaining.monthly > 0 && (
                   <div className="text-xs">
                     <span className="font-medium">{10 - remaining.hourly}/10 {t('hourlyUsage')}</span>
                     {nextReset?.hourly && remaining.hourly < 5 && (
@@ -604,12 +665,11 @@ function App() {
                   </div>
                 )}
                 
-                {nextReset?.monthly && (
+                {!paywallLimits?.gated && nextReset?.monthly && (
                   <div className="text-xs">
                     {t('monthlyResets')} {formatResetDate(nextReset.monthly)}
                   </div>
                 )}
-                
 
 
                 </div>

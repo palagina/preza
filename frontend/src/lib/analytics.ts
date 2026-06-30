@@ -25,7 +25,9 @@ export type AppEvent =
   | 'feedback_negative'
   | 'report_submitted'
   | 'review_clicked'
-  | 'limit_reached';
+  | 'limit_reached'
+  | 'paywall_shown'
+  | 'paywall_upgrade_clicked';
 
 /**
  * Fire-and-forget event report. Never throws and never blocks the UI.
