@@ -284,7 +284,7 @@ function App() {
 
   const handleGenerate = async () => {
     trackEvent('generate_clicked', { template: selectedTemplate });
-    // Set a timeout to catch stuck generation
+    // Set a timeout to catch stuck generation (3 minutes to match client/backend timeouts)
     const timeoutId = setTimeout(() => {
       setStatus({
         stage: 'idle',
@@ -292,7 +292,7 @@ function App() {
         errorMessage: t('alerts.generationTimeout'),
         progress: 0,
       });
-    }, 60000); // 1 minute timeout
+    }, 180000); // 3 minutes timeout
 
     try {
       // Validate inputs
@@ -320,6 +320,36 @@ function App() {
 
       // Parse files
       const { combinedText, allImages, documentFiles, imageFiles } = await parseUploadedFiles();
+      
+      // Preflight: estimate payload size and warn if close to limit
+      const estimatedPayload = JSON.stringify({
+        mode: 'template',
+        templateId: selectedTemplate,
+        text: combinedText,
+        images: allImages,
+        hasImages: allImages.length > 0,
+        imageCount: allImages.length,
+        fileName: documentFiles.length > 0 ? documentFiles.join(', ') : undefined,
+        imageNames: imageFiles.length > 0 ? imageFiles : undefined,
+        language: i18n.language,
+      });
+      const payloadSizeMB = new Blob([estimatedPayload]).size / (1024 * 1024);
+      
+      if (payloadSizeMB > 8) {
+        setStatus({
+          stage: 'idle',
+          statusKey: 'error',
+          errorMessage: t('errors.requestTooLarge', {
+            size: payloadSizeMB.toFixed(1),
+            imagesSize: (allImages.reduce((sum, img) => sum + img.length, 0) / (1024 * 1024)).toFixed(1),
+            textSize: (combinedText.length / (1024 * 1024)).toFixed(2),
+          }),
+          progress: 0,
+        });
+        clearTimeout(timeoutId);
+        return;
+      }
+      
       trackEvent('generate_started', {
         template: selectedTemplate,
         fileCount: files.length,
