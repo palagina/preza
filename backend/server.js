@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
+import { ALLOWED_EVENTS, sanitizeEventMetadata } from './analytics.js';
 import { generateWithOpenAI } from './ai/openaiClient.js';
 import { generateWithGemini } from './ai/geminiClient.js';
 import { MongoClient } from 'mongodb';
@@ -48,6 +49,8 @@ import {
   sanitizeErrorMessage,
   makeSafeDownloadBasenames,
   encodeRFC5987ValueChars,
+  getPresentationRequirements,
+  isDocumentFileName,
 } from './utils.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1585,6 +1588,9 @@ app.post('/api/generate', async (req, res) => {
   const aiModel = typeof req.body.aiModel === 'string' && req.body.aiModel.trim()
     ? sanitizeString(req.body.aiModel.trim(), 120)
     : (aiProvider === 'gemini' ? DEFAULT_GEMINI_MODEL : DEFAULT_OPENAI_MODEL);
+
+  const requestedLanguage = typeof req.body.language === 'string' ? req.body.language.trim() : 'en';
+  const language = /^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*$/i.test(requestedLanguage) ? requestedLanguage : 'en';
   
   // Prepare presentation metadata for tracking (inputs already validated)
   // Validate fileName is string or undefined
@@ -1730,25 +1736,60 @@ app.post('/api/generate', async (req, res) => {
       return res.status(500).json({ error: 'Server configuration error: GEMINI_API_KEY not configured' });
     }
 
-    const isDocument = !!(fileName && /\.(docx?|pdf|txt)$/i.test(fileName));
-    const config = { hasImages: hasImages || false, imageCount: imageCount || 0, isDocument };
+    const isDocument = isDocumentFileName(fileName);
+    const requirements = getPresentationRequirements(text, isDocument);
+    const { exactOutline, outlineSlideCount, requestedSlideCount } = requirements;
+    const expectedSlideCount = requestedSlideCount;
+    const config = {
+      hasImages: hasImages || false,
+      imageCount: imageCount || 0,
+      isDocument,
+      language,
+      outlineSlideCount,
+      requestedSlideCount,
+    };
     const systemPrompt = getSystemPrompt(config);
     const userPrompt = getUserPrompt(text, config, fileName);
 
-    let parsedResponse;
-    const genResult = aiProvider === 'gemini'
-      ? await generateWithGemini({ systemPrompt, userPrompt, modelName: aiModel })
-      : await generateWithOpenAI({ openai, systemPrompt, userPrompt, model: aiModel });
+    const generate = (prompt) => aiProvider === 'gemini'
+      ? generateWithGemini({ systemPrompt, userPrompt: prompt, modelName: aiModel })
+      : generateWithOpenAI({ openai, systemPrompt, userPrompt: prompt, model: aiModel });
+    const parseGeneratedResponse = (text) => {
+      const cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      if (!cleaned.includes('{')) {
+        const err = new Error('Model returned no JSON');
+        err.code = 'MODEL_NON_JSON';
+        err.preview = cleaned.slice(0, 200);
+        throw err;
+      }
+      return JSON.parse(attemptJSONRepair(cleaned));
+    };
+
+    let genResult = await generate(userPrompt);
     let generatedText = genResult?.generatedText;
-    const usedModel = genResult?.usedModel || aiModel;
+    let usedModel = genResult?.usedModel || aiModel;
+    let parsedResponse = parseGeneratedResponse(generatedText);
 
-    // Remove markdown code blocks
-    generatedText = generatedText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+    if (expectedSlideCount && (!Array.isArray(parsedResponse.slides) || parsedResponse.slides.length !== expectedSlideCount)) {
+      const repairPrompt = `${userPrompt}\n\nCOUNT REPAIR: Your previous response had ${parsedResponse.slides?.length || 0} slides, but exactly ${expectedSlideCount} are required. Return corrected JSON with exactly ${expectedSlideCount} slides. Preserve the requested outline's slide order and wording; do not add standard slides.`;
+      genResult = await generate(repairPrompt);
+      generatedText = genResult?.generatedText;
+      usedModel = genResult?.usedModel || aiModel;
+      parsedResponse = parseGeneratedResponse(generatedText);
+    }
 
-    // Attempt to repair common JSON errors
-    generatedText = attemptJSONRepair(generatedText);
+    if (expectedSlideCount && (!Array.isArray(parsedResponse.slides) || parsedResponse.slides.length !== expectedSlideCount)) {
+      return res.status(502).json({
+        error: 'Could not match the requested slide count',
+        message: `The model returned ${parsedResponse.slides?.length || 0} slides; exactly ${expectedSlideCount} were requested. Please try again.`,
+      });
+    }
 
-    parsedResponse = JSON.parse(generatedText);
+    if (exactOutline && parsedResponse.slides.some(slide =>
+      !slide || typeof slide !== 'object' || (slide.content !== undefined && (!Array.isArray(slide.content) || slide.content.some(item => typeof item !== 'string')))
+    )) {
+      return res.status(502).json({ error: 'The model returned an invalid exact-outline slide. Please try again.' });
+    }
 
     // CRITICAL: Validate and sanitize content arrays to ensure they contain only strings
     if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
@@ -1874,11 +1915,13 @@ app.post('/api/generate', async (req, res) => {
               slide.content = [caption || NBSP, body || caption || NBSP];
             };
 
-            parsedResponse.slides.forEach((slide) => {
-              if (slide.layout === 'content_with_caption' || slide.layout === '1_content_with_caption') {
-                normalizeCaptionedContent(slide);
-              }
-            });
+            if (!exactOutline) {
+              parsedResponse.slides.forEach((slide) => {
+                if (slide.layout === 'content_with_caption' || slide.layout === '1_content_with_caption') {
+                  normalizeCaptionedContent(slide);
+                }
+              });
+            }
 
             // Ensure image fields only appear on image layouts.
             // This keeps non-image layouts strictly text-only even if the model adds imageSearch/useImage.
@@ -2007,7 +2050,7 @@ app.post('/api/generate', async (req, res) => {
               return result;
             };
 
-            parsedResponse.slides = splitOverflowBullets(parsedResponse.slides);
+            if (!expectedSlideCount) parsedResponse.slides = splitOverflowBullets(parsedResponse.slides);
 
             // If a slide's content looks like a big_number triplet (label, short number, context)
             // but the slide layout is not big_number, normalize it to big_number.
@@ -2064,6 +2107,7 @@ app.post('/api/generate', async (req, res) => {
               if (title.includes('sources') || title.includes('question')) return;
               if (slide.layout === 'title_slide' || slide.layout === 'title_only') return;
               if (slide.layout === 'big_number') return;
+              if (exactOutline) return;
 
               if (!isBigNumberTriplet(slide.content)) return;
 
@@ -2080,7 +2124,7 @@ app.post('/api/generate', async (req, res) => {
 
             // Convert title_and_content to 1_title_and_content if word count is low
             parsedResponse.slides.forEach((slide, idx) => {
-              if (slide.layout === 'title_and_content' && slide.content && Array.isArray(slide.content)) {
+              if (!exactOutline && slide.layout === 'title_and_content' && slide.content && Array.isArray(slide.content)) {
                 // Calculate total word count and character count
                 const totalWords = slide.content.reduce((sum, text) => {
                   return sum + (typeof text === 'string' ? text.split(/\s+/).length : 0);
@@ -2090,7 +2134,7 @@ app.post('/api/generate', async (req, res) => {
                 }, 0);
 
                 // Check if character count exceeds 700
-                if (totalChars > 700) {
+                if (totalChars > 700 && !exactOutline) {
                   console.warn(`[AI] ⚠️  Slide ${idx + 1} ("${slide.title}"): title_and_content has ${totalChars} characters (exceeds 700 limit). Truncating content.`);
                   let charCount = 0;
                   const truncatedContent = [];
@@ -2123,7 +2167,7 @@ app.post('/api/generate', async (req, res) => {
 
               // Validate and auto-correct big_number slides
               // Format: content[0]=top title (3-8 words), content[1]=number (max 5 chars), content[2]=bottom context (4-10 words)
-              if (slide.layout === 'big_number' && slide.content && Array.isArray(slide.content)) {
+              if (!exactOutline && slide.layout === 'big_number' && slide.content && Array.isArray(slide.content)) {
                 let isValid = slide.content.length === 3 && 
                               slide.content[1] && 
                               String(slide.content[1]).length <= 5 &&
@@ -2193,7 +2237,7 @@ app.post('/api/generate', async (req, res) => {
               }
 
               // Sanitize two_content slides - flatten column1/column2 objects with arrays
-              if (slide.layout === 'two_content' && slide.content && Array.isArray(slide.content)) {
+              if (!exactOutline && slide.layout === 'two_content' && slide.content && Array.isArray(slide.content)) {
                 let needsFixing = false;
                 const flattenedContent = [];
 
@@ -2282,20 +2326,6 @@ app.post('/api/generate', async (req, res) => {
               return slides.filter((_, idx) => !removedIndices.has(idx));
             };
 
-            parsedResponse.slides = preferLightDeduplicateSlides(parsedResponse.slides);
-
-            // Ensure Questions and Sources slides are always the last two slides (in that order)
-            const isQuestionsSlide = (s) => typeof s.title === 'string' && /question/i.test(s.title);
-            const isSourcesSlide   = (s) => typeof s.title === 'string' && /source/i.test(s.title);
-
-            const questionsSlides = parsedResponse.slides.filter(isQuestionsSlide);
-            const sourcesSlides   = parsedResponse.slides.filter(isSourcesSlide);
-            const otherSlides     = parsedResponse.slides.filter(s => !isQuestionsSlide(s) && !isSourcesSlide(s));
-
-            if (questionsSlides.length || sourcesSlides.length) {
-              parsedResponse.slides = [...otherSlides, ...questionsSlides, ...sourcesSlides];
-              console.log('[AI] 📌 Reordered: Questions/Sources moved to last positions');
-            }
           }
 
     
@@ -2345,7 +2375,7 @@ app.post('/api/generate', async (req, res) => {
         // Sources and Questions slides must never receive images
         const isSourcesOrQuestions = title.includes('source') || title.includes('reference') || title.includes('bibliograph')
           || title.includes('question') || title === 'q&a' || title === 'qa';
-        if (isSourcesOrQuestions) {
+        if (!exactOutline && isSourcesOrQuestions) {
           slide.useImage = false;
           delete slide.imageIndex;
           return;
@@ -2355,7 +2385,7 @@ app.post('/api/generate', async (req, res) => {
           console.log(`\x1b[33m[Images] ⚠️  Invalid imageIndex ${index} for slide "${title}" (only ${actualUserImageCount} image${actualUserImageCount > 1 ? 's' : ''} provided) - clearing\x1b[0m`);
           slide.useImage = false;
           delete slide.imageIndex;
-        } else if (usedIndices.has(index)) {
+        } else if (!exactOutline && usedIndices.has(index)) {
           console.log(`\x1b[33m[Images] ⚠️  Duplicate use of user image index ${index} on slide "${title}" - clearing to avoid repetition\x1b[0m`);
           slide.useImage = false;
           delete slide.imageIndex;
@@ -2368,7 +2398,7 @@ app.post('/api/generate', async (req, res) => {
       });
     }
 
-    // ── Slide-mix enforcement: all structural checks before Pexels image fetch ──────────
+    // ── Preserve requested slide counts; only apply lightweight defaults otherwise ─────
     const IMAGE_LAYOUTS = new Set(['picture_with_caption', '1_picture_with_caption', 'picture_with_caption_reverse', '1_picture_with_caption_reverse', 'blank']);
     const CAPTION_BODY_IMAGE_LAYOUTS = new Set(['content_with_caption', '1_content_with_caption']);
     const BACKGROUND_IMAGE_LAYOUTS = new Set(['section_header']);
@@ -2378,19 +2408,10 @@ app.post('/api/generate', async (req, res) => {
       return layout.startsWith('1_') ? layout.slice(2) : layout;
     };
 
-    if (parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
+    // Keep generated structure unchanged whenever the user specified a slide count.
+    if (!expectedSlideCount && parsedResponse.slides && Array.isArray(parsedResponse.slides)) {
       parsedResponse.slides = enforceTitleSlideSubtitle(parsedResponse.slides);
       parsedResponse.slides = enforceQuoteSlideContent(parsedResponse.slides);
-      parsedResponse.slides = enforceOnlyOneQuestionsAndSources(parsedResponse.slides);
-      parsedResponse.slides = enforceQuestionsAndSourcesLayouts(parsedResponse.slides);
-      parsedResponse.slides = enforceBigNumberAndQuotePresence(parsedResponse.slides);
-      parsedResponse.slides = promoteShortTextSlides(parsedResponse.slides);
-      parsedResponse.slides = enforceMinimumImageRatio(parsedResponse.slides);
-      parsedResponse.slides = convertShortCaptionSlides(parsedResponse.slides);
-      parsedResponse.slides = enforceMinimumTextOnlyRatio(parsedResponse.slides, 0.30);
-      parsedResponse.slides = enforceNoMoreThanTwoSameTypeInRow(parsedResponse.slides);
-      parsedResponse.slides = enforceImageLayoutAlternation(parsedResponse.slides);
-      parsedResponse.slides = enforceNoMoreThanThreeDarkInRow(parsedResponse.slides);
     }
     
     // Fetch images from Pexels for slides with imageSearch keywords
@@ -2400,67 +2421,18 @@ app.post('/api/generate', async (req, res) => {
       const captionBodyImageLayouts = ['content_with_caption', '1_content_with_caption'];
       const backgroundImageLayouts = ['section_header'];
 
-      // Auto-enable background photos for section headers (not main title).
-      // If we fail to fetch a photo, we revert them back to text-only later.
-      parsedResponse.slides.forEach((slide, idx) => {
-        if (!slide || typeof slide !== 'object') return;
-        if (!backgroundImageLayouts.includes(slide.layout)) return;
-
-        // Only enable when the slide has a real title; keep it optional but on by default.
-        const hasTitle = typeof slide.title === 'string' && slide.title.trim().length > 0;
-        if (!hasTitle) return;
-
-        // Section headers are eligible (skip first slide which is title_slide).
-        // Allow the model to explicitly disable by setting backgroundImage=false.
-        if (slide.backgroundImage === false) return;
-        if (idx === 0) return; // Never enable for first slide (title_slide)
-        slide.backgroundImage = true;
-      });
-      
       // ── Embed user-uploaded images into slide.imageData ─────────────────────
-      // Runs AFTER enforcement so image-layout slots created by enforceMinimumImageRatio are available.
       if (actualUserImageCount > 0) {
-        const USER_IMAGE_LAYOUTS = ['picture_with_caption', '1_picture_with_caption', 'picture_with_caption_reverse', '1_picture_with_caption_reverse'];
-
-        // Pass 1: embed imageData for slides the AI already assigned user images to
-        const embeddedIndices = new Set();
+        // Embed only images explicitly selected for a slide by the model.
         parsedResponse.slides.forEach((slide, idx) => {
           if (!slide.useImage || slide.imageIndex === undefined) return;
           const index = slide.imageIndex;
           if (index >= 0 && index < actualUserImageCount) {
             slide.imageData = images[index];
-            embeddedIndices.add(index);
             console.log(`\x1b[36m[Images] 📎 Embedded user image ${index} → slide ${idx + 1} ("${slide.title}")\x1b[0m`);
           }
         });
 
-        // Pass 2: distribute any user images the AI didn't assign to eligible image-layout slides
-        const unusedIndices = [];
-        for (let i = 0; i < actualUserImageCount; i++) {
-          if (!embeddedIndices.has(i)) unusedIndices.push(i);
-        }
-        if (unusedIndices.length > 0) {
-          console.log(`\x1b[33m[Images] ⚠️  ${unusedIndices.length} user image(s) not assigned by AI — distributing to eligible slides\x1b[0m`);
-          const eligibleSlides = parsedResponse.slides.filter(s => {
-            if (!s || !USER_IMAGE_LAYOUTS.includes(s.layout)) return false;
-            if (s.imageData) return false;
-            const t = (s.title || '').toLowerCase();
-            return !t.includes('source') && !t.includes('reference') && !t.includes('question') && !t.includes('bibliograph');
-          });
-          unusedIndices.forEach((imgIndex, i) => {
-            if (i < eligibleSlides.length) {
-              const slide = eligibleSlides[i];
-              slide.useImage = true;
-              slide.imageIndex = imgIndex;
-              slide.imageData = images[imgIndex];
-              delete slide.imageSearch;
-              delete slide.imageSearchUsed;
-              console.log(`\x1b[36m[Images] 📎 Distributed user image ${imgIndex} → slide "${slide.title}"\x1b[0m`);
-            } else {
-              console.log(`\x1b[33m[Images] ⚠️  No eligible slide for user image ${imgIndex} — not used\x1b[0m`);
-            }
-          });
-        }
       }
 
       // Count user-uploaded images embedded into slides (for logging)
@@ -2471,13 +2443,6 @@ app.post('/api/generate', async (req, res) => {
         console.log(`\x1b[36m[Images] 📁 Using ${slidesWithUserImages} user-uploaded image${slidesWithUserImages > 1 ? 's' : ''} (priority)\x1b[0m`);
       }
 
-      // If the model produced too few image layouts, promote eligible text slides to picture_with_caption
-      // so we can fetch more stock photos and make the deck more visual.
-      const shouldPromoteForMorePhotos = false;
-      if (shouldPromoteForMorePhotos) {
-        console.log(`\x1b[36m[Images] ℹ️  Slide promotion disabled (images only on explicit image layouts)\x1b[0m`);
-      }
-      
       // Auto-generate imageSearch for slides that need images but don't have keywords or user images
       const presentationTitle = parsedResponse.slides[0]?.title || '';
       let autoGeneratedCount = 0;
@@ -2491,7 +2456,7 @@ app.post('/api/generate', async (req, res) => {
           && !slide.useImage
           && (!slide.imageSearch || slide.imageSearch.trim() === '');
         
-        if (needsAutoGen) {
+        if (!exactOutline && needsAutoGen) {
           // Generate imageSearch from presentation title + slide title
           const fallbackSearch = [presentationTitle, slide.title, Array.isArray(slide.content) ? slide.content[0] : '']
             .filter(Boolean)
@@ -3234,8 +3199,8 @@ app.post('/api/generate', async (req, res) => {
         const body = String(content[1] || '');
         const combined = caption + body;
         
-        // If combined text is short (< 300 chars), convert to title_and_content
-        if (combined.length < 300) {
+        // If combined text is short (< 120 chars), convert to title_and_content
+        if (combined.length < 120) {
           const isLight = slide.layout.startsWith('1_');
           
           // Split body into bullet points if it contains line breaks or bullets
@@ -3274,7 +3239,7 @@ app.post('/api/generate', async (req, res) => {
 
     // Promote text-only slides with very short content to image layouts
     function promoteShortTextSlides(slides) {
-      const MIN_CONTENT_LENGTH = 300;
+      const MIN_CONTENT_LENGTH = 120;
       const skipLayouts = new Set(['title_slide', 'title_only', 'big_number', 'quote', 'section_header', '1_section_header', 'blank']);
       const imageLayoutFamilies = new Set(['picture_with_caption', 'picture_with_caption_reverse', 'blank']);
       let promoted = 0;
@@ -3507,6 +3472,9 @@ app.post('/api/generate', async (req, res) => {
 
   } catch (error) {
     console.error(`\x1b[31m❌ FAILED\x1b[0m | User: ${installationId || 'untracked'} | Error: ${error.message}`);
+    if (error.code === 'MODEL_NON_JSON') {
+      console.error(`[AI] Non-JSON model reply: ${error.preview}`);
+    }
     
     // Track failure statistics (exclude developer installations)
     await trackPresentationStats('failure', installationId);
@@ -3518,6 +3486,12 @@ app.post('/api/generate', async (req, res) => {
 
     if (error.message?.includes('API key')) {
       return res.status(500).json({ error: 'Server configuration error', message: 'Please contact support' });
+    }
+
+    if (error.code === 'MODEL_NON_JSON') {
+      return res.status(502).json({
+        error: 'The AI could not turn this content into a presentation. Try rephrasing or changing the input.',
+      });
     }
 
     return res.status(500).json({
@@ -3581,30 +3555,6 @@ app.get('/api/templates', (req, res) => {
 
 // ─── User behaviour analytics ────────────────────────────────────────────────
 
-// Whitelist of accepted event types from the extension. Anything else is ignored.
-const ALLOWED_EVENTS = new Set([
-  'app_opened',
-  'file_added',
-  'file_removed',
-  'template_dropdown_opened',
-  'template_selected',
-  'language_changed',
-  'instructions_expanded',
-  'generate_clicked',
-  'generate_started',
-  'generate_success',
-  'generate_failed',
-  'pptx_downloaded',
-  'open_downloads_page',
-  'feedback_positive',
-  'feedback_negative',
-  'report_submitted',
-  'review_clicked',
-  'limit_reached',
-  'installed',
-  'uninstalled',
-]);
-
 // Dedicated forms
 const UNINSTALL_FEEDBACK_URL = process.env.UNINSTALL_FEEDBACK_URL || 'https://forms.gle/aCfo48TFPcuQ2KXA7';
 const FEEDBACK_FORM_URL = process.env.FEEDBACK_FORM_URL || 'https://forms.gle/ujT2zx8TPPmKqBo26';
@@ -3615,19 +3565,7 @@ async function recordUserEvent(installationId, event, metadata = {}) {
   if (!validateInstallationId(installationId)) return;
   if (!ALLOWED_EVENTS.has(event)) return;
 
-  // Keep metadata small and sanitised
-  const safeMeta = {};
-  if (metadata && typeof metadata === 'object') {
-    for (const [key, value] of Object.entries(metadata)) {
-      if (typeof value === 'number' && Number.isFinite(value)) {
-        safeMeta[sanitizeString(key, 40)] = value;
-      } else if (typeof value === 'boolean') {
-        safeMeta[sanitizeString(key, 40)] = value;
-      } else if (typeof value === 'string') {
-        safeMeta[sanitizeString(key, 40)] = sanitizeString(value, 200);
-      }
-    }
-  }
+  const safeMeta = sanitizeEventMetadata(metadata);
 
   const createdAt = new Date();
 

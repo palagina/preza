@@ -80,6 +80,16 @@ h1 {
   color: #555;
 }
 
+.filter-select {
+  padding: 6px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  color: #333;
+  background: #fff;
+  cursor: pointer;
+}
+
 .content-layout {
   display: flex;
   gap: 24px;
@@ -893,6 +903,14 @@ details[open] .input-text-summary::before {
 .badge-no-presentations {
   background: #f2f2f2;
   color: #aaa;
+}
+
+.badge-country {
+  background: #fef9e7;
+  color: #7d6608;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
 }
 
 .user-link-btn {

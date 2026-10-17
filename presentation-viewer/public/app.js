@@ -573,10 +573,6 @@ if (userSearchInput) {
   userSearchInput.addEventListener('input', () => applyUserFilters());
 }
 
-if (uninstalledFilter) {
-  uninstalledFilter.addEventListener('change', () => applyUserFilters());
-}
-
 if (userSortSelect) {
   userSortSelect.addEventListener('change', () => applyUserFilters());
 }
@@ -610,6 +606,8 @@ function applyUserFilters() {
 
   filteredUsers.sort((a, b) => {
     if (sortBy === 'presentations') return b.presentationCount - a.presentationCount;
+    if (sortBy === 'totalEvents') return b.totalEvents - a.totalEvents;
+    // lastSeen (default)
     return new Date(b.lastSeen) - new Date(a.lastSeen);
   });
 
@@ -646,6 +644,7 @@ async function loadUsers() {
     allUsers = (data.users || [])
       .map((user) => ({
         ...user,
+        presentationCount: (user.events || []).filter(e => e.event === 'generate_success').length,
         events: [...(user.events || [])].sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         ),
@@ -750,7 +749,7 @@ function renderUsers(users, total = users.length, totalPages = 1) {
   usersList.innerHTML = users
     .map((u) => {
       const shortId = escapeHtml(u.installationId);
-      const presentationCount = (u.events || []).filter(e => e.event === 'generate_success').length;
+      const presentationCount = u.presentationCount ?? (u.events || []).filter(e => e.event === 'generate_success').length;
       const countryCode = u.country ? escapeHtml(u.country.toUpperCase()) : null;
       // Convert ISO country code to flag emoji (each letter → regional indicator symbol)
       const flagEmoji = countryCode

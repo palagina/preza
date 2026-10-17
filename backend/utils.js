@@ -53,7 +53,48 @@ export function validateImages(images) {
   return { valid: true };
 }
 
+export function isDocumentFileName(fileName) {
+  return typeof fileName === 'string' && /\.(docx?|pdf|txt)$/i.test(fileName);
+}
+
 // ─── Sanitization ─────────────────────────────────────────────────────────────
+
+export function getPresentationRequirements(text, isDocument = false) {
+  if (typeof text !== 'string') return { exactOutline: false, outlineSlideCount: null, requestedSlideCount: null };
+
+  let instructions = text;
+  let labeledOutlineText = text;
+  if (isDocument) {
+    const marker = text.match(/(?:^|\n)\s*USER INSTRUCTIONS:\s*/i);
+    instructions = marker ? text.slice(marker.index + marker[0].length) : '';
+    labeledOutlineText = text;
+  }
+
+  const lines = labeledOutlineText.split(/\r?\n/);
+  const slideLabel = /^\s*(?:#{1,6}\s*)?(?:[-*+]\s*)?(?:\*{1,2})?(?:slide|слайд|folie|diapositiva|diapositive|dia|スライド|幻灯片)\s*[#№]?\s*(\d+)(?:\*{1,2})?\s*(?:[:.)\-–—]|$)/iu;
+  const labeledNumbers = lines.map(line => line.match(slideLabel)).filter(Boolean).map(match => Number(match[1]));
+  let outlineSlideCount = null;
+
+  if (labeledNumbers.length >= 2 && labeledNumbers.every((number, index) => number === index + 1)) {
+    outlineSlideCount = labeledNumbers.length;
+  } else {
+    const numberedItem = /^\s*(?:[-*+]\s*)?(\d{1,2})[.)]\s+\S/u;
+    const instructionLines = instructions.split(/\r?\n/);
+    const numberedLines = instructionLines.map(line => line.match(numberedItem)).filter(Boolean).map(match => Number(match[1]));
+    if (numberedLines.length >= 2 && numberedLines.every((number, index) => number === index + 1)) {
+      outlineSlideCount = numberedLines.length;
+    }
+  }
+
+  const countInstruction = /\b(?:(?:exactly|make|create|generate|prepare|produce|build|need|want|in)\b[^\n.]{0,60}?\b(\d{1,2})\s+slides?\b|(\d{1,2})-slide\b)/i.exec(instructions);
+  const requestedSlideCount = countInstruction ? Number(countInstruction[1] || countInstruction[2]) : null;
+
+  return {
+    exactOutline: outlineSlideCount !== null,
+    outlineSlideCount,
+    requestedSlideCount: outlineSlideCount ?? requestedSlideCount,
+  };
+}
 
 export function sanitizeString(str, maxLength = 1000) {
   if (!str || typeof str !== 'string') return '';
@@ -76,11 +117,25 @@ export function sanitizeErrorMessage(err) {
 export function attemptJSONRepair(jsonString) {
   try {
     const start = jsonString.indexOf('{');
-    const end = jsonString.lastIndexOf('}');
-    if (start === -1 || end === -1 || start >= end) {
+    if (start === -1) {
       throw new Error('No valid JSON object found');
     }
-    jsonString = jsonString.substring(start, end + 1);
+
+    // Stop at the end of the first complete object so trailing text or a second object is ignored.
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    let end = jsonString.length;
+    for (let i = start; i < jsonString.length; i++) {
+      const c = jsonString[i];
+      if (esc) { esc = false; continue; }
+      if (c === '\\') { esc = true; continue; }
+      if (c === '"') { inStr = !inStr; continue; }
+      if (inStr) continue;
+      if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) { end = i + 1; break; }
+    }
+    jsonString = jsonString.substring(start, end);
 
     let repaired = '';
     let inString = false;
@@ -124,20 +179,23 @@ export function attemptJSONRepair(jsonString) {
 
     jsonString = jsonString.replace(/,(\s*[}\]])/g, '$1');
 
-    const openBraces   = (jsonString.match(/{/g) || []).length;
-    const closeBraces  = (jsonString.match(/}/g) || []).length;
-    const openBrackets = (jsonString.match(/\[/g) || []).length;
-    const closeBrackets = (jsonString.match(/]/g) || []).length;
-
-    if (openBrackets > closeBrackets) {
-      console.log(`[JSON Repair] Adding ${openBrackets - closeBrackets} closing brackets`);
+    // Close unclosed containers innermost-first so nesting order stays valid.
+    const open = [];
+    let inStr2 = false;
+    let esc2 = false;
+    for (const c of jsonString) {
+      if (esc2) { esc2 = false; continue; }
+      if (c === '\\') { esc2 = true; continue; }
+      if (c === '"') { inStr2 = !inStr2; continue; }
+      if (inStr2) continue;
+      if (c === '{') open.push('}');
+      else if (c === '[') open.push(']');
+      else if (c === '}' || c === ']') open.pop();
     }
-    if (openBraces > closeBraces) {
-      console.log(`[JSON Repair] Adding ${openBraces - closeBraces} closing braces`);
+    if (open.length > 0) {
+      console.log(`[JSON Repair] Adding ${open.length} closing brackets/braces`);
+      jsonString += open.reverse().join('');
     }
-
-    for (let i = 0; i < openBrackets - closeBrackets; i++) jsonString += ']';
-    for (let i = 0; i < openBraces  - closeBraces;  i++) jsonString += '}';
 
     jsonString = jsonString.replace(/,(\s*[}\]])/g, '$1');
 
