@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import dotenv from 'dotenv';
 import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
+import { ALLOWED_EVENTS, sanitizeEventMetadata } from './analytics.js';
 import { generateWithOpenAI } from './ai/openaiClient.js';
 import { generateWithGemini } from './ai/geminiClient.js';
 import { MongoClient } from 'mongodb';
@@ -36,6 +37,7 @@ import {
   makeSafeDownloadBasenames,
   encodeRFC5987ValueChars,
   getPresentationRequirements,
+  isDocumentFileName,
 } from './utils.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1315,7 +1317,7 @@ app.post('/api/generate', async (req, res) => {
       return res.status(500).json({ error: 'Server configuration error: GEMINI_API_KEY not configured' });
     }
 
-    const isDocument = !!(fileName && /\.(docx?|pdf|txt)$/i.test(fileName));
+    const isDocument = isDocumentFileName(fileName);
     const requirements = getPresentationRequirements(text, isDocument);
     const { exactOutline, outlineSlideCount, requestedSlideCount } = requirements;
     const expectedSlideCount = requestedSlideCount;
@@ -3119,30 +3121,6 @@ app.get('/api/templates', (req, res) => {
 
 // ─── User behaviour analytics ────────────────────────────────────────────────
 
-// Whitelist of accepted event types from the extension. Anything else is ignored.
-const ALLOWED_EVENTS = new Set([
-  'app_opened',
-  'file_added',
-  'file_removed',
-  'template_dropdown_opened',
-  'template_selected',
-  'language_changed',
-  'instructions_expanded',
-  'generate_clicked',
-  'generate_started',
-  'generate_success',
-  'generate_failed',
-  'pptx_downloaded',
-  'open_downloads_page',
-  'feedback_positive',
-  'feedback_negative',
-  'report_submitted',
-  'review_clicked',
-  'limit_reached',
-  'installed',
-  'uninstalled',
-]);
-
 // Dedicated forms
 const UNINSTALL_FEEDBACK_URL = process.env.UNINSTALL_FEEDBACK_URL || 'https://forms.gle/aCfo48TFPcuQ2KXA7';
 const FEEDBACK_FORM_URL = process.env.FEEDBACK_FORM_URL || 'https://forms.gle/ujT2zx8TPPmKqBo26';
@@ -3153,19 +3131,7 @@ async function recordUserEvent(installationId, event, metadata = {}) {
   if (!validateInstallationId(installationId)) return;
   if (!ALLOWED_EVENTS.has(event)) return;
 
-  // Keep metadata small and sanitised
-  const safeMeta = {};
-  if (metadata && typeof metadata === 'object') {
-    for (const [key, value] of Object.entries(metadata)) {
-      if (typeof value === 'number' && Number.isFinite(value)) {
-        safeMeta[sanitizeString(key, 40)] = value;
-      } else if (typeof value === 'boolean') {
-        safeMeta[sanitizeString(key, 40)] = value;
-      } else if (typeof value === 'string') {
-        safeMeta[sanitizeString(key, 40)] = sanitizeString(value, 200);
-      }
-    }
-  }
+  const safeMeta = sanitizeEventMetadata(metadata);
 
   const createdAt = new Date();
 

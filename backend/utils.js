@@ -53,6 +53,10 @@ export function validateImages(images) {
   return { valid: true };
 }
 
+export function isDocumentFileName(fileName) {
+  return typeof fileName === 'string' && /\.(docx?|pdf|txt)$/i.test(fileName);
+}
+
 // ─── Sanitization ─────────────────────────────────────────────────────────────
 
 export function getPresentationRequirements(text, isDocument = false) {

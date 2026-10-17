@@ -1,4 +1,5 @@
 // LLM prompts for presentation generation
+import { isDocumentFileName } from './utils.js';
 
 function getSystemPrompt(config) {
   const { hasImages, imageCount, isDocument, language, outlineSlideCount, requestedSlideCount } = config;
@@ -58,12 +59,13 @@ LAYOUT TYPES:
 DEFAULT STRUCTURE (only when the user has not specified one):
 - Start with a title slide when it suits the presentation. Organize content into sections only when the material has natural chapters.
 - End with a useful takeaway when appropriate. Add Questions only when requested or suitable for the context.
-- Add Sources only for actual cited sources or external information used.${isDocument ? ' In document mode, cite only sources named in the document.' : ''} Never invent references.
+- Add a Sources slide only when there are real sources to list.${isDocument ? ' List only sources explicitly mentioned in the document; do NOT invent citations.' : ' If external knowledge was used, cite it.'} Never invent references.
 
 DESIGN:
 - Choose layouts to clarify the content. Vary them when useful, but do not add, remove or rewrite slides to satisfy layout quotas or visual ratios.
 - Use big_number only when a key statistic benefits from its own slide; use quote only for a real attributed quote. Neither layout is mandatory.
 - Avoid monotonous runs of identical layouts when a suitable alternative exists. Do not force layout or light/dark changes when they harm clarity.
+- NEVER create two slides with the same content in light and dark; pick one (prefer the light "1_" layout).
 
 IMAGES:
 ${hasImages ? `${imageCount} USER IMAGES: Use images that are relevant to the content; do not force irrelevant images into the deck. Set "useImage": true with a valid imageIndex on slides that need a supplied image. Use each image at most once unless the user asks otherwise. Do not add stock-photo searches to slides using user images.` : 'NO USER IMAGES: Use image layouts only when an image improves the slide; those layouts require "imageSearch". title_only may optionally use one. Never set "useImage"/imageIndex. Use specific ENGLISH search keywords (e.g. "sao paulo skyline", not "business meeting").'}
@@ -91,7 +93,7 @@ function getUserPrompt(text, config, fileName) {
       ? `The user requested exactly ${requestedSlideCount} slides; return exactly that number.`
       : '';
 
-  const isDocument = fileName && /\.(docx?|pdf|txt)$/i.test(fileName);
+  const isDocument = isDocumentFileName(fileName);
 
   if (isDocument) {
     // text = "--- Document: name ---\n[content]" plus optional "USER INSTRUCTIONS: ..."
