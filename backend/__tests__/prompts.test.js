@@ -3,9 +3,25 @@ import {
   getSystemPrompt,
   getUserPrompt,
 } from '../prompts.js';
+import { getPresentationRequirements } from '../utils.js';
 
 describe('prompts', () => {
   describe('getSystemPrompt', () => {
+    it('uses the app language only when the source language is unclear', () => {
+      const prompt = getSystemPrompt({ hasImages: false, imageCount: 0, language: 'ru' });
+
+      expect(prompt).toContain('Russian');
+      expect(prompt).toContain('language of the user');
+      expect(prompt).toContain('use that only when the input has no discernible language');
+      expect(prompt).toContain('An explicit user request for a language always takes priority');
+    });
+
+    it('includes the requested slide count in system instructions', () => {
+      const prompt = getSystemPrompt({ hasImages: false, imageCount: 0, requestedSlideCount: 7 });
+
+      expect(prompt).toContain('exactly 7 slides');
+    });
+
     it('should create system prompt with no images', () => {
       const config = { hasImages: false, imageCount: 0 };
       const prompt = getSystemPrompt(config);
@@ -19,8 +35,18 @@ describe('prompts', () => {
       const config = { hasImages: true, imageCount: 3 };
       const prompt = getSystemPrompt(config);
       
-      expect(prompt).toContain('MUST USE ALL 3');
+      expect(prompt).toContain('3 USER IMAGES');
+      expect(prompt).toContain('do not force irrelevant images');
       expect(prompt).toContain('useImage');
+    });
+
+    it('uses adaptive defaults instead of mandatory closing slides and layout quotas', () => {
+      const prompt = getSystemPrompt({ hasImages: false, imageCount: 0 });
+
+      expect(prompt).toContain('only when the user has not specified one');
+      expect(prompt).toContain('do not add, remove or rewrite slides to satisfy layout quotas');
+      expect(prompt).not.toContain('At least 5 visually rich slides');
+      expect(prompt).not.toContain('exactly one title_only "Questions?"');
     });
 
     it('should include slide structure instructions', () => {
@@ -66,6 +92,33 @@ describe('prompts', () => {
     });
   });
 
+  describe('getPresentationRequirements', () => {
+    it('detects numbered slide headings and returns their exact count', () => {
+      expect(getPresentationRequirements('Slide 1: Intro\nSlide 2: Findings\nSlide 3: Conclusion')).toMatchObject({
+        exactOutline: true,
+        outlineSlideCount: 3,
+        requestedSlideCount: 3,
+      });
+    });
+
+    it('detects a consecutive numbered outline', () => {
+      expect(getPresentationRequirements('1. Intro\n2. Findings\n3. Conclusion').outlineSlideCount).toBe(3);
+    });
+
+    it('detects an explicit requested slide count without an outline', () => {
+      expect(getPresentationRequirements('Create exactly 8 slides about renewable energy')).toMatchObject({
+        exactOutline: false,
+        requestedSlideCount: 8,
+      });
+    });
+
+    it('reads document outline instructions without treating document numbering as slides', () => {
+      const documentText = '--- Document: report.pdf ---\n1. First source item\n2. Second source item';
+      expect(getPresentationRequirements(documentText, true).exactOutline).toBe(false);
+      expect(getPresentationRequirements(`${documentText}\n\nUSER INSTRUCTIONS: Outline:\n1. Intro\n2. Findings`, true).outlineSlideCount).toBe(2);
+    });
+  });
+
   describe('getUserPrompt', () => {
     it('should create user prompt with text only', () => {
       const config = { hasImages: false, imageCount: 0 };
@@ -80,7 +133,7 @@ describe('prompts', () => {
       const prompt = getUserPrompt('Create a presentation', config);
       
       expect(prompt).toContain('2 user-uploaded images');
-      expect(prompt).toContain('Use ALL of them');
+      expect(prompt).toContain('Use relevant images');
     });
 
     it('should include imageSearch instructions without images', () => {
@@ -158,7 +211,7 @@ describe('prompts', () => {
       const prompt = getUserPrompt('--- Document: report.docx ---\nContent', config, 'report.docx');
 
       expect(prompt).toContain('2 user-uploaded images');
-      expect(prompt).toContain('Use ALL of them');
+      expect(prompt).toContain('Use relevant images');
     });
 
     it('appends stock photo instructions in document mode without user images', () => {

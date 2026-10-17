@@ -55,6 +55,43 @@ export function validateImages(images) {
 
 // ─── Sanitization ─────────────────────────────────────────────────────────────
 
+export function getPresentationRequirements(text, isDocument = false) {
+  if (typeof text !== 'string') return { exactOutline: false, outlineSlideCount: null, requestedSlideCount: null };
+
+  let instructions = text;
+  let labeledOutlineText = text;
+  if (isDocument) {
+    const marker = text.match(/(?:^|\n)\s*USER INSTRUCTIONS:\s*/i);
+    instructions = marker ? text.slice(marker.index + marker[0].length) : '';
+    labeledOutlineText = text;
+  }
+
+  const lines = labeledOutlineText.split(/\r?\n/);
+  const slideLabel = /^\s*(?:#{1,6}\s*)?(?:[-*+]\s*)?(?:\*{1,2})?(?:slide|слайд|folie|diapositiva|diapositive|dia|スライド|幻灯片)\s*[#№]?\s*(\d+)(?:\*{1,2})?\s*(?:[:.)\-–—]|$)/iu;
+  const labeledNumbers = lines.map(line => line.match(slideLabel)).filter(Boolean).map(match => Number(match[1]));
+  let outlineSlideCount = null;
+
+  if (labeledNumbers.length >= 2 && labeledNumbers.every((number, index) => number === index + 1)) {
+    outlineSlideCount = labeledNumbers.length;
+  } else {
+    const numberedItem = /^\s*(?:[-*+]\s*)?(\d{1,2})[.)]\s+\S/u;
+    const instructionLines = instructions.split(/\r?\n/);
+    const numberedLines = instructionLines.map(line => line.match(numberedItem)).filter(Boolean).map(match => Number(match[1]));
+    if (numberedLines.length >= 2 && numberedLines.every((number, index) => number === index + 1)) {
+      outlineSlideCount = numberedLines.length;
+    }
+  }
+
+  const countInstruction = /\b(?:(?:exactly|make|create|generate|prepare|produce|build|need|want|in)\b[^\n.]{0,60}?\b(\d{1,2})\s+slides?\b|(\d{1,2})-slide\b)/i.exec(instructions);
+  const requestedSlideCount = countInstruction ? Number(countInstruction[1] || countInstruction[2]) : null;
+
+  return {
+    exactOutline: outlineSlideCount !== null,
+    outlineSlideCount,
+    requestedSlideCount: outlineSlideCount ?? requestedSlideCount,
+  };
+}
+
 export function sanitizeString(str, maxLength = 1000) {
   if (!str || typeof str !== 'string') return '';
   return str
