@@ -18,6 +18,7 @@ export async function generateWithOpenAI({ openai, systemPrompt, userPrompt, mod
         model,
         instructions: systemPrompt,
         input: userPrompt,
+        text: { format: { type: 'json_object' } },
         temperature: opts.temperature ?? 0.9,
         top_p: opts.top_p ?? 0.95,
         max_output_tokens: opts.max_tokens ?? 4096,

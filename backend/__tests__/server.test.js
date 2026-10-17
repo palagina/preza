@@ -129,6 +129,17 @@ describe('server output helpers', () => {
     expect(JSON.parse(repaired)).toEqual({ slides: [{ title: 'Intro' }] });
   });
 
+  it('ignores text or a second object after the first complete JSON object', () => {
+    const trailingText = '{"slides":[{"title":"A {x}"}]}\ntext[3]: Developing (0-12 pts) {note}';
+    const secondObject = '{"slides":[]}\n{"extra":true}';
+    expect(JSON.parse(attemptJSONRepair(trailingText))).toEqual({ slides: [{ title: 'A {x}' }] });
+    expect(JSON.parse(attemptJSONRepair(secondObject))).toEqual({ slides: [] });
+  });
+
+  it('still closes a truncated object', () => {
+    expect(JSON.parse(attemptJSONRepair('{"slides":[{"title":"Cut"'))).toEqual({ slides: [{ title: 'Cut' }] });
+  });
+
   it('creates safe ASCII and UTF-8 download names from a title', () => {
     const result = makeSafeDownloadBasenames('Quarterly / Café: Plan.');
     expect(result.asciiBaseName).toBe('Quarterly Cafe Plan');

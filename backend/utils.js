@@ -117,11 +117,25 @@ export function sanitizeErrorMessage(err) {
 export function attemptJSONRepair(jsonString) {
   try {
     const start = jsonString.indexOf('{');
-    const end = jsonString.lastIndexOf('}');
-    if (start === -1 || end === -1 || start >= end) {
+    if (start === -1) {
       throw new Error('No valid JSON object found');
     }
-    jsonString = jsonString.substring(start, end + 1);
+
+    // Stop at the end of the first complete object so trailing text or a second object is ignored.
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    let end = jsonString.length;
+    for (let i = start; i < jsonString.length; i++) {
+      const c = jsonString[i];
+      if (esc) { esc = false; continue; }
+      if (c === '\\') { esc = true; continue; }
+      if (c === '"') { inStr = !inStr; continue; }
+      if (inStr) continue;
+      if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) { end = i + 1; break; }
+    }
+    jsonString = jsonString.substring(start, end);
 
     let repaired = '';
     let inString = false;
@@ -165,20 +179,23 @@ export function attemptJSONRepair(jsonString) {
 
     jsonString = jsonString.replace(/,(\s*[}\]])/g, '$1');
 
-    const openBraces   = (jsonString.match(/{/g) || []).length;
-    const closeBraces  = (jsonString.match(/}/g) || []).length;
-    const openBrackets = (jsonString.match(/\[/g) || []).length;
-    const closeBrackets = (jsonString.match(/]/g) || []).length;
-
-    if (openBrackets > closeBrackets) {
-      console.log(`[JSON Repair] Adding ${openBrackets - closeBrackets} closing brackets`);
+    // Close unclosed containers innermost-first so nesting order stays valid.
+    const open = [];
+    let inStr2 = false;
+    let esc2 = false;
+    for (const c of jsonString) {
+      if (esc2) { esc2 = false; continue; }
+      if (c === '\\') { esc2 = true; continue; }
+      if (c === '"') { inStr2 = !inStr2; continue; }
+      if (inStr2) continue;
+      if (c === '{') open.push('}');
+      else if (c === '[') open.push(']');
+      else if (c === '}' || c === ']') open.pop();
     }
-    if (openBraces > closeBraces) {
-      console.log(`[JSON Repair] Adding ${openBraces - closeBraces} closing braces`);
+    if (open.length > 0) {
+      console.log(`[JSON Repair] Adding ${open.length} closing brackets/braces`);
+      jsonString += open.reverse().join('');
     }
-
-    for (let i = 0; i < openBrackets - closeBrackets; i++) jsonString += ']';
-    for (let i = 0; i < openBraces  - closeBraces;  i++) jsonString += '}';
 
     jsonString = jsonString.replace(/,(\s*[}\]])/g, '$1');
 

@@ -18,7 +18,10 @@ export async function generateWithGemini({ systemPrompt, userPrompt, modelName =
   }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({ model: modelName, generationConfig });
+  const model = genAI.getGenerativeModel({
+    model: modelName,
+    generationConfig: { responseMimeType: 'application/json', ...generationConfig },
+  });
 
   let retries = 0;
   while (retries <= maxRetries) {

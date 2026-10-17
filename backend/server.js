@@ -1337,6 +1337,12 @@ app.post('/api/generate', async (req, res) => {
       : generateWithOpenAI({ openai, systemPrompt, userPrompt: prompt, model: aiModel });
     const parseGeneratedResponse = (text) => {
       const cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      if (!cleaned.includes('{')) {
+        const err = new Error('Model returned no JSON');
+        err.code = 'MODEL_NON_JSON';
+        err.preview = cleaned.slice(0, 200);
+        throw err;
+      }
       return JSON.parse(attemptJSONRepair(cleaned));
     };
 
@@ -3047,6 +3053,9 @@ app.post('/api/generate', async (req, res) => {
 
   } catch (error) {
     console.error(`\x1b[31m❌ FAILED\x1b[0m | User: ${installationId || 'untracked'} | Error: ${error.message}`);
+    if (error.code === 'MODEL_NON_JSON') {
+      console.error(`[AI] Non-JSON model reply: ${error.preview}`);
+    }
     
     // Track failure statistics (exclude developer installations)
     await trackPresentationStats('failure', installationId);
@@ -3058,6 +3067,12 @@ app.post('/api/generate', async (req, res) => {
 
     if (error.message?.includes('API key')) {
       return res.status(500).json({ error: 'Server configuration error', message: 'Please contact support' });
+    }
+
+    if (error.code === 'MODEL_NON_JSON') {
+      return res.status(502).json({
+        error: 'The AI could not turn this content into a presentation. Try rephrasing or changing the input.',
+      });
     }
 
     return res.status(500).json({
