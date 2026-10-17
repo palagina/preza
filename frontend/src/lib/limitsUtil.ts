@@ -51,17 +51,15 @@ export async function setUserEmail(email: string): Promise<void> {
   });
 }
 
-/** Create a Dodo checkout session and return the URL to open. */
-export async function createDodoCheckout(email: string): Promise<string> {
+/** Create a Dodo checkout session and return the URL to open. Requires a prior Google sign-in. */
+export async function createDodoCheckout(): Promise<string> {
   const installationId = await getOrCreateInstallationId();
   const response = await fetch(`${BACKEND_URL}/api/dodo/create-checkout`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-installation-id': installationId,
-      'x-user-email': email,
     },
-    body: JSON.stringify({ email }),
   });
   const data = await response.json();
   if (!response.ok || !data.checkoutUrl) {

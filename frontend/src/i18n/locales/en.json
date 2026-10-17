@@ -62,7 +62,11 @@
     "maybeLater": "Maybe later",
     "close": "Close",
     "invalidEmail": "Please enter a valid email address.",
-    "checkoutError": "Could not start checkout. Please try again."
+    "checkoutError": "Could not start checkout. Please try again.",
+    "signInWithGoogle": "Sign in with Google",
+    "signingIn": "Signing in…",
+    "signedInAs": "Signed in as",
+    "signInError": "Google sign-in failed. Please try again."
   },
   "language": {
     "select": "Language"

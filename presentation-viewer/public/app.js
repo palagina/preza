@@ -70,6 +70,25 @@ function setUserFilter(installationId) {
   }
 }
 
+async function setPremium(installationId, active) {
+  const verb = active ? 'grant premium to' : 'revoke premium from';
+  if (!confirm(`Are you sure you want to ${verb} this user?\n\n${installationId}`)) return;
+  try {
+    const response = await fetch(`${API_URL}/api/users/${encodeURIComponent(installationId)}/subscription`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ active }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Request failed');
+    }
+    await loadUsers();
+  } catch (error) {
+    alert(`Could not update premium: ${error.message}`);
+  }
+}
+
 if (clearUserFilterBtn) {
   clearUserFilterBtn.addEventListener('click', () => {
     activeUserFilter = null;
@@ -562,6 +581,12 @@ const EVENT_META = {
   report_submitted:  { icon: '📝', label: 'Submitted report' },
   review_clicked:    { icon: '⭐', label: 'Clicked rating' },
   limit_reached:     { icon: '🚫', label: 'Hit usage limit' },
+  paywall_shown:     { icon: '🧱', label: 'Saw paywall' },
+  paywall_upgrade_clicked: { icon: '💳', label: 'Clicked upgrade' },
+  google_signin_completed: { icon: '🔐', label: 'Signed in with Google' },
+  subscription_activated: { icon: '🌟', label: 'Subscription activated' },
+  premium_granted_admin: { icon: '🎁', label: 'Premium granted (admin)' },
+  premium_revoked_admin: { icon: '🚫', label: 'Premium revoked (admin)' },
   uninstalled:       { icon: '🔴', label: 'Uninstalled' },
 };
 
@@ -762,8 +787,12 @@ function renderUsers(users, total = users.length, totalPages = 1) {
             <div class="user-badges">
               ${u.uninstalled ? '<span class="badge badge-uninstalled">Uninstalled</span>' : '<span class="badge badge-active">Active</span>'}
               ${flagEmoji ? `<span class="badge badge-country" title="${countryCode}">${flagEmoji} ${countryCode}</span>` : ''}
+              ${u.subscriptionStatus === 'active' ? '<span class="badge badge-pro" title="Active subscription">✨ Pro</span>' : ''}
               <span class="badge badge-count">${u.totalEvents} event${u.totalEvents !== 1 ? 's' : ''}</span>
               ${presentationCount > 0 ? `<button class="badge badge-presentations" onclick="setUserFilter('${shortId}')" title="View presentations by this user">📑 ${presentationCount} presentation${presentationCount !== 1 ? 's' : ''}</button>` : '<span class="badge badge-no-presentations">📑 0 presentations</span>'}
+              ${u.subscriptionStatus === 'active'
+                ? `<button class="badge badge-premium-toggle" onclick="setPremium('${shortId}', false)" title="Revoke premium">➖ Revoke premium</button>`
+                : `<button class="badge badge-premium-toggle" onclick="setPremium('${shortId}', true)" title="Grant premium">➕ Grant premium</button>`}
             </div>
           </div>
           <div class="user-sub">

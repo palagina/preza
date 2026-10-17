@@ -27,7 +27,8 @@ export type AppEvent =
   | 'review_clicked'
   | 'limit_reached'
   | 'paywall_shown'
-  | 'paywall_upgrade_clicked';
+  | 'paywall_upgrade_clicked'
+  | 'google_signin_completed';
 
 /**
  * Fire-and-forget event report. Never throws and never blocks the UI.

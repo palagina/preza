@@ -54,6 +54,10 @@ export const DODO_API_BASE = DODO_MODE === 'live'
   ? 'https://live.dodopayments.com'
   : 'https://test.dodopayments.com';
 
+// ─── Google sign-in ───────────────────────────────────────────────────────────
+// OAuth 2.0 Web client ID used to verify the id_token from the extension.
+export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+
 // ─── CORS ─────────────────────────────────────────────────────────────────────
 
 export const ALLOWED_ORIGINS = [

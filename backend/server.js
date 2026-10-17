@@ -32,6 +32,7 @@ import {
   DODO_WEBHOOK_SECRET,
   DODO_PRODUCT_ID,
   DODO_API_BASE,
+  GOOGLE_CLIENT_ID,
   ALLOWED_ORIGINS,
   ALLOWED_EXTENSION_IDS,
   PPT_TEMPLATES_DIR,
@@ -1280,31 +1281,81 @@ function verifyDodoWebhook(req) {
   }
 }
 
+// ─── Google sign-in ───────────────────────────────────────────────────────────
+
+// Verify a Google ID token and return its verified claims, or null.
+async function verifyGoogleIdToken(idToken) {
+  if (!GOOGLE_CLIENT_ID || !idToken || typeof idToken !== 'string') return null;
+  try {
+    const resp = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+    if (!resp.ok) return null;
+    const claims = await resp.json();
+    if (claims.aud !== GOOGLE_CLIENT_ID) return null;
+    if (claims.email_verified !== true && claims.email_verified !== 'true') return null;
+    if (!claims.email || !claims.sub) return null;
+    if (Number(claims.exp) * 1000 < Date.now()) return null;
+    return { email: String(claims.email).toLowerCase(), sub: String(claims.sub) };
+  } catch (err) {
+    console.warn('[Auth] Google token verification failed:', err.message);
+    return null;
+  }
+}
+
+// Exchange a Google ID token for a verified email stored against the installation.
+app.post('/api/auth/google', async (req, res) => {
+  const installationId = req.headers['x-installation-id'];
+  if (!validateInstallationId(installationId)) {
+    return res.status(400).json({ error: 'Invalid installation ID' });
+  }
+  if (!GOOGLE_CLIENT_ID) {
+    return res.status(503).json({ error: 'Sign-in is not configured' });
+  }
+
+  const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken : '';
+  const verified = await verifyGoogleIdToken(idToken);
+  if (!verified) {
+    return res.status(401).json({ error: 'Google sign-in could not be verified' });
+  }
+
+  try {
+    if (usersCollection) {
+      await usersCollection.updateOne(
+        { installationId },
+        { $set: {
+            email: verified.email,
+            googleSub: verified.sub,
+            emailVerified: true,
+            emailVerifiedAt: new Date(),
+        } },
+        { upsert: true }
+      );
+    }
+    return res.json({ email: verified.email });
+  } catch (err) {
+    console.error('[Auth] Failed to store Google identity:', err.message);
+    return res.status(500).json({ error: 'Could not complete sign-in' });
+  }
+});
+
 // Create a Dodo checkout/subscription payment link for the current installation.
 app.post('/api/dodo/create-checkout', async (req, res) => {
   const installationId = req.headers['x-installation-id'];
-  const email = sanitizeString(req.headers['x-user-email'] || req.body?.email || '').slice(0, 254).toLowerCase();
 
   if (!installationId || !validateInstallationId(installationId)) {
     return res.status(400).json({ error: 'Invalid installation ID' });
-  }
-  if (!email || !/.+@.+\..+/.test(email)) {
-    return res.status(400).json({ error: 'A valid email is required to upgrade' });
   }
   if (!DODO_API_KEY || !DODO_PRODUCT_ID) {
     return res.status(503).json({ error: 'Payments are not configured' });
   }
 
-  try {
-    // Persist email before redirecting to checkout.
-    if (usersCollection) {
-      await usersCollection.updateOne(
-        { installationId },
-        { $set: { email, emailVerifiedAt: new Date() } },
-        { upsert: true }
-      );
-    }
+  // Require a Google-verified email on the user before starting checkout.
+  const userDoc = usersCollection ? await usersCollection.findOne({ installationId }) : null;
+  const email = userDoc?.emailVerified && userDoc.email ? String(userDoc.email).toLowerCase() : '';
+  if (!email) {
+    return res.status(401).json({ error: 'Please sign in with Google before upgrading' });
+  }
 
+  try {
     const returnUrl = process.env.DODO_RETURN_URL || 'https://preza.onrender.com/upgrade-success';
 
     const resp = await fetch(`${DODO_API_BASE}/subscriptions`, {
@@ -1403,6 +1454,12 @@ app.post('/api/dodo/webhook', async (req, res) => {
 
     await usersCollection.updateOne(filter, update, { upsert: false });
     console.log(`[Dodo] Applied ${type} to user`, filter);
+
+    // Surface conversions in the analytics timeline.
+    if (update.$set.subscriptionStatus === 'active' && filter.installationId) {
+      await recordUserEvent(filter.installationId, 'subscription_activated', { source: 'dodo' });
+    }
+
     return res.json({ received: true });
   } catch (err) {
     console.error('[Dodo] Webhook handler error:', err.message);
