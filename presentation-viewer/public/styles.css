@@ -913,6 +913,27 @@ details[open] .input-text-summary::before {
   letter-spacing: 0.03em;
 }
 
+.badge-pro {
+  background: #ede7ff;
+  color: #5b21b6;
+  font-weight: 700;
+}
+
+.badge-premium-toggle {
+  background: #e6f4ea;
+  color: #1a7f37;
+  border: none;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.badge-premium-toggle:hover {
+  background: #cdeccf;
+}
+
 .user-link-btn {
   background: none;
   border: none;

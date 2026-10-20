@@ -1,0 +1,87 @@
+import { describe, expect, it } from '@jest/globals';
+import { computePaywallTier } from '../paywall.js';
+import * as constants from '../constants.js';
+
+const config = {
+  introFree: 3,
+  monthlyFree: 1,
+  paidMonthly: 35,
+  countries: ['US'],
+  enabled: true,
+  forceBlocked: false,
+};
+
+const tier = (input) => computePaywallTier(input, config);
+
+describe('computePaywallTier', () => {
+  it('does not gate non-US users', () => {
+    expect(tier({ country: 'DE', lifetimeGenerations: 50, monthlyUsed: 50 })).toMatchObject({
+      gated: false,
+      paywalled: false,
+      tier: 'ungated',
+    });
+  });
+
+  it('does not gate anyone when the paywall is disabled', () => {
+    expect(computePaywallTier({ country: 'US', lifetimeGenerations: 99 }, { ...config, enabled: false }).gated).toBe(false);
+  });
+
+  it('gives US users 3 lifetime free presentations and reports the totals', () => {
+    expect(tier({ country: 'US', lifetimeGenerations: 0 })).toMatchObject({
+      tier: 'intro_free',
+      introFreeLeft: 3,
+      introFreeTotal: 3,
+      monthlyFreeTotal: 1,
+      paywalled: false,
+    });
+    expect(tier({ country: 'us', lifetimeGenerations: 2 })).toMatchObject({ tier: 'intro_free', introFreeLeft: 1 });
+  });
+
+  it('allows 1 free presentation per month after the intro, then blocks', () => {
+    expect(tier({ country: 'US', lifetimeGenerations: 3, monthlyUsed: 0 })).toMatchObject({
+      tier: 'monthly_free',
+      monthlyFreeLeft: 1,
+      paywalled: false,
+    });
+    expect(tier({ country: 'US', lifetimeGenerations: 3, monthlyUsed: 1 })).toMatchObject({
+      tier: 'blocked',
+      monthlyFreeLeft: 0,
+      paywalled: true,
+    });
+  });
+
+  it('treats an existing heavy user the same as anyone once their counter has reset to zero', () => {
+    expect(tier({ country: 'US', lifetimeGenerations: 0, monthlyUsed: 20 }).paywalled).toBe(false);
+    expect(tier({ country: 'US', lifetimeGenerations: 3, monthlyUsed: 20 }).paywalled).toBe(true);
+  });
+
+  it('lets subscribers generate up to the paid cap and reports remaining presentations', () => {
+    expect(tier({ country: 'US', lifetimeGenerations: 10, monthlyUsed: 5, subscriptionStatus: 'active' })).toMatchObject({
+      tier: 'subscribed',
+      paywalled: false,
+      paidMonthlyLeft: 30,
+      paidMonthlyTotal: 35,
+    });
+    expect(tier({ country: 'US', monthlyUsed: 35, subscriptionStatus: 'active' })).toMatchObject({
+      tier: 'paid_limit',
+      paywalled: true,
+    });
+  });
+
+  it('does not treat canceled or past-due subscriptions as premium', () => {
+    expect(tier({ country: 'US', lifetimeGenerations: 3, monthlyUsed: 1, subscriptionStatus: 'canceled' }).paywalled).toBe(true);
+    expect(tier({ country: 'US', lifetimeGenerations: 3, monthlyUsed: 1, subscriptionStatus: 'past_due' }).paywalled).toBe(true);
+  });
+
+  it('blocks immediately when the test override is set', () => {
+    expect(computePaywallTier({ country: 'US' }, { ...config, forceBlocked: true })).toMatchObject({ tier: 'blocked', paywalled: true });
+  });
+});
+
+describe('paywall constants', () => {
+  it('uses 3 intro free, 1 monthly free and defines the paid cap the server imports', () => {
+    expect(constants.PAYWALL_INTRO_FREE).toBe(3);
+    expect(constants.PAYWALL_MONTHLY_FREE).toBe(1);
+    expect(constants.PAYWALL_PAID_MONTHLY).toBeGreaterThan(0);
+  });
+});

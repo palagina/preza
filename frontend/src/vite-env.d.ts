@@ -3,6 +3,8 @@
 interface ImportMetaEnv {
   readonly VITE_AI_PROVIDER?: 'openai' | 'gemini';
   readonly VITE_AI_MODEL?: string;
+  readonly VITE_BACKEND_URL?: string;
+  readonly VITE_GOOGLE_CLIENT_ID?: string;
 }
 
 interface ImportMeta {

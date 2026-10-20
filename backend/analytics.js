@@ -19,6 +19,11 @@ export const ALLOWED_EVENTS = new Set([
   'report_submitted',
   'review_clicked',
   'limit_reached',
+  'paywall_shown',
+  'paywall_upgrade_clicked',
+  'google_signin_completed',
+  'subscription_activated',
+  'premium_granted_admin',
   'installed',
   'uninstalled',
 ]);

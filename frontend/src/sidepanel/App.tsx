@@ -6,9 +6,11 @@ import FeedbackPopup from './components/FeedbackPopup';
 import { TemplateSelector } from './components/TemplateSelector';
 import { parseDOCXWithImages } from '../lib/docxParser';
 import { parseImage } from '../lib/imageParser';
-import { AIClient } from '../lib/aiClient';
+import { AIClient, PaywallError } from '../lib/aiClient';
+import { getUserEmail, fetchLimitsFromBackend } from '../lib/limitsUtil';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
+import PaywallModal from './components/PaywallModal';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
 import { trackEvent } from '../lib/analytics';
 
@@ -29,6 +31,23 @@ function App() {
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('navy');
+
+  // Paywall state
+  const [showPaywall, setShowPaywall] = useState<boolean>(false);
+  const [paywallInfo, setPaywallInfo] = useState<{ introFreeLeft: number; monthlyFreeLeft: number } | null>(null);
+  const [paywallEmail, setPaywallEmail] = useState<string>('');
+  const [paywallLimits, setPaywallLimits] = useState<{
+    gated: boolean;
+    tier: string;
+    introFreeLeft: number;
+    monthlyFreeLeft: number;
+    introFreeTotal: number;
+    monthlyFreeTotal: number;
+    paidMonthlyLeft: number | null;
+    paidMonthlyTotal: number | null;
+    subscriptionStatus: string;
+    currentPeriodEnd: string | null;
+  } | null>(null);
 
   // Trigger a browser download from a Blob
   const triggerBlobDownload = (blob: Blob, filename: string) => {
@@ -60,6 +79,35 @@ function App() {
     if (appOpenedTracked.current) return;
     appOpenedTracked.current = true;
     trackEvent('app_opened');
+  }, []);
+
+  // Fetch limits on mount and whenever the panel regains focus (e.g. after checkout),
+  // so free-tier and premium status stay current.
+  const refreshLimits = () =>
+    fetchLimitsFromBackend()
+      .then((limits) => {
+        setRemaining({ hourly: limits.remaining.hourly, monthly: limits.remaining.monthly });
+        _setNextReset({ hourly: limits.nextReset.hourly, monthly: limits.nextReset.monthly });
+        setPaywallLimits({
+          gated: limits.paywall.tier !== 'ungated',
+          tier: limits.paywall.tier,
+          introFreeLeft: limits.paywall.introFreeLeft,
+          monthlyFreeLeft: limits.paywall.monthlyFreeLeft,
+          introFreeTotal: limits.paywall.introFreeTotal,
+          monthlyFreeTotal: limits.paywall.monthlyFreeTotal,
+          paidMonthlyLeft: limits.paywall.paidMonthlyLeft,
+          paidMonthlyTotal: limits.paywall.paidMonthlyTotal,
+          subscriptionStatus: limits.paywall.subscriptionStatus,
+          currentPeriodEnd: limits.paywall.currentPeriodEnd,
+        });
+      })
+      .catch(() => { /* non-critical, ignore */ });
+
+  useEffect(() => {
+    refreshLimits();
+    window.addEventListener('focus', refreshLimits);
+    return () => window.removeEventListener('focus', refreshLimits);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Auto-resize textarea based on content
@@ -400,6 +448,7 @@ function App() {
           setRemaining({ hourly: templateResult.hourlyLeft, monthly: templateResult.monthlyLeft });
         }
         setStatus({ stage: 'downloaded', statusKey: 'downloaded', progress: 100 });
+        refreshLimits();
 
         trackEvent('generate_success', { template: selectedTemplate });
 
@@ -410,6 +459,18 @@ function App() {
 
     } catch (error) {
       clearTimeout(timeoutId);
+
+      // Paywall: show the upgrade modal instead of a generic error.
+      if (error instanceof PaywallError) {
+        trackEvent('paywall_shown', { tier: error.tier });
+        setPaywallInfo({ introFreeLeft: error.introFreeLeft, monthlyFreeLeft: error.monthlyFreeLeft });
+        getUserEmail().then((e) => setPaywallEmail(e)).catch(() => setPaywallEmail(''));
+        setShowPaywall(true);
+        refreshLimits();
+        setStatus({ stage: 'idle', statusKey: 'idle', progress: 0 });
+        return;
+      }
+
       const errorMessage = error instanceof Error ? error.message : 'An error occurred';
       trackEvent('generate_failed', { reason: errorMessage.slice(0, 120) });
       setStatus({
@@ -440,6 +501,16 @@ function App() {
 
         {/* Status Display */}
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
+
+        {/* Paywall upgrade modal */}
+        {showPaywall && (
+          <PaywallModal
+            onClose={() => setShowPaywall(false)}
+            introFreeLeft={paywallInfo?.introFreeLeft}
+            monthlyFreeLeft={paywallInfo?.monthlyFreeLeft}
+            initialEmail={paywallEmail}
+          />
+        )}
 
         {/* Presentation Limit Notification */}
         {status.stage === 'idle' && remaining && (
@@ -590,12 +661,38 @@ function App() {
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span className="font-semibold text-sm">{t('rateLimit')} {remaining.monthly} {t('perMonth')}</span>
+                    {paywallLimits?.gated ? (
+                      // Gated (US) user — show paywall free-tier counter
+                      paywallLimits.tier === 'intro_free' ? (
+                        <span className="font-semibold text-sm">{paywallLimits.introFreeLeft} of {paywallLimits.introFreeTotal} free presentations left</span>
+                      ) : paywallLimits.tier === 'monthly_free' ? (
+                        <span className="font-semibold text-sm">{paywallLimits.monthlyFreeLeft} of {paywallLimits.monthlyFreeTotal} free presentation{paywallLimits.monthlyFreeTotal !== 1 ? 's' : ''} this month</span>
+                      ) : paywallLimits.tier === 'subscribed' ? (
+                        <span className="font-semibold text-sm">
+                          ✨ Pro — {paywallLimits.paidMonthlyLeft ?? 0} of {paywallLimits.paidMonthlyTotal ?? 0} presentations left this month
+                          {paywallLimits.currentPeriodEnd && new Date(paywallLimits.currentPeriodEnd).getTime() - Date.now() < 400 * 24 * 3600 * 1000 && (
+                            <span className="font-normal"> · active until {new Date(paywallLimits.currentPeriodEnd).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                          )}
+                        </span>
+                      ) : paywallLimits.tier === 'paid_limit' ? (
+                        <span className="font-semibold text-sm">✨ Pro — monthly limit reached, resets next month</span>
+                      ) : (
+                        <button
+                          onClick={() => setShowPaywall(true)}
+                          className="font-semibold text-sm underline underline-offset-2 hover:opacity-80 transition-opacity"
+                        >
+                          Free limit reached — upgrade to continue
+                        </button>
+                      )
+                    ) : (
+                      // Ungated user — show standard rate-limit counter (plus Pro badge if subscribed)
+                      <span className="font-semibold text-sm">{paywallLimits?.subscriptionStatus === 'active' ? '✨ Pro · ' : ''}{t('rateLimit')} {remaining.monthly} {t('perMonth')}</span>
+                    )}
                   </div>
                 </div>
                 
-                {/* Hourly Usage (only show if monthly limit not exhausted) */}
-                {remaining.monthly > 0 && (
+                {/* Hourly usage — only for ungated users */}
+                {!paywallLimits?.gated && remaining.monthly > 0 && (
                   <div className="text-xs">
                     <span className="font-medium">{10 - remaining.hourly}/10 {t('hourlyUsage')}</span>
                     {nextReset?.hourly && remaining.hourly < 5 && (
@@ -604,12 +701,11 @@ function App() {
                   </div>
                 )}
                 
-                {nextReset?.monthly && (
+                {!paywallLimits?.gated && nextReset?.monthly && (
                   <div className="text-xs">
                     {t('monthlyResets')} {formatResetDate(nextReset.monthly)}
                   </div>
                 )}
-                
 
 
                 </div>

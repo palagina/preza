@@ -8,19 +8,90 @@ export interface LimitsResponse {
   used: { hourly: number; monthly: number };
   nextReset: { hourly: number | null; monthly: number | null };
   rated: boolean;
+  paywall: {
+    paywalled: boolean;
+    tier: string;
+    country: string | null;
+    introFreeLeft: number;
+    monthlyFreeLeft: number;
+    introFreeTotal: number;
+    monthlyFreeTotal: number;
+    paidMonthlyLeft: number | null;
+    paidMonthlyTotal: number | null;
+    subscriptionStatus: string;
+    currentPeriodEnd: string | null;
+  };
+}
+
+/**
+ * Read a previously stored user email.
+ * Falls back to empty string — the paywall modal collects it interactively.
+ */
+export async function getUserEmail(): Promise<string> {
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      const stored = await new Promise<string>((resolve) => {
+        chrome.storage.local.get('userEmail', (r) => resolve(r?.userEmail || ''));
+      });
+      if (stored) return stored;
+    }
+  } catch {
+    /* ignore */
+  }
+  return '';
+}
+
+/** Persist a manually entered email so checkout can use it later. */
+export async function setUserEmail(email: string): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+        chrome.storage.local.set({ userEmail: email }, () => resolve());
+      } else {
+        resolve();
+      }
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/** Create a Dodo checkout session and return the URL to open. Requires a prior Google sign-in. */
+export async function createDodoCheckout(plan: 'monthly' | 'yearly' = 'monthly'): Promise<string> {
+  const installationId = await getOrCreateInstallationId();
+  const response = await fetch(`${BACKEND_URL}/api/dodo/create-checkout`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-installation-id': installationId,
+    },
+    body: JSON.stringify({ plan }),
+  });
+  const data = await response.json();
+  if (!response.ok || !data.checkoutUrl) {
+    throw new Error(data.error || 'Could not start checkout');
+  }
+  return data.checkoutUrl as string;
 }
 
 export async function fetchLimitsFromBackend(): Promise<LimitsResponse> {
   const installationId = await getOrCreateInstallationId();
+  const email = await getUserEmail();
   try {
     const response = await fetch(`${BACKEND_URL}/api/limits`, {
       method: 'GET',
       headers: {
-        'x-installation-id': installationId
+        'x-installation-id': installationId,
+        ...(email ? { 'x-user-email': email } : {}),
       }
     });
     const data = await response.json();
-    
+
+    // Persist email locally only once the user has an active subscription.
+    if (data.subscriptionStatus === 'active' && data.email) {
+      await setUserEmail(data.email as string);
+    }
+
     // Backend now returns hourlyLeft, monthlyLeft, nextHourlyReset, nextMonthlyReset directly
     return {
       remaining: {
@@ -35,7 +106,20 @@ export async function fetchLimitsFromBackend(): Promise<LimitsResponse> {
         hourly: data.nextHourlyReset ?? null,
         monthly: data.nextMonthlyReset ?? null
       },
-      rated: data.rated ?? false
+      rated: data.rated ?? false,
+      paywall: {
+        paywalled: data.paywalled ?? false,
+        tier: data.tier ?? 'ungated',
+        country: data.country ?? null,
+        introFreeLeft: data.introFreeLeft ?? 0,
+        monthlyFreeLeft: data.monthlyFreeLeft ?? 0,
+        introFreeTotal: data.introFreeTotal ?? 3,
+        monthlyFreeTotal: data.monthlyFreeTotal ?? 1,
+        paidMonthlyLeft: data.paidMonthlyLeft ?? null,
+        paidMonthlyTotal: data.paidMonthlyTotal ?? null,
+        subscriptionStatus: data.subscriptionStatus ?? 'none',
+        currentPeriodEnd: data.currentPeriodEnd ?? null,
+      },
     };
   } catch (error) {
     throw error;

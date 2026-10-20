@@ -21,7 +21,6 @@ export default defineConfig(({ mode }) => {
           input: 'index.html', // Use root index.html
           output: {
             manualChunks: {
-              pptxgenjs: ['pptxgenjs'],
               mammoth: ['mammoth'],
             },
           },
@@ -89,7 +88,6 @@ export default defineConfig(({ mode }) => {
               : 'assets/[name]-[hash].js';
           },
           manualChunks: {
-            pptxgenjs: ['pptxgenjs'],
             mammoth: ['mammoth'],
           },
         },

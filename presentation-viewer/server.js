@@ -19,6 +19,7 @@ let presentationsCollection;
 let statsCollection;
 let eventsCollection;
 let installMonthlyCollection;
+let usersCollection;
 
 async function connectMongo() {
   try {
@@ -28,6 +29,7 @@ async function connectMongo() {
     statsCollection = db.collection('daily_stats');
     eventsCollection = db.collection('user_events');
     installMonthlyCollection = db.collection('install_monthly_stats');
+    usersCollection = db.collection('users');
     console.log('✅ Connected to MongoDB');
   } catch (error) {
     console.error('❌ MongoDB connection failed:', error.message);
@@ -422,6 +424,14 @@ app.get('/api/user-events', async (req, res) => {
         { $sort: { lastSeen: -1 } },
         { $limit: 300 },
         {
+          $lookup: {
+            from: 'users',
+            localField: 'installationId',
+            foreignField: 'installationId',
+            as: 'userRecord',
+          },
+        },
+        {
           $project: {
             _id: 0,
             installationId: '$_id',
@@ -430,6 +440,9 @@ app.get('/api/user-events', async (req, res) => {
             totalEvents: 1,
             uninstalled: { $eq: ['$uninstalled', 1] },
             events: 1,
+            country: { $ifNull: [{ $arrayElemAt: ['$userRecord.country', 0] }, null] },
+            subscriptionStatus: { $ifNull: [{ $arrayElemAt: ['$userRecord.subscriptionStatus', 0] }, 'none'] },
+            email: { $ifNull: [{ $arrayElemAt: ['$userRecord.email', 0] }, null] },
           },
         },
       ])
@@ -438,6 +451,48 @@ app.get('/api/user-events', async (req, res) => {
     res.json({ success: true, users });
   } catch (error) {
     console.error('Error fetching user events:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// API: Grant or revoke premium for a user (admin tool — protected by viewer Basic Auth).
+app.post('/api/users/:installationId/subscription', async (req, res) => {
+  try {
+    const { installationId } = req.params;
+    if (!/^local:[0-9a-f-]{36}$/i.test(installationId)) {
+      return res.status(400).json({ success: false, error: 'Invalid installation ID' });
+    }
+    const active = req.body?.active !== false; // default to granting
+    const now = new Date();
+    const set = active
+      ? {
+          subscriptionStatus: 'active',
+          plan: 'admin_grant',
+          currentPeriodEnd: new Date(now.getFullYear() + 10, now.getMonth(), now.getDate()),
+          grantedByAdminAt: now,
+        }
+      : { subscriptionStatus: 'none' };
+
+    const result = await usersCollection.updateOne(
+      { installationId },
+      { $set: set },
+      { upsert: false }
+    );
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+
+    // Record it in the timeline so the change is auditable.
+    await eventsCollection.insertOne({
+      installationId,
+      event: active ? 'premium_granted_admin' : 'premium_revoked_admin',
+      metadata: {},
+      createdAt: now,
+    });
+
+    res.json({ success: true, subscriptionStatus: active ? 'active' : 'none' });
+  } catch (error) {
+    console.error('Error updating subscription:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

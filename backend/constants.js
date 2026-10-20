@@ -29,6 +29,40 @@ export const LIMITS = {
   monthly: isProduction ? 20 : 1000,
 };
 
+// ─── Paywall (US-only freemium) ───────────────────────────────────────────────
+// Free intro allowance (lifetime) before the monthly cap kicks in.
+export const PAYWALL_INTRO_FREE = 3;
+// Free presentations per month after the intro allowance is exhausted.
+export const PAYWALL_MONTHLY_FREE = 1;
+// Presentations per month included in a paid subscription.
+export const PAYWALL_PAID_MONTHLY = 35;
+// Countries where the paywall is enforced. Everyone else stays ungated.
+export const PAYWALL_COUNTRIES = ['US'];
+// Whether the paywall is active at all (kill-switch via env).
+export const PAYWALL_ENABLED = process.env.PAYWALL_ENABLED !== 'false';
+
+// ─── Local test overrides (never set in production) ───────────────────────────
+// Force every request to appear as if it comes from this country (e.g. 'US').
+export const TEST_COUNTRY = process.env.TEST_COUNTRY || null;
+// Skip all free-tier allowances so the paywall triggers immediately.
+export const TEST_PAYWALL_FORCE_BLOCKED = process.env.TEST_PAYWALL_FORCE_BLOCKED === 'true';
+
+// ─── Dodo Payments ────────────────────────────────────────────────────────────
+export const DODO_API_KEY = process.env.DODO_API_KEY || '';
+export const DODO_WEBHOOK_SECRET = process.env.DODO_WEBHOOK_SECRET || '';
+export const DODO_PRODUCT_ID = process.env.DODO_PRODUCT_ID || '';
+// Plan-specific products. Monthly falls back to the legacy single product ID.
+export const DODO_PRODUCT_ID_MONTHLY = process.env.DODO_PRODUCT_ID_MONTHLY || DODO_PRODUCT_ID;
+export const DODO_PRODUCT_ID_YEARLY = process.env.DODO_PRODUCT_ID_YEARLY || '';
+export const DODO_MODE = process.env.DODO_MODE === 'live' ? 'live' : 'test';
+export const DODO_API_BASE = DODO_MODE === 'live'
+  ? 'https://live.dodopayments.com'
+  : 'https://test.dodopayments.com';
+
+// ─── Google sign-in ───────────────────────────────────────────────────────────
+// OAuth 2.0 Web client ID used to verify the id_token from the extension.
+export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+
 // ─── CORS ─────────────────────────────────────────────────────────────────────
 
 export const ALLOWED_ORIGINS = [
@@ -43,6 +77,7 @@ export const ALLOWED_ORIGINS = [
 export const ALLOWED_EXTENSION_IDS = [
   'jknpnodnikhjihaejobkgmnfnghejeik', // Published extension
   'ippjkcojdbaanoljoeomlllhonbmapnp',  // Local dev extension
+  'gjcldehondodeljpiebbkihemlbdhhdp',  // Local unpacked build
 ];
 
 // ─── Python / PPTX generation ─────────────────────────────────────────────────

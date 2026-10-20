@@ -1,6 +1,6 @@
 // Provider-agnostic AI client using backend proxy
 import type { AIResponse } from '../types';
-import { getOrCreateInstallationId } from './limitsUtil';
+import { getOrCreateInstallationId, getUserEmail } from './limitsUtil';
 import { BACKEND_URL } from './config';
 import i18n from '../i18n/config';
 
@@ -8,6 +8,22 @@ export type AIRequestOptions = {
   aiProvider?: 'openai' | 'gemini';
   aiModel?: string;
 };
+
+/** Thrown when the backend returns HTTP 402 (paywall). */
+export class PaywallError extends Error {
+  tier: string;
+  country: string | null;
+  introFreeLeft: number;
+  monthlyFreeLeft: number;
+  constructor(message: string, details: { tier?: string; country?: string | null; introFreeLeft?: number; monthlyFreeLeft?: number } = {}) {
+    super(message);
+    this.name = 'PaywallError';
+    this.tier = details.tier ?? 'blocked';
+    this.country = details.country ?? null;
+    this.introFreeLeft = details.introFreeLeft ?? 0;
+    this.monthlyFreeLeft = details.monthlyFreeLeft ?? 0;
+  }
+}
 
 function filenameFromContentDisposition(disposition: string, fallback = 'presentation.pptx'): string {
   if (!disposition) return fallback;
@@ -179,6 +195,7 @@ export class AIClient {
     const imageCount = hasImages ? images!.length : 0;
 
     const installationId = await getOrCreateInstallationId();
+    const userEmail = await getUserEmail();
 
     const requestBody = {
       mode: 'template',
@@ -208,6 +225,7 @@ export class AIClient {
       headers: {
         'Content-Type': 'application/json',
         'x-installation-id': installationId,
+        ...(userEmail ? { 'x-user-email': userEmail } : {}),
       },
       body: JSON.stringify(requestBody),
     });
@@ -219,6 +237,17 @@ export class AIClient {
       if (!contentType.includes('vnd.openxmlformats')) {
         const data = await response.json();
 
+        if (response.status === 402) {
+          throw new PaywallError(
+            data.message || 'Upgrade required to continue.',
+            {
+              tier: data.tier,
+              country: data.country,
+              introFreeLeft: data.introFreeLeft,
+              monthlyFreeLeft: data.monthlyFreeLeft,
+            }
+          );
+        }
         if (response.status === 429) {
           throw new Error(data.message || i18n.t('errors.rateLimitExceeded', { minutes: 0, plural: 's' }));
         }
@@ -250,6 +279,9 @@ export class AIClient {
         presentationId: presentationIdRaw ?? undefined,
       };
     } catch (error) {
+      if (error instanceof PaywallError) {
+        throw error;
+      }
       if (error instanceof Error) {
         if (error.message.includes('fetch') || error.message.includes('Failed to fetch')) {
           throw new Error(i18n.t('errors.noConnection'));

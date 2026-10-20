@@ -70,6 +70,25 @@ function setUserFilter(installationId) {
   }
 }
 
+async function setPremium(installationId, active) {
+  const verb = active ? 'grant premium to' : 'revoke premium from';
+  if (!confirm(`Are you sure you want to ${verb} this user?\n\n${installationId}`)) return;
+  try {
+    const response = await fetch(`${API_URL}/api/users/${encodeURIComponent(installationId)}/subscription`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ active }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Request failed');
+    }
+    await loadUsers();
+  } catch (error) {
+    alert(`Could not update premium: ${error.message}`);
+  }
+}
+
 if (clearUserFilterBtn) {
   clearUserFilterBtn.addEventListener('click', () => {
     activeUserFilter = null;
@@ -539,6 +558,7 @@ const refreshUsersBtn = document.getElementById('refreshUsersBtn');
 const userSearchInput = document.getElementById('userSearchInput');
 const uninstalledFilter = document.getElementById('uninstalledFilter');
 const userSortSelect = document.getElementById('userSortSelect');
+const countryFilter = document.getElementById('countryFilter');
 
 // Friendly labels and icons for each event type
 const EVENT_META = {
@@ -561,6 +581,12 @@ const EVENT_META = {
   report_submitted:  { icon: '📝', label: 'Submitted report' },
   review_clicked:    { icon: '⭐', label: 'Clicked rating' },
   limit_reached:     { icon: '🚫', label: 'Hit usage limit' },
+  paywall_shown:     { icon: '🧱', label: 'Saw paywall' },
+  paywall_upgrade_clicked: { icon: '💳', label: 'Clicked upgrade' },
+  google_signin_completed: { icon: '🔐', label: 'Signed in with Google' },
+  subscription_activated: { icon: '🌟', label: 'Subscription activated' },
+  premium_granted_admin: { icon: '🎁', label: 'Premium granted (admin)' },
+  premium_revoked_admin: { icon: '🚫', label: 'Premium revoked (admin)' },
   uninstalled:       { icon: '🔴', label: 'Uninstalled' },
 };
 
@@ -576,19 +602,33 @@ if (userSortSelect) {
   userSortSelect.addEventListener('change', () => applyUserFilters());
 }
 
+if (countryFilter) {
+  countryFilter.addEventListener('change', () => applyUserFilters());
+}
+
+function populateCountryFilter(users) {
+  if (!countryFilter) return;
+  const countries = [...new Set(users.map(u => u.country).filter(Boolean))].sort();
+  countryFilter.innerHTML = '<option value="">🌍 All countries</option>' +
+    countries.map(c => {
+      const flag = [...c.toUpperCase()].map(ch => String.fromCodePoint(0x1F1E6 - 65 + ch.charCodeAt(0))).join('');
+      return `<option value="${c}">${flag} ${c}</option>`;
+    }).join('');
+}
+
 function applyUserFilters() {
   const query = (userSearchInput?.value || '').toLowerCase();
   const onlyUninstalled = uninstalledFilter?.checked;
   const sortBy = userSortSelect?.value || 'presentations';
+  const country = (countryFilter?.value || '').toUpperCase();
 
-  filteredUsers = allUsers.filter((u) =>
-    u.installationId.toLowerCase().includes(query)
-  );
-  if (onlyUninstalled) {
-    filteredUsers = filteredUsers.filter((u) => u.uninstalled);
-  }
+  filteredUsers = allUsers.filter((u) => {
+    if (query && !u.installationId.toLowerCase().includes(query) && !(u.email || '').toLowerCase().includes(query)) return false;
+    if (onlyUninstalled && !u.uninstalled) return false;
+    if (country && (u.country || '').toUpperCase() !== country) return false;
+    return true;
+  });
 
-  // Sort
   filteredUsers.sort((a, b) => {
     if (sortBy === 'presentations') return b.presentationCount - a.presentationCount;
     if (sortBy === 'totalEvents') return b.totalEvents - a.totalEvents;
@@ -643,7 +683,20 @@ async function loadUsers() {
     if (allUsers.length === 0) {
       usersEmptyState.style.display = 'block';
     } else {
+      // Populate summary stats
+      const statsEl = document.getElementById('usersStats');
+      if (statsEl) statsEl.style.display = '';
+      const activeInstalls = allUsers.filter(u => !u.uninstalled).length;
+      const usUsers = allUsers.filter(u => (u.country || '').toUpperCase() === 'US').length;
+      const totalPresentations = allUsers.reduce((sum, u) => sum + (u.presentationCount || 0), 0);
+      const el = (id) => document.getElementById(id);
+      if (el('statsActiveInstalls')) el('statsActiveInstalls').textContent = activeInstalls;
+      if (el('statsTotalUsers')) el('statsTotalUsers').textContent = allUsers.length;
+      if (el('statsUsUsers')) el('statsUsUsers').textContent = usUsers;
+      if (el('statsUserPresentations')) el('statsUserPresentations').textContent = totalPresentations;
+
       currentPage = 1;
+      populateCountryFilter(allUsers);
       applyUserFilters();
     }
   } catch (error) {
@@ -722,14 +775,24 @@ function renderUsers(users, total = users.length, totalPages = 1) {
     .map((u) => {
       const shortId = escapeHtml(u.installationId);
       const presentationCount = u.presentationCount ?? (u.events || []).filter(e => e.event === 'generate_success').length;
+      const countryCode = u.country ? escapeHtml(u.country.toUpperCase()) : null;
+      // Convert ISO country code to flag emoji (each letter → regional indicator symbol)
+      const flagEmoji = countryCode
+        ? [...countryCode].map(c => String.fromCodePoint(0x1F1E6 - 65 + c.charCodeAt(0))).join('')
+        : null;
       return `
         <div class="user-card ${u.uninstalled ? 'user-uninstalled' : ''}" data-installation-id="${shortId}">
           <div class="user-header">
-            <div class="user-id" title="${shortId}">👤 ${shortId}</div>
+            <div class="user-id" title="${shortId}">👤 ${shortId}${u.email ? ` · ✉️ ${escapeHtml(u.email)}` : ''}</div>
             <div class="user-badges">
               ${u.uninstalled ? '<span class="badge badge-uninstalled">Uninstalled</span>' : '<span class="badge badge-active">Active</span>'}
+              ${flagEmoji ? `<span class="badge badge-country" title="${countryCode}">${flagEmoji} ${countryCode}</span>` : ''}
+              ${u.subscriptionStatus === 'active' ? '<span class="badge badge-pro" title="Active subscription">✨ Pro</span>' : ''}
               <span class="badge badge-count">${u.totalEvents} event${u.totalEvents !== 1 ? 's' : ''}</span>
               ${presentationCount > 0 ? `<button class="badge badge-presentations" onclick="setUserFilter('${shortId}')" title="View presentations by this user">📑 ${presentationCount} presentation${presentationCount !== 1 ? 's' : ''}</button>` : '<span class="badge badge-no-presentations">📑 0 presentations</span>'}
+              ${u.subscriptionStatus === 'active'
+                ? `<button class="badge badge-premium-toggle" onclick="setPremium('${shortId}', false)" title="Revoke premium">➖ Revoke premium</button>`
+                : `<button class="badge badge-premium-toggle" onclick="setPremium('${shortId}', true)" title="Grant premium">➕ Grant premium</button>`}
             </div>
           </div>
           <div class="user-sub">

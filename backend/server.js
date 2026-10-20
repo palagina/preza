@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
 import { ALLOWED_EVENTS, sanitizeEventMetadata } from './analytics.js';
+import { computePaywallTier } from './paywall.js';
 import { generateWithOpenAI } from './ai/openaiClient.js';
 import { generateWithGemini } from './ai/geminiClient.js';
 import { MongoClient } from 'mongodb';
@@ -12,6 +13,8 @@ import { searchImage, downloadImageAsBase64 } from './imageService.js';
 import { spawn } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import crypto from 'crypto';
+import geoip from 'geoip-lite';
 import {
   BIG_NUMBER_AUTOFIX_RE,
   DIVERSITY_NUMBER_RE,
@@ -19,6 +22,13 @@ import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_OPENAI_MODEL,
   LIMITS,
+  TEST_COUNTRY,
+  DODO_API_KEY,
+  DODO_WEBHOOK_SECRET,
+  DODO_PRODUCT_ID_MONTHLY,
+  DODO_PRODUCT_ID_YEARLY,
+  DODO_API_BASE,
+  GOOGLE_CLIENT_ID,
   ALLOWED_ORIGINS,
   ALLOWED_EXTENSION_IDS,
   PPT_TEMPLATES_DIR,
@@ -253,6 +263,10 @@ process.on('SIGTERM', async () => {
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Behind Render's proxy: trust X-Forwarded-* so req.ip reflects the real client
+// IP (needed for accurate geo detection and per-IP rate limiting).
+app.set('trust proxy', true);
+
 // Security headers - properly configured
 app.use(helmet({
   contentSecurityPolicy: {
@@ -315,7 +329,12 @@ app.use(cors({
   exposedHeaders: ['Content-Disposition', 'X-Hourly-Left', 'X-Monthly-Left']
 }));
 // JSON body parser with size limit (20MB)
-app.use(express.json({ limit: '20mb' }));
+// Capture the raw body buffer so webhook signature verification (Dodo) can
+// validate the exact bytes that were signed.
+app.use(express.json({
+  limit: '20mb',
+  verify: (req, _res, buf) => { req.rawBody = buf; }
+}));
 
 // Handle payload-too-large errors from body parser
 app.use((err, req, res, next) => {
@@ -381,6 +400,70 @@ app.use((req, res, next) => {
 
 // Statistics tracking for presentations
 const presentationStats = [];
+
+// ─── Geo detection & paywall tier helpers ─────────────────────────────────────
+
+// In-memory cache: ip → { country, expiresAt }
+const geoCache = new Map();
+const GEO_CACHE_TTL = 60 * 60 * 1000; // 1 hour
+
+/**
+ * Resolve the client's ISO country code from the request IP.
+ * Returns null when it can't be determined (we treat unknown as ungated).
+ * Async: falls back to ip-api.com when geoip-lite has no result.
+ */
+async function getCountryFromRequest(req) {
+  try {
+    // Local test override — never set in production.
+    if (TEST_COUNTRY) return TEST_COUNTRY.toUpperCase();
+
+    // Prefer a CDN-provided country header when present (cheap + accurate).
+    const headerCountry =
+      req.headers['cf-ipcountry'] ||
+      req.headers['x-vercel-ip-country'] ||
+      req.headers['x-country-code'];
+    if (headerCountry && typeof headerCountry === 'string' && headerCountry.length === 2) {
+      return headerCountry.toUpperCase();
+    }
+
+    // Resolve the real client IP.
+    let ip = req.ip || req.socket?.remoteAddress || '';
+    if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+    if (!ip || ip === '::1' || ip === '127.0.0.1') return null;
+
+    // Check in-memory cache first.
+    const cached = geoCache.get(ip);
+    if (cached && cached.expiresAt > Date.now()) return cached.country;
+
+    // Try offline geoip-lite.
+    const geo = geoip.lookup(ip);
+    if (geo?.country) {
+      geoCache.set(ip, { country: geo.country, expiresAt: Date.now() + GEO_CACHE_TTL });
+      return geo.country;
+    }
+
+    // Fallback: ip-api.com (free, ~150 req/min, no key required).
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2000);
+      const resp = await fetch(`http://ip-api.com/json/${ip}?fields=countryCode`, { signal: controller.signal });
+      clearTimeout(timeout);
+      if (resp.ok) {
+        const data = await resp.json();
+        const country = data?.countryCode || null;
+        geoCache.set(ip, { country, expiresAt: Date.now() + GEO_CACHE_TTL });
+        return country;
+      }
+    } catch {
+      // Timeout or network error — fail open (ungated).
+    }
+
+    return null;
+  } catch (err) {
+    console.warn('[Geo] Country lookup failed:', err.message);
+    return null;
+  }
+}
 
 async function trackPresentationStats(status, installationId = null) {
   // Skip tracking for developer/excluded installations
@@ -576,6 +659,8 @@ app.get('/api/limits', async (req, res) => {
   }
   
   const installationId = req.headers['x-installation-id'];
+  const userEmail = sanitizeString(req.headers['x-user-email'] || '').slice(0, 254).toLowerCase();
+  const country = await getCountryFromRequest(req);
   const now = new Date();
   
   // If no installation ID or invalid, return maximum limits (untracked user)
@@ -587,7 +672,9 @@ app.get('/api/limits', async (req, res) => {
       monthlyLeft: LIMITS.monthly,
       lastHourlyReset: now,
       lastMonthlyReset: now,
-      tracked: false
+      tracked: false,
+      ...computePaywallTier({ country, lifetimeGenerations: 0, monthlyUsed: 0, subscriptionStatus: 'none' }),
+      country,
     });
   }
   
@@ -595,17 +682,28 @@ app.get('/api/limits', async (req, res) => {
     const oneHour = 3600000;
     const oneMonth = 30 * 24 * 60 * 60 * 1000;
     
+    // Persist the latest email + country alongside the upsert.
+    const setOnSeen = { lastSeenAt: now };
+    if (country) setOnSeen.country = country;
+    if (userEmail && /.+@.+\..+/.test(userEmail)) {
+      setOnSeen.email = userEmail;
+      setOnSeen.emailVerifiedAt = now;
+    }
+
     // Use findOneAndUpdate with upsert to create or get user
     const user = await usersCollection.findOneAndUpdate(
       { installationId },
       {
+        $set: setOnSeen,
         $setOnInsert: {
           installationId,
           hourlyUsed: 0,
           monthlyUsed: 0,
           lastHourlyReset: now,
           lastMonthlyReset: now,
-          createdAt: now
+          createdAt: now,
+          lifetimeGenerations: 0,
+          subscriptionStatus: 'none'
         }
       },
       { upsert: true, returnDocument: 'after' }
@@ -619,7 +717,16 @@ app.get('/api/limits', async (req, res) => {
         monthlyLeft: LIMITS.monthly,
         lastHourlyReset: now,
         lastMonthlyReset: now,
-        tracked: true
+        tracked: true,
+        ...computePaywallTier({
+          country,
+          lifetimeGenerations: user.lifetimeGenerations || 0,
+          monthlyUsed: 0,
+          subscriptionStatus: user.subscriptionStatus || 'none',
+        }),
+        country,
+        lifetimeGenerations: user.lifetimeGenerations || 0,
+        subscriptionStatus: user.subscriptionStatus || 'none',
       });
     }
     
@@ -651,6 +758,12 @@ app.get('/api/limits', async (req, res) => {
     const currentHourlyLimit = LIMITS.hourly;
     const currentMonthlyLimit = LIMITS.monthly;
     
+    const paywallTier = computePaywallTier({
+        country,
+        lifetimeGenerations: user.lifetimeGenerations || 0,
+        monthlyUsed,
+        subscriptionStatus: user.subscriptionStatus || 'none',
+      });
     res.json({
       hourlyUsed,
       monthlyUsed,
@@ -661,7 +774,14 @@ app.get('/api/limits', async (req, res) => {
       nextHourlyReset: new Date(lastHourlyReset.getTime() + oneHour),
       nextMonthlyReset: new Date(lastMonthlyReset.getTime() + oneMonth),
       rated: user.rated || false,
-      tracked: true
+      tracked: true,
+      ...paywallTier,
+      country,
+      lifetimeGenerations: user.lifetimeGenerations || 0,
+      subscriptionStatus: user.subscriptionStatus || 'none',
+      // Only echo the email back to the client when the user is a paying subscriber.
+      ...(user.subscriptionStatus === 'active' && user.email ? { email: user.email } : {}),
+      ...(user.subscriptionStatus === 'active' && user.currentPeriodEnd ? { currentPeriodEnd: user.currentPeriodEnd } : {}),
     });
   } catch (err) {
     console.error('Error fetching limits:', err.message);
@@ -828,6 +948,14 @@ app.get('/api/stats', async (req, res) => {
 
 app.get('/', (req, res) => {
   res.json({ status: 'ok', message: 'Preza Backend API', version: '1.0.0' });
+});
+
+// Dodo redirects here after checkout; the plan is activated by the webhook, not this page.
+app.get('/payment-success', (req, res) => {
+  res.type('html').send(
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Preza</title></head>' +
+    '<body><h1>Thank you!</h1><p>Your payment was received. You can close this tab and return to the Preza extension. Your Pro status may take a few seconds to appear.</p></body></html>'
+  );
 });
 
 app.get('/health', async (req, res) => {
@@ -1040,6 +1168,243 @@ app.patch('/api/presentations/:id/feedback', async (req, res) => {
   }
 });
 
+// ─── Dodo Payments ────────────────────────────────────────────────────────────
+
+/**
+ * Verify a Dodo (Standard Webhooks) signature over the raw request body.
+ * Header set: webhook-id, webhook-timestamp, webhook-signature.
+ */
+function verifyDodoWebhook(req) {
+  if (!DODO_WEBHOOK_SECRET) {
+    console.warn('[Dodo] No webhook secret configured — rejecting webhook');
+    return false;
+  }
+  try {
+    const id = req.headers['webhook-id'];
+    const timestamp = req.headers['webhook-timestamp'];
+    const signatureHeader = req.headers['webhook-signature'];
+    if (!id || !timestamp || !signatureHeader || !req.rawBody) return false;
+
+    // Reject stale timestamps (>5 min) to prevent replay.
+    const ts = Number(timestamp);
+    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
+      console.warn('[Dodo] Webhook timestamp outside tolerance');
+      return false;
+    }
+
+    const secretBytes = Buffer.from(
+      DODO_WEBHOOK_SECRET.startsWith('whsec_') ? DODO_WEBHOOK_SECRET.slice(6) : DODO_WEBHOOK_SECRET,
+      'base64'
+    );
+    const signedContent = `${id}.${timestamp}.${req.rawBody.toString('utf8')}`;
+    const expected = crypto.createHmac('sha256', secretBytes).update(signedContent).digest('base64');
+
+    // Header may contain space-separated "v1,<sig>" entries.
+    const provided = signatureHeader.split(' ').map(part => part.includes(',') ? part.split(',')[1] : part);
+    return provided.some(sig => {
+      try {
+        return sig.length === expected.length &&
+          crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+      } catch {
+        return false;
+      }
+    });
+  } catch (err) {
+    console.warn('[Dodo] Signature verification error:', err.message);
+    return false;
+  }
+}
+
+// ─── Google sign-in ───────────────────────────────────────────────────────────
+
+// Verify a Google ID token and return its verified claims, or null.
+async function verifyGoogleIdToken(idToken) {
+  if (!GOOGLE_CLIENT_ID || !idToken || typeof idToken !== 'string') return null;
+  try {
+    const resp = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+    if (!resp.ok) return null;
+    const claims = await resp.json();
+    if (claims.aud !== GOOGLE_CLIENT_ID) return null;
+    if (claims.email_verified !== true && claims.email_verified !== 'true') return null;
+    if (!claims.email || !claims.sub) return null;
+    if (Number(claims.exp) * 1000 < Date.now()) return null;
+    return { email: String(claims.email).toLowerCase(), sub: String(claims.sub) };
+  } catch (err) {
+    console.warn('[Auth] Google token verification failed:', err.message);
+    return null;
+  }
+}
+
+// Exchange a Google ID token for a verified email stored against the installation.
+app.post('/api/auth/google', async (req, res) => {
+  const installationId = req.headers['x-installation-id'];
+  if (!validateInstallationId(installationId)) {
+    return res.status(400).json({ error: 'Invalid installation ID' });
+  }
+  if (!GOOGLE_CLIENT_ID) {
+    return res.status(503).json({ error: 'Sign-in is not configured' });
+  }
+
+  const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken : '';
+  const verified = await verifyGoogleIdToken(idToken);
+  if (!verified) {
+    return res.status(401).json({ error: 'Google sign-in could not be verified' });
+  }
+
+  try {
+    if (usersCollection) {
+      await usersCollection.updateOne(
+        { installationId },
+        { $set: {
+            email: verified.email,
+            googleSub: verified.sub,
+            emailVerified: true,
+            emailVerifiedAt: new Date(),
+        } },
+        { upsert: true }
+      );
+    }
+    return res.json({ email: verified.email });
+  } catch (err) {
+    console.error('[Auth] Failed to store Google identity:', err.message);
+    return res.status(500).json({ error: 'Could not complete sign-in' });
+  }
+});
+
+// Create a Dodo checkout/subscription payment link for the current installation.
+app.post('/api/dodo/create-checkout', async (req, res) => {
+  const installationId = req.headers['x-installation-id'];
+
+  if (!installationId || !validateInstallationId(installationId)) {
+    return res.status(400).json({ error: 'Invalid installation ID' });
+  }
+  const plan = req.body?.plan === 'yearly' ? 'yearly' : 'monthly';
+  const productId = plan === 'yearly' ? DODO_PRODUCT_ID_YEARLY : DODO_PRODUCT_ID_MONTHLY;
+  if (!DODO_API_KEY || !productId) {
+    return res.status(503).json({ error: 'Payments are not configured' });
+  }
+
+  // Require a Google-verified email on the user before starting checkout.
+  const userDoc = usersCollection ? await usersCollection.findOne({ installationId }) : null;
+  const email = userDoc?.emailVerified && userDoc.email ? String(userDoc.email).toLowerCase() : '';
+  if (!email) {
+    return res.status(401).json({ error: 'Please sign in with Google before upgrading' });
+  }
+
+  try {
+    const returnUrl = process.env.DODO_RETURN_URL || 'https://preza.onrender.com/upgrade-success';
+
+    const resp = await fetch(`${DODO_API_BASE}/subscriptions`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${DODO_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        product_id: productId,
+        quantity: 1,
+        payment_link: true,
+        return_url: returnUrl,
+        customer: { email, name: email.split('@')[0] },
+        billing: { country: 'US' },
+        metadata: { installationId, email, plan },
+      }),
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text();
+      console.error('[Dodo] create-checkout failed:', resp.status, errText);
+      return res.status(502).json({ error: 'Failed to create checkout' });
+    }
+
+    const data = await resp.json();
+    const checkoutUrl = data.payment_link || data.url || data.checkout_url;
+    if (!checkoutUrl) {
+      console.error('[Dodo] No checkout URL in response:', data);
+      return res.status(502).json({ error: 'Checkout URL missing' });
+    }
+
+    // Store the Dodo identifiers we got back so the webhook can be reconciled.
+    if (usersCollection && (data.subscription_id || data.customer_id)) {
+      await usersCollection.updateOne(
+        { installationId },
+        { $set: {
+            ...(data.subscription_id ? { dodoSubscriptionId: data.subscription_id } : {}),
+            ...(data.customer_id ? { dodoCustomerId: data.customer_id } : {}),
+        } }
+      );
+    }
+
+    return res.json({ checkoutUrl });
+  } catch (err) {
+    console.error('[Dodo] create-checkout error:', err.message);
+    return res.status(500).json({ error: 'Could not start checkout' });
+  }
+});
+
+// Dodo webhook: subscription lifecycle → update user's subscription status.
+app.post('/api/dodo/webhook', async (req, res) => {
+  if (!verifyDodoWebhook(req)) {
+    return res.status(401).json({ error: 'Invalid signature' });
+  }
+
+  try {
+    const event = req.body;
+    const type = event?.type || event?.event_type || '';
+    const data = event?.data || event || {};
+    const metadata = data.metadata || {};
+    const installationId = metadata.installationId;
+    const email = (metadata.email || data.customer?.email || '').toLowerCase();
+
+    // Resolve the user by installationId (preferred), else by Dodo ids / email.
+    const filter = installationId && validateInstallationId(installationId)
+      ? { installationId }
+      : data.subscription_id
+        ? { dodoSubscriptionId: data.subscription_id }
+        : email
+          ? { email }
+          : null;
+
+    if (!filter || !usersCollection) {
+      console.warn('[Dodo] Webhook could not resolve a user:', type);
+      return res.json({ received: true });
+    }
+
+    const activeTypes = ['subscription.active', 'subscription.renewed', 'payment.succeeded'];
+    const inactiveTypes = ['subscription.canceled', 'subscription.cancelled', 'subscription.expired', 'payment.failed'];
+
+    const update = { $set: { dodoLastEvent: type, dodoLastEventAt: new Date() } };
+    if (activeTypes.includes(type)) {
+      update.$set.subscriptionStatus = 'active';
+      if (data.subscription_id) update.$set.dodoSubscriptionId = data.subscription_id;
+      if (metadata.plan === 'monthly' || metadata.plan === 'yearly') update.$set.plan = metadata.plan;
+      if (data.customer_id) update.$set.dodoCustomerId = data.customer_id;
+      if (data.next_billing_date || data.current_period_end) {
+        update.$set.currentPeriodEnd = new Date(data.next_billing_date || data.current_period_end);
+      }
+      if (email) update.$set.email = email;
+    } else if (inactiveTypes.includes(type)) {
+      update.$set.subscriptionStatus = type === 'payment.failed' ? 'past_due' : 'canceled';
+    } else {
+      // Unhandled event — acknowledge without changing state.
+      return res.json({ received: true });
+    }
+
+    await usersCollection.updateOne(filter, update, { upsert: false });
+    console.log(`[Dodo] Applied ${type} to user`, filter);
+
+    // Surface conversions in the analytics timeline.
+    if (update.$set.subscriptionStatus === 'active' && filter.installationId) {
+      await recordUserEvent(filter.installationId, 'subscription_activated', { source: 'dodo' });
+    }
+
+    return res.json({ received: true });
+  } catch (err) {
+    console.error('[Dodo] Webhook handler error:', err.message);
+    return res.status(500).json({ error: 'Webhook processing failed' });
+  }
+});
+
 app.post('/api/generate', async (req, res) => {
   const installationId = req.headers['x-installation-id'];
   const ip = req.ip || req.socket.remoteAddress;
@@ -1077,6 +1442,8 @@ app.post('/api/generate', async (req, res) => {
             lastHourlyReset: now,
             lastMonthlyReset: now,
             createdAt: now,
+            lifetimeGenerations: 0,
+            subscriptionStatus: 'none',
             presentations: []
           }
         },
@@ -1093,6 +1460,7 @@ app.post('/api/generate', async (req, res) => {
           { installationId, lastRequest: { $exists: false } }, // Only update if still new
           {
             $set: { hourlyUsed: 1, monthlyUsed: 1, lastRequest: now },
+            $inc: { lifetimeGenerations: 1 },
             $push: { presentations: { $each: [presentationData], $slice: -50 } }
           },
           { returnDocument: 'after' }
@@ -1147,6 +1515,7 @@ app.post('/api/generate', async (req, res) => {
         { installationId },
         {
           $set: { hourlyUsed, monthlyUsed, lastHourlyReset, lastMonthlyReset, lastRequest: now },
+          $inc: { lifetimeGenerations: 1 },
           $push: { presentations: { $each: [presentationData], $slice: -50 } }
         }
       );
@@ -1265,6 +1634,53 @@ app.post('/api/generate', async (req, res) => {
 
   // Track user usage only if we have a valid installation ID
   let installationCheck;
+
+  // ── Paywall gate (US-only freemium) ────────────────────────────────────
+  // US users get a lifetime free intro allowance, then a small monthly allowance;
+  // beyond that requires a paid subscription. Non-US users are never gated.
+  // Existing users start counting from zero, so they get the full intro allowance again.
+  // We check BEFORE incrementing.
+  if (shouldTrack && usersCollection) {
+    try {
+      const country = await getCountryFromRequest(req);
+      const existing = await usersCollection.findOne(
+        { installationId },
+        { projection: { lifetimeGenerations: 1, monthlyUsed: 1, lastMonthlyReset: 1, subscriptionStatus: 1 } }
+      );
+
+      // Respect the rolling 30-day monthly reset when evaluating the free cap.
+      let effectiveMonthlyUsed = existing?.monthlyUsed || 0;
+      const lastReset = existing?.lastMonthlyReset ? new Date(existing.lastMonthlyReset) : null;
+      if (lastReset && (Date.now() - lastReset.getTime()) >= 30 * 24 * 60 * 60 * 1000) {
+        effectiveMonthlyUsed = 0;
+      }
+
+      const tier = computePaywallTier({
+        country,
+        lifetimeGenerations: existing?.lifetimeGenerations || 0,
+        monthlyUsed: effectiveMonthlyUsed,
+        subscriptionStatus: existing?.subscriptionStatus || 'none',
+      });
+
+      if (tier.paywalled) {
+        console.log(`[Paywall] Blocked ${installationId} (country=${country}, tier=${tier.tier})`);
+        await trackPresentationStats('failure', installationId);
+        return res.status(402).json({
+          error: 'Payment required',
+          paywalled: true,
+          message: "You've used all your free presentations. Upgrade to keep creating.",
+          tier: tier.tier,
+          country,
+          introFreeLeft: tier.introFreeLeft,
+          monthlyFreeLeft: tier.monthlyFreeLeft,
+        });
+      }
+    } catch (err) {
+      // Fail open: never block a paying/free user because of a gate error.
+      console.warn('[Paywall] Gate check failed (allowing request):', err.message);
+    }
+  }
+
   if (shouldTrack) {
     installationCheck = await trackAndIncrementUser(installationId, presentationData);
 
