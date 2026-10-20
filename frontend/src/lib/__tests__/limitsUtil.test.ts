@@ -86,6 +86,19 @@ describe('limitsUtil', () => {
         used: { hourly: 2, monthly: 5 },
         nextReset: { hourly: nextHourlyReset, monthly: nextMonthlyReset },
         rated: true,
+        paywall: {
+          paywalled: false,
+          tier: 'ungated',
+          country: null,
+          introFreeLeft: 0,
+          monthlyFreeLeft: 0,
+          introFreeTotal: 3,
+          monthlyFreeTotal: 1,
+          paidMonthlyLeft: null,
+          paidMonthlyTotal: null,
+          subscriptionStatus: 'none',
+          currentPeriodEnd: null,
+        },
       });
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/api/limits'),

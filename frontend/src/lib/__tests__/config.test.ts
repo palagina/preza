@@ -13,11 +13,11 @@ describe('getBackendUrl', () => {
     expect(getBackendUrl()).toBe('https://preza.onrender.com');
   });
 
-  it('ignores localhost env var in production builds', async () => {
+  it('honours an explicit env override even in production builds', async () => {
     vi.stubEnv('DEV', false);
     vi.stubEnv('VITE_BACKEND_URL', 'http://localhost:3000');
     const { getBackendUrl } = await import('../config');
-    expect(getBackendUrl()).toBe('https://preza.onrender.com');
+    expect(getBackendUrl()).toBe('http://localhost:3000');
   });
 
   it('returns env var in development mode', async () => {
@@ -36,6 +36,7 @@ describe('getBackendUrl', () => {
 
   it('exports BACKEND_URL constant', async () => {
     vi.stubEnv('DEV', false);
+    vi.stubEnv('VITE_BACKEND_URL', '');
     const { BACKEND_URL } = await import('../config');
     expect(BACKEND_URL).toBe('https://preza.onrender.com');
   });

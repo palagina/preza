@@ -74,7 +74,7 @@ chrome.runtime.onInstalled.addListener((details) => {
 
 // Open new tab when extension icon is clicked
 chrome.action.onClicked.addListener(() => {
-  chrome.tabs.create({ url: chrome.runtime.getURL('index.html') });
+  chrome.tabs.create({ url: chrome.runtime.getURL('src/sidepanel/index.html') });
 });
 
 export {};

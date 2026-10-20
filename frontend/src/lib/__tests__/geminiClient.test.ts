@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Mock dependencies before importing the module under test
 vi.mock('../limitsUtil', () => ({
   getOrCreateInstallationId: vi.fn().mockResolvedValue('test-installation-id'),
+  getUserEmail: vi.fn().mockResolvedValue(''),
 }));
 
 vi.mock('../../i18n/config', () => ({

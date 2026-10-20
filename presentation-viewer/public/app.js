@@ -623,7 +623,7 @@ function applyUserFilters() {
   const country = (countryFilter?.value || '').toUpperCase();
 
   filteredUsers = allUsers.filter((u) => {
-    if (query && !u.installationId.toLowerCase().includes(query)) return false;
+    if (query && !u.installationId.toLowerCase().includes(query) && !(u.email || '').toLowerCase().includes(query)) return false;
     if (onlyUninstalled && !u.uninstalled) return false;
     if (country && (u.country || '').toUpperCase() !== country) return false;
     return true;
@@ -783,7 +783,7 @@ function renderUsers(users, total = users.length, totalPages = 1) {
       return `
         <div class="user-card ${u.uninstalled ? 'user-uninstalled' : ''}" data-installation-id="${shortId}">
           <div class="user-header">
-            <div class="user-id" title="${shortId}">👤 ${shortId}</div>
+            <div class="user-id" title="${shortId}">👤 ${shortId}${u.email ? ` · ✉️ ${escapeHtml(u.email)}` : ''}</div>
             <div class="user-badges">
               ${u.uninstalled ? '<span class="badge badge-uninstalled">Uninstalled</span>' : '<span class="badge badge-active">Active</span>'}
               ${flagEmoji ? `<span class="badge badge-country" title="${countryCode}">${flagEmoji} ${countryCode}</span>` : ''}

@@ -14,7 +14,12 @@ export interface LimitsResponse {
     country: string | null;
     introFreeLeft: number;
     monthlyFreeLeft: number;
+    introFreeTotal: number;
+    monthlyFreeTotal: number;
+    paidMonthlyLeft: number | null;
+    paidMonthlyTotal: number | null;
     subscriptionStatus: string;
+    currentPeriodEnd: string | null;
   };
 }
 
@@ -52,7 +57,7 @@ export async function setUserEmail(email: string): Promise<void> {
 }
 
 /** Create a Dodo checkout session and return the URL to open. Requires a prior Google sign-in. */
-export async function createDodoCheckout(): Promise<string> {
+export async function createDodoCheckout(plan: 'monthly' | 'yearly' = 'monthly'): Promise<string> {
   const installationId = await getOrCreateInstallationId();
   const response = await fetch(`${BACKEND_URL}/api/dodo/create-checkout`, {
     method: 'POST',
@@ -60,6 +65,7 @@ export async function createDodoCheckout(): Promise<string> {
       'Content-Type': 'application/json',
       'x-installation-id': installationId,
     },
+    body: JSON.stringify({ plan }),
   });
   const data = await response.json();
   if (!response.ok || !data.checkoutUrl) {
@@ -107,7 +113,12 @@ export async function fetchLimitsFromBackend(): Promise<LimitsResponse> {
         country: data.country ?? null,
         introFreeLeft: data.introFreeLeft ?? 0,
         monthlyFreeLeft: data.monthlyFreeLeft ?? 0,
+        introFreeTotal: data.introFreeTotal ?? 3,
+        monthlyFreeTotal: data.monthlyFreeTotal ?? 1,
+        paidMonthlyLeft: data.paidMonthlyLeft ?? null,
+        paidMonthlyTotal: data.paidMonthlyTotal ?? null,
         subscriptionStatus: data.subscriptionStatus ?? 'none',
+        currentPeriodEnd: data.currentPeriodEnd ?? null,
       },
     };
   } catch (error) {

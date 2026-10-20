@@ -36,12 +36,12 @@ export default function PaywallModal({ onClose, initialEmail = '' }: PaywallModa
     }
   };
 
-  const handleUpgrade = async () => {
+  const handleUpgrade = async (plan: 'monthly' | 'yearly') => {
     setError(null);
     setLoading(true);
-    trackEvent('paywall_upgrade_clicked');
+    trackEvent('paywall_upgrade_clicked', { plan });
     try {
-      const checkoutUrl = await createDodoCheckout();
+      const checkoutUrl = await createDodoCheckout(plan);
       // Open the hosted checkout in a new tab.
       if (typeof chrome !== 'undefined' && chrome.tabs?.create) {
         chrome.tabs.create({ url: checkoutUrl });
@@ -85,11 +85,18 @@ export default function PaywallModal({ onClose, initialEmail = '' }: PaywallModa
               {t('paywall.signedInAs')} <span className="font-semibold">{email}</span>
             </p>
             <button
-              onClick={handleUpgrade}
+              onClick={() => handleUpgrade('yearly')}
               disabled={loading}
               className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-semibold rounded-lg px-4 py-3 transition-colors"
             >
-              {loading ? t('paywall.redirecting') : t('paywall.upgradeCta')}
+              {loading ? t('paywall.redirecting') : t('paywall.upgradeYearly')}
+            </button>
+            <button
+              onClick={() => handleUpgrade('monthly')}
+              disabled={loading}
+              className="w-full mt-2 border border-emerald-700 text-emerald-800 hover:bg-emerald-50 disabled:text-gray-400 disabled:border-gray-300 disabled:cursor-not-allowed font-semibold rounded-lg px-4 py-3 transition-colors"
+            >
+              {t('paywall.upgradeMonthly')}
             </button>
           </>
         ) : (

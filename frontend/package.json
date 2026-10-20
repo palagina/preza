@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:browser": "vite --mode dev",
-    "build": "BUILD_TARGET=extension tsc && vite build && tsc src/background/service-worker.ts --outDir dist/temp --target ES2020 --module ES2020 --moduleResolution node --skipLibCheck true && mv dist/temp/service-worker.js dist/service-worker.js && rm -rf dist/temp && cp -r _locales dist/_locales && cp public/manifest.json dist/manifest.json",
+    "build": "BUILD_TARGET=extension tsc && BUILD_TARGET=extension vite build && tsc src/background/service-worker.ts --outDir dist/temp --target ES2020 --module ES2020 --moduleResolution node --skipLibCheck true && mv dist/temp/service-worker.js dist/service-worker.js && rm -rf dist/temp && cp -r _locales dist/_locales && cp public/manifest.json dist/manifest.json",
     "build:web": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest",

@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
 import { ALLOWED_EVENTS, sanitizeEventMetadata } from './analytics.js';
+import { computePaywallTier } from './paywall.js';
 import { generateWithOpenAI } from './ai/openaiClient.js';
 import { generateWithGemini } from './ai/geminiClient.js';
 import { MongoClient } from 'mongodb';
@@ -21,16 +22,11 @@ import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_OPENAI_MODEL,
   LIMITS,
-  PAYWALL_INTRO_FREE,
-  PAYWALL_MONTHLY_FREE,
-  PAYWALL_PAID_MONTHLY,
-  PAYWALL_COUNTRIES,
-  PAYWALL_ENABLED,
   TEST_COUNTRY,
-  TEST_PAYWALL_FORCE_BLOCKED,
   DODO_API_KEY,
   DODO_WEBHOOK_SECRET,
-  DODO_PRODUCT_ID,
+  DODO_PRODUCT_ID_MONTHLY,
+  DODO_PRODUCT_ID_YEARLY,
   DODO_API_BASE,
   GOOGLE_CLIENT_ID,
   ALLOWED_ORIGINS,
@@ -469,77 +465,6 @@ async function getCountryFromRequest(req) {
   }
 }
 
-/**
- * Compute the paywall tier for a user given their country + usage + subscription.
- * Pure function so it can be unit-tested.
- *
- * Returns:
- *   {
- *     gated: boolean,            // is this user subject to the paywall at all
- *     paywalled: boolean,        // is this user currently blocked
- *     tier: string,              // ungated | subscribed | intro_free | monthly_free | blocked
- *     introFreeLeft: number,
- *     monthlyFreeLeft: number,
- *   }
- */
-function computePaywallTier({ country, lifetimeGenerations = 0, monthlyUsed = 0, subscriptionStatus = 'none' }) {
-  const gated = PAYWALL_ENABLED && PAYWALL_COUNTRIES.includes((country || '').toUpperCase());
-
-  if (!gated) {
-    return {
-      gated: false,
-      paywalled: false,
-      tier: 'ungated',
-      introFreeLeft: PAYWALL_INTRO_FREE,
-      monthlyFreeLeft: PAYWALL_MONTHLY_FREE,
-    };
-  }
-
-  // Local test override: skip all free tiers and go straight to blocked.
-  if (TEST_PAYWALL_FORCE_BLOCKED) {
-    return {
-      gated: true,
-      paywalled: true,
-      tier: 'blocked',
-      introFreeLeft: 0,
-      monthlyFreeLeft: 0,
-    };
-  }
-
-  if (subscriptionStatus === 'active') {
-    const paidLeft = Math.max(0, PAYWALL_PAID_MONTHLY - monthlyUsed);
-    return {
-      gated: true,
-      paywalled: paidLeft === 0,
-      tier: paidLeft === 0 ? 'paid_limit' : 'subscribed',
-      introFreeLeft: 0,
-      monthlyFreeLeft: PAYWALL_MONTHLY_FREE,
-      paidMonthlyLeft: paidLeft,
-      paidMonthlyTotal: PAYWALL_PAID_MONTHLY,
-    };
-  }
-
-  const introFreeLeft = Math.max(0, PAYWALL_INTRO_FREE - lifetimeGenerations);
-  if (introFreeLeft > 0) {
-    return {
-      gated: true,
-      paywalled: false,
-      tier: 'intro_free',
-      introFreeLeft,
-      monthlyFreeLeft: PAYWALL_MONTHLY_FREE,
-    };
-  }
-
-  const monthlyFreeLeft = Math.max(0, PAYWALL_MONTHLY_FREE - monthlyUsed);
-  return {
-    gated: true,
-    paywalled: monthlyFreeLeft <= 0,
-    tier: monthlyFreeLeft > 0 ? 'monthly_free' : 'blocked',
-    introFreeLeft: 0,
-    monthlyFreeLeft,
-  };
-}
-
 async function trackPresentationStats(status, installationId = null) {
   // Skip tracking for developer/excluded installations
   const excludedIds = process.env.EXCLUDED_INSTALLATION_IDS?.split(',').map(id => id.trim()) || [];
@@ -856,6 +781,7 @@ app.get('/api/limits', async (req, res) => {
       subscriptionStatus: user.subscriptionStatus || 'none',
       // Only echo the email back to the client when the user is a paying subscriber.
       ...(user.subscriptionStatus === 'active' && user.email ? { email: user.email } : {}),
+      ...(user.subscriptionStatus === 'active' && user.currentPeriodEnd ? { currentPeriodEnd: user.currentPeriodEnd } : {}),
     });
   } catch (err) {
     console.error('Error fetching limits:', err.message);
@@ -1022,6 +948,14 @@ app.get('/api/stats', async (req, res) => {
 
 app.get('/', (req, res) => {
   res.json({ status: 'ok', message: 'Preza Backend API', version: '1.0.0' });
+});
+
+// Dodo redirects here after checkout; the plan is activated by the webhook, not this page.
+app.get('/payment-success', (req, res) => {
+  res.type('html').send(
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Preza</title></head>' +
+    '<body><h1>Thank you!</h1><p>Your payment was received. You can close this tab and return to the Preza extension. Your Pro status may take a few seconds to appear.</p></body></html>'
+  );
 });
 
 app.get('/health', async (req, res) => {
@@ -1344,7 +1278,9 @@ app.post('/api/dodo/create-checkout', async (req, res) => {
   if (!installationId || !validateInstallationId(installationId)) {
     return res.status(400).json({ error: 'Invalid installation ID' });
   }
-  if (!DODO_API_KEY || !DODO_PRODUCT_ID) {
+  const plan = req.body?.plan === 'yearly' ? 'yearly' : 'monthly';
+  const productId = plan === 'yearly' ? DODO_PRODUCT_ID_YEARLY : DODO_PRODUCT_ID_MONTHLY;
+  if (!DODO_API_KEY || !productId) {
     return res.status(503).json({ error: 'Payments are not configured' });
   }
 
@@ -1365,12 +1301,13 @@ app.post('/api/dodo/create-checkout', async (req, res) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        product_id: DODO_PRODUCT_ID,
+        product_id: productId,
         quantity: 1,
         payment_link: true,
         return_url: returnUrl,
-        customer: { email },
-        metadata: { installationId, email },
+        customer: { email, name: email.split('@')[0] },
+        billing: { country: 'US' },
+        metadata: { installationId, email, plan },
       }),
     });
 
@@ -1440,6 +1377,7 @@ app.post('/api/dodo/webhook', async (req, res) => {
     if (activeTypes.includes(type)) {
       update.$set.subscriptionStatus = 'active';
       if (data.subscription_id) update.$set.dodoSubscriptionId = data.subscription_id;
+      if (metadata.plan === 'monthly' || metadata.plan === 'yearly') update.$set.plan = metadata.plan;
       if (data.customer_id) update.$set.dodoCustomerId = data.customer_id;
       if (data.next_billing_date || data.current_period_end) {
         update.$set.currentPeriodEnd = new Date(data.next_billing_date || data.current_period_end);
@@ -1698,8 +1636,10 @@ app.post('/api/generate', async (req, res) => {
   let installationCheck;
 
   // ── Paywall gate (US-only freemium) ────────────────────────────────────
-  // US users get 5 free (lifetime), then 2/month; beyond that requires a paid
-  // subscription. Non-US users are never gated. We check BEFORE incrementing.
+  // US users get a lifetime free intro allowance, then a small monthly allowance;
+  // beyond that requires a paid subscription. Non-US users are never gated.
+  // Existing users start counting from zero, so they get the full intro allowance again.
+  // We check BEFORE incrementing.
   if (shouldTrack && usersCollection) {
     try {
       const country = await getCountryFromRequest(req);
