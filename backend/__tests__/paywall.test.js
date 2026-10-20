@@ -26,6 +26,13 @@ describe('computePaywallTier', () => {
     expect(computePaywallTier({ country: 'US', lifetimeGenerations: 99 }, { ...config, enabled: false }).gated).toBe(false);
   });
 
+  it('gates only listed installations, in any country, when a test list is set', () => {
+    const testConfig = { ...config, testInstallationIds: ['me'] };
+    expect(computePaywallTier({ country: 'DE', installationId: 'me', lifetimeGenerations: 5, monthlyUsed: 5 }, testConfig)).toMatchObject({ gated: true, paywalled: true });
+    expect(computePaywallTier({ country: 'US', installationId: 'other', lifetimeGenerations: 99 }, testConfig).gated).toBe(false);
+    expect(computePaywallTier({ country: 'US', lifetimeGenerations: 99 }, testConfig).gated).toBe(false);
+  });
+
   it('gives US users 3 lifetime free presentations and reports the totals', () => {
     expect(tier({ country: 'US', lifetimeGenerations: 0 })).toMatchObject({
       tier: 'intro_free',

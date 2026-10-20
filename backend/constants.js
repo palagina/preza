@@ -38,6 +38,11 @@ export const PAYWALL_MONTHLY_FREE = 1;
 export const PAYWALL_PAID_MONTHLY = 35;
 // Countries where the paywall is enforced. Everyone else stays ungated.
 export const PAYWALL_COUNTRIES = ['US'];
+// When set (comma-separated installation IDs), ONLY these installations are paywalled, in any country.
+export const PAYWALL_TEST_INSTALLATION_IDS = (process.env.PAYWALL_TEST_INSTALLATION_IDS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 // Whether the paywall is active at all (kill-switch via env).
 export const PAYWALL_ENABLED = process.env.PAYWALL_ENABLED !== 'false';
 

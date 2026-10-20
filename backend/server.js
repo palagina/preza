@@ -720,6 +720,7 @@ app.get('/api/limits', async (req, res) => {
         tracked: true,
         ...computePaywallTier({
           country,
+          installationId,
           lifetimeGenerations: user.lifetimeGenerations || 0,
           monthlyUsed: 0,
           subscriptionStatus: user.subscriptionStatus || 'none',
@@ -760,6 +761,7 @@ app.get('/api/limits', async (req, res) => {
     
     const paywallTier = computePaywallTier({
         country,
+        installationId,
         lifetimeGenerations: user.lifetimeGenerations || 0,
         monthlyUsed,
         subscriptionStatus: user.subscriptionStatus || 'none',
@@ -1657,6 +1659,7 @@ app.post('/api/generate', async (req, res) => {
 
       const tier = computePaywallTier({
         country,
+        installationId,
         lifetimeGenerations: existing?.lifetimeGenerations || 0,
         monthlyUsed: effectiveMonthlyUsed,
         subscriptionStatus: existing?.subscriptionStatus || 'none',

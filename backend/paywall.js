@@ -4,6 +4,7 @@ import {
   PAYWALL_PAID_MONTHLY,
   PAYWALL_COUNTRIES,
   PAYWALL_ENABLED,
+  PAYWALL_TEST_INSTALLATION_IDS,
   TEST_PAYWALL_FORCE_BLOCKED,
 } from './constants.js';
 
@@ -12,6 +13,7 @@ const DEFAULT_CONFIG = {
   monthlyFree: PAYWALL_MONTHLY_FREE,
   paidMonthly: PAYWALL_PAID_MONTHLY,
   countries: PAYWALL_COUNTRIES,
+  testInstallationIds: PAYWALL_TEST_INSTALLATION_IDS,
   enabled: PAYWALL_ENABLED,
   forceBlocked: TEST_PAYWALL_FORCE_BLOCKED,
 };
@@ -21,12 +23,15 @@ const DEFAULT_CONFIG = {
  * tier: ungated | subscribed | paid_limit | intro_free | monthly_free | blocked
  */
 export function computePaywallTier(
-  { country, lifetimeGenerations = 0, monthlyUsed = 0, subscriptionStatus = 'none' },
+  { country, installationId, lifetimeGenerations = 0, monthlyUsed = 0, subscriptionStatus = 'none' },
   config = DEFAULT_CONFIG
 ) {
-  const { introFree, monthlyFree, paidMonthly, countries, enabled, forceBlocked } = config;
+  const { introFree, monthlyFree, paidMonthly, countries, enabled, forceBlocked, testInstallationIds = [] } = config;
   const totals = { introFreeTotal: introFree, monthlyFreeTotal: monthlyFree };
-  const gated = enabled && countries.includes((country || '').toUpperCase());
+  const inScope = testInstallationIds.length > 0
+    ? testInstallationIds.includes(installationId)
+    : countries.includes((country || '').toUpperCase());
+  const gated = enabled && inScope;
 
   if (!gated) {
     return {
