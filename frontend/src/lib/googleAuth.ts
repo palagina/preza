@@ -46,10 +46,11 @@ async function getGoogleIdToken(): Promise<string> {
 }
 
 /**
- * Signs the user in with Google and returns their verified email.
+ * Signs the user in with Google and returns their verified email, plus whether an existing
+ * Pro subscription from another installation was restored onto this one.
  * The id_token is verified server-side; the client never trusts it directly.
  */
-export async function signInWithGoogle(): Promise<string> {
+export async function signInWithGoogle(): Promise<{ email: string; restored: boolean }> {
   const idToken = await getGoogleIdToken();
   const installationId = await getOrCreateInstallationId();
 
@@ -65,5 +66,5 @@ export async function signInWithGoogle(): Promise<string> {
   if (!response.ok || !data.email) {
     throw new Error(data.error || 'Google sign-in failed');
   }
-  return data.email as string;
+  return { email: data.email as string, restored: Boolean(data.restored) };
 }

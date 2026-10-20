@@ -68,6 +68,7 @@
     "signInWithGoogle": "Sign in with Google",
     "signingIn": "Signing in…",
     "signedInAs": "Signed in as",
+    "alreadySubscribed": "Already subscribed? Sign in with Google",
     "signInError": "Google sign-in failed. Please try again."
   },
   "language": {

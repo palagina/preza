@@ -9,13 +9,14 @@ interface PaywallModalProps {
   introFreeLeft?: number;
   monthlyFreeLeft?: number;
   initialEmail?: string;
+  onSignedIn?: (result: { email: string; restored: boolean }) => void;
 }
 
 /**
  * Paywall upgrade modal shown to US users who have exhausted their free
  * allotment. Requires a Google sign-in, then opens the Dodo checkout.
  */
-export default function PaywallModal({ onClose, initialEmail = '' }: PaywallModalProps) {
+export default function PaywallModal({ onClose, initialEmail = '', onSignedIn }: PaywallModalProps) {
   const { t } = useTranslation();
   const [email, setEmail] = useState(initialEmail);
   const [loading, setLoading] = useState(false);
@@ -25,10 +26,11 @@ export default function PaywallModal({ onClose, initialEmail = '' }: PaywallModa
     setError(null);
     setLoading(true);
     try {
-      const verifiedEmail = await signInWithGoogle();
-      setEmail(verifiedEmail);
-      await setUserEmail(verifiedEmail);
+      const result = await signInWithGoogle();
+      setEmail(result.email);
+      await setUserEmail(result.email);
       trackEvent('google_signin_completed');
+      onSignedIn?.(result);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('paywall.signInError'));
     } finally {

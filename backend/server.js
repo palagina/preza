@@ -6,6 +6,7 @@ import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
 import { ALLOWED_EVENTS, sanitizeEventMetadata } from './analytics.js';
 import { computePaywallTier } from './paywall.js';
+import { mergeAccountIntoInstallation } from './accountMerge.js';
 import { generateWithOpenAI } from './ai/openaiClient.js';
 import { generateWithGemini } from './ai/geminiClient.js';
 import { MongoClient } from 'mongodb';
@@ -1257,6 +1258,7 @@ app.post('/api/auth/google', async (req, res) => {
   }
 
   try {
+    let restored = false;
     if (usersCollection) {
       await usersCollection.updateOne(
         { installationId },
@@ -1268,8 +1270,9 @@ app.post('/api/auth/google', async (req, res) => {
         } },
         { upsert: true }
       );
+      restored = await mergeAccountIntoInstallation(usersCollection, installationId, verified.sub);
     }
-    return res.json({ email: verified.email });
+    return res.json({ email: verified.email, restored });
   } catch (err) {
     console.error('[Auth] Failed to store Google identity:', err.message);
     return res.status(500).json({ error: 'Could not complete sign-in' });
@@ -1294,6 +1297,9 @@ app.post('/api/dodo/create-checkout', async (req, res) => {
   const email = userDoc?.emailVerified && userDoc.email ? String(userDoc.email).toLowerCase() : '';
   if (!email) {
     return res.status(401).json({ error: 'Please sign in with Google before upgrading' });
+  }
+  if (userDoc?.subscriptionStatus === 'active') {
+    return res.status(409).json({ error: 'You already have an active subscription.' });
   }
 
   try {
@@ -1361,14 +1367,19 @@ app.post('/api/dodo/webhook', async (req, res) => {
     const installationId = metadata.installationId;
     const email = (metadata.email || data.customer?.email || '').toLowerCase();
 
-    // Resolve the user by installationId (preferred), else by Dodo ids / email.
-    const filter = installationId && validateInstallationId(installationId)
-      ? { installationId }
-      : data.subscription_id
-        ? { dodoSubscriptionId: data.subscription_id }
-        : email
-          ? { email }
-          : null;
+    // Resolve the user: the installation currently holding this Dodo subscription wins, then installationId, then email.
+    const holder = data.subscription_id && usersCollection
+      ? await usersCollection.findOne({ dodoSubscriptionId: data.subscription_id }, { projection: { installationId: 1 } })
+      : null;
+    const filter = holder
+      ? { dodoSubscriptionId: data.subscription_id }
+      : installationId && validateInstallationId(installationId)
+        ? { installationId }
+        : data.subscription_id
+          ? { dodoSubscriptionId: data.subscription_id }
+          : email
+            ? { email }
+            : null;
 
     if (!filter || !usersCollection) {
       console.warn('[Dodo] Webhook could not resolve a user:', type);
@@ -1404,8 +1415,9 @@ app.post('/api/dodo/webhook', async (req, res) => {
     console.log(`[Dodo] Applied ${type} to user`, filter);
 
     // Surface conversions in the analytics timeline.
-    if (update.$set.subscriptionStatus === 'active' && filter.installationId) {
-      await recordUserEvent(filter.installationId, 'subscription_activated', { source: 'dodo' });
+    const eventInstallationId = filter.installationId || holder?.installationId;
+    if (update.$set.subscriptionStatus === 'active' && eventInstallationId) {
+      await recordUserEvent(eventInstallationId, 'subscription_activated', { source: 'dodo' });
     }
 
     return res.json({ received: true });

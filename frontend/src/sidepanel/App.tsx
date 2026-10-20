@@ -7,7 +7,8 @@ import { TemplateSelector } from './components/TemplateSelector';
 import { parseDOCXWithImages } from '../lib/docxParser';
 import { parseImage } from '../lib/imageParser';
 import { AIClient, PaywallError } from '../lib/aiClient';
-import { getUserEmail, fetchLimitsFromBackend } from '../lib/limitsUtil';
+import { getUserEmail, setUserEmail, fetchLimitsFromBackend } from '../lib/limitsUtil';
+import { signInWithGoogle } from '../lib/googleAuth';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
 import PaywallModal from './components/PaywallModal';
@@ -36,6 +37,8 @@ function App() {
   const [showPaywall, setShowPaywall] = useState<boolean>(false);
   const [paywallInfo, setPaywallInfo] = useState<{ introFreeLeft: number; monthlyFreeLeft: number } | null>(null);
   const [paywallEmail, setPaywallEmail] = useState<string>('');
+  const [signedInEmail, setSignedInEmail] = useState<string>('');
+  const [signingIn, setSigningIn] = useState<boolean>(false);
   const [paywallLimits, setPaywallLimits] = useState<{
     gated: boolean;
     tier: string;
@@ -80,6 +83,31 @@ function App() {
     appOpenedTracked.current = true;
     trackEvent('app_opened');
   }, []);
+
+  // Returning subscribers (e.g. on a new device) can sign in right away, without using up free presentations.
+  useEffect(() => {
+    getUserEmail().then((e) => setSignedInEmail(e)).catch(() => setSignedInEmail(''));
+  }, []);
+
+  const handleSignedIn = ({ email, restored }: { email: string; restored: boolean }) => {
+    setSignedInEmail(email);
+    if (restored) setShowPaywall(false);
+    refreshLimits();
+  };
+
+  const handleReturningSignIn = async () => {
+    setSigningIn(true);
+    try {
+      const result = await signInWithGoogle();
+      await setUserEmail(result.email);
+      trackEvent('google_signin_completed');
+      handleSignedIn(result);
+    } catch {
+      /* cancelled or failed - the user can retry */
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   // Fetch limits on mount and whenever the panel regains focus (e.g. after checkout),
   // so free-tier and premium status stay current.
@@ -509,6 +537,7 @@ function App() {
             introFreeLeft={paywallInfo?.introFreeLeft}
             monthlyFreeLeft={paywallInfo?.monthlyFreeLeft}
             initialEmail={paywallEmail}
+            onSignedIn={handleSignedIn}
           />
         )}
 
@@ -705,6 +734,16 @@ function App() {
                   <div className="text-xs">
                     {t('monthlyResets')} {formatResetDate(nextReset.monthly)}
                   </div>
+                )}
+
+                {paywallLimits?.gated && paywallLimits.subscriptionStatus !== 'active' && !signedInEmail && (
+                  <button
+                    onClick={handleReturningSignIn}
+                    disabled={signingIn}
+                    className="text-xs underline underline-offset-2 hover:opacity-80 disabled:opacity-50 transition-opacity"
+                  >
+                    {signingIn ? t('paywall.signingIn') : t('paywall.alreadySubscribed')}
+                  </button>
                 )}
 
 
