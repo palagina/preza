@@ -89,20 +89,39 @@
     </section>
 
     <section id="tab-users" class="tab-panel">
-      <div class="actions">
-        <button id="refreshUsersBtn" class="btn btn-primary">🔄 Refresh</button>
-        <input type="text" id="userSearchInput" placeholder="🔍 Search by installation id..." />
-        <select id="countryFilter" class="filter-select">
-          <option value="">🌍 All countries</option>
-        </select>
-        <label class="filter-toggle">
-          <input type="checkbox" id="uninstalledFilter" />
-          <span>Show uninstalled only</span>
-        </label>
-        <select id="userSortSelect" class="filter-select">
-          <option value="lastSeen">Sort: Most recent</option>
-          <option value="presentations" selected>Sort: Most presentations ↓</option>
-        </select>
+      <div class="users-toolbar">
+        <div class="toolbar-row">
+          <input type="text" id="userSearchInput" placeholder="🔍 Search by email or installation ID..." />
+          <button id="refreshUsersBtn" class="btn btn-primary">🔄 Refresh</button>
+        </div>
+        <div class="toolbar-row">
+          <div class="toolbar-group">
+            <span class="toolbar-label">Filter</span>
+            <select id="planFilter" class="filter-select">
+              <option value="">All plans</option>
+              <option value="premium">✨ Premium only</option>
+              <option value="free">Free only</option>
+            </select>
+            <select id="countryFilter" class="filter-select">
+              <option value="">🌍 All countries</option>
+            </select>
+            <select id="statusFilter" class="filter-select">
+              <option value="">All installs</option>
+              <option value="active">Active only</option>
+              <option value="uninstalled">Uninstalled only</option>
+            </select>
+          </div>
+          <div class="toolbar-group">
+            <span class="toolbar-label">Sort</span>
+            <select id="userSortSelect" class="filter-select">
+              <option value="lastSeen" selected>Most recent</option>
+              <option value="presentations">Most presentations</option>
+              <option value="totalEvents">Most events</option>
+            </select>
+          </div>
+          <button id="resetUserFilters" class="btn-clear-filter">✕ Reset</button>
+          <span id="usersResultCount" class="toolbar-count"></span>
+        </div>
       </div>
 
       <div class="stats" id="usersStats" style="display:none;">

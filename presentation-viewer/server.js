@@ -426,7 +426,7 @@ app.get('/api/user-events', async (req, res) => {
         {
           $lookup: {
             from: 'users',
-            localField: 'installationId',
+            localField: '_id',
             foreignField: 'installationId',
             as: 'userRecord',
           },
