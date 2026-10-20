@@ -37,7 +37,6 @@ function App() {
   const [showPaywall, setShowPaywall] = useState<boolean>(false);
   const [paywallInfo, setPaywallInfo] = useState<{ introFreeLeft: number; monthlyFreeLeft: number } | null>(null);
   const [paywallEmail, setPaywallEmail] = useState<string>('');
-  const [signedInEmail, setSignedInEmail] = useState<string>('');
   const [signingIn, setSigningIn] = useState<boolean>(false);
   const [paywallLimits, setPaywallLimits] = useState<{
     gated: boolean;
@@ -85,12 +84,7 @@ function App() {
   }, []);
 
   // Returning subscribers (e.g. on a new device) can sign in right away, without using up free presentations.
-  useEffect(() => {
-    getUserEmail().then((e) => setSignedInEmail(e)).catch(() => setSignedInEmail(''));
-  }, []);
-
-  const handleSignedIn = ({ email, restored }: { email: string; restored: boolean }) => {
-    setSignedInEmail(email);
+  const handleSignedIn = ({ restored }: { email: string; restored: boolean }) => {
     if (restored) setShowPaywall(false);
     refreshLimits();
   };
@@ -736,7 +730,7 @@ function App() {
                   </div>
                 )}
 
-                {paywallLimits?.gated && paywallLimits.subscriptionStatus !== 'active' && !signedInEmail && (
+                {paywallLimits?.gated && paywallLimits.subscriptionStatus !== 'active' && (
                   <button
                     onClick={handleReturningSignIn}
                     disabled={signingIn}
