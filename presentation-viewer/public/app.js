@@ -72,7 +72,8 @@ function setUserFilter(installationId) {
 
 async function setPremium(installationId, active) {
   const verb = active ? 'grant premium to' : 'revoke premium from';
-  if (!confirm(`Are you sure you want to ${verb} this user?\n\n${installationId}`)) return;
+  const user = allUsers.find((u) => u.installationId === installationId) || {};
+  if (!confirm(`Are you sure you want to ${verb} this user?\n\n${user.email ? user.email + '\n' : ''}${installationId}${active ? '' : '\n\nThis does not cancel anything in Dodo.'}`)) return;
   try {
     const response = await fetch(`${API_URL}/api/users/${encodeURIComponent(installationId)}/subscription`, {
       method: 'POST',
@@ -86,6 +87,31 @@ async function setPremium(installationId, active) {
     await loadUsers();
   } catch (error) {
     alert(`Could not update premium: ${error.message}`);
+  }
+}
+
+async function addQuota(installationId) {
+  const current = (allUsers.find((u) => u.installationId === installationId) || {}).extraQuota || 0;
+  const input = prompt(`How many extra presentations to give this user? (use a negative number to remove)\nCurrent extra balance: ${current}\n\n${installationId}`, '10');
+  if (input === null) return;
+  const amount = Number(input);
+  if (!Number.isInteger(amount) || amount === 0) {
+    alert('Enter a non-zero whole number.');
+    return;
+  }
+  try {
+    const response = await fetch(`${API_URL}/api/users/${encodeURIComponent(installationId)}/quota`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount }),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Request failed');
+    }
+    await loadUsers();
+  } catch (error) {
+    alert(`Could not update quota: ${error.message}`);
   }
 }
 
@@ -587,6 +613,7 @@ const EVENT_META = {
   subscription_activated: { icon: '🌟', label: 'Subscription activated' },
   premium_granted_admin: { icon: '🎁', label: 'Premium granted (admin)' },
   premium_revoked_admin: { icon: '🚫', label: 'Premium revoked (admin)' },
+  quota_granted_admin: { icon: '🎁', label: 'Quota changed (admin)' },
   uninstalled:       { icon: '🔴', label: 'Uninstalled' },
 };
 
@@ -788,6 +815,8 @@ function renderUsers(users, total = users.length, totalPages = 1) {
               ${u.uninstalled ? '<span class="badge badge-uninstalled">Uninstalled</span>' : '<span class="badge badge-active">Active</span>'}
               ${flagEmoji ? `<span class="badge badge-country" title="${countryCode}">${flagEmoji} ${countryCode}</span>` : ''}
               ${u.subscriptionStatus === 'active' ? '<span class="badge badge-pro" title="Active subscription">✨ Pro</span>' : ''}
+              ${u.extraQuota > 0 ? `<span class="badge badge-pro" title="Extra presentations granted (carry over between months)">🎁 +${u.extraQuota} extra</span>` : ''}
+              <button class="badge badge-premium-toggle" onclick="addQuota('${shortId}')" title="Add extra presentations">🎁 Add quota</button>
               <span class="badge badge-count">${u.totalEvents} event${u.totalEvents !== 1 ? 's' : ''}</span>
               ${presentationCount > 0 ? `<button class="badge badge-presentations" onclick="setUserFilter('${shortId}')" title="View presentations by this user">📑 ${presentationCount} presentation${presentationCount !== 1 ? 's' : ''}</button>` : '<span class="badge badge-no-presentations">📑 0 presentations</span>'}
               ${u.subscriptionStatus === 'active'

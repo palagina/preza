@@ -22,6 +22,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_OPENAI_MODEL,
   LIMITS,
+  PAYWALL_PAID_MONTHLY,
   TEST_COUNTRY,
   DODO_API_KEY,
   DODO_WEBHOOK_SECRET,
@@ -714,7 +715,7 @@ app.get('/api/limits', async (req, res) => {
         hourlyUsed: 0,
         monthlyUsed: 0,
         hourlyLeft: LIMITS.hourly,
-        monthlyLeft: LIMITS.monthly,
+        monthlyLeft: monthlyHardLimit(user) + (user.extraQuota || 0),
         lastHourlyReset: now,
         lastMonthlyReset: now,
         tracked: true,
@@ -723,6 +724,7 @@ app.get('/api/limits', async (req, res) => {
           installationId,
           lifetimeGenerations: user.lifetimeGenerations || 0,
           monthlyUsed: 0,
+          extraQuota: user.extraQuota || 0,
           subscriptionStatus: user.subscriptionStatus || 'none',
         }),
         country,
@@ -757,13 +759,14 @@ app.get('/api/limits', async (req, res) => {
     }
 
     const currentHourlyLimit = LIMITS.hourly;
-    const currentMonthlyLimit = LIMITS.monthly;
+    const currentMonthlyLimit = monthlyHardLimit(user) + (user.extraQuota || 0);
     
     const paywallTier = computePaywallTier({
         country,
         installationId,
         lifetimeGenerations: user.lifetimeGenerations || 0,
         monthlyUsed,
+        extraQuota: user.extraQuota || 0,
         subscriptionStatus: user.subscriptionStatus || 'none',
       });
     res.json({
@@ -1378,6 +1381,11 @@ app.post('/api/dodo/webhook', async (req, res) => {
     const update = { $set: { dodoLastEvent: type, dodoLastEventAt: new Date() } };
     if (activeTypes.includes(type)) {
       update.$set.subscriptionStatus = 'active';
+      // Start the paid monthly quota from zero so free-tier usage isn't deducted from it.
+      if (type === 'subscription.active' || type === 'subscription.renewed') {
+        update.$set.monthlyUsed = 0;
+        update.$set.lastMonthlyReset = new Date();
+      }
       if (data.subscription_id) update.$set.dodoSubscriptionId = data.subscription_id;
       if (metadata.plan === 'monthly' || metadata.plan === 'yearly') update.$set.plan = metadata.plan;
       if (data.customer_id) update.$set.dodoCustomerId = data.customer_id;
@@ -1407,12 +1415,32 @@ app.post('/api/dodo/webhook', async (req, res) => {
   }
 });
 
+// Installations with a generation currently running (in-memory, single instance).
+const generationsInProgress = new Set();
+
+// Hard monthly cap: Pro users get at least the paid quota. Extra quota is a separate balance.
+function monthlyHardLimit(user) {
+  return user?.subscriptionStatus === 'active' ? Math.max(LIMITS.monthly, PAYWALL_PAID_MONTHLY) : LIMITS.monthly;
+}
+
 app.post('/api/generate', async (req, res) => {
   const installationId = req.headers['x-installation-id'];
   const ip = req.ip || req.socket.remoteAddress;
   
   // Check if we should track this user
   const shouldTrack = installationId && validateInstallationId(installationId);
+
+  // One generation at a time per user, so parallel requests can't bypass the limits.
+  if (shouldTrack) {
+    if (generationsInProgress.has(installationId)) {
+      return res.status(429).json({
+        error: 'Generation in progress',
+        message: 'Your previous presentation is still being generated. Please wait for it to finish.',
+      });
+    }
+    generationsInProgress.add(installationId);
+    res.once('close', () => generationsInProgress.delete(installationId));
+  }
   
   console.log('\n' + '─'.repeat(80));
   console.log('🔵 NEW REQUEST');
@@ -1421,14 +1449,37 @@ app.post('/api/generate', async (req, res) => {
     console.log(`[No Tracking] Request from IP ${ip} without valid installation ID`);
   }
 
-  // MongoDB-based user tracking
-  async function trackAndIncrementUser(installationId, presentationData) {
+  // MongoDB-based user tracking. commit=false only checks limits; commit=true counts one generation.
+  async function trackAndIncrementUser(installationId, presentationData, commit = false, useExtra = false) {
     const now = new Date();
     const oneHour = 3600000;
     const oneMonth = 30 * 24 * 60 * 60 * 1000;
     
     try {
       if (!usersCollection) throw new Error('MongoDB not connected');
+
+      if (!commit) {
+        const existing = await usersCollection.findOne({ installationId });
+        let hourlyUsed = existing?.hourlyUsed || 0;
+        let monthlyUsed = existing?.monthlyUsed || 0;
+        const lastHourlyReset = existing?.lastHourlyReset ? new Date(existing.lastHourlyReset) : now;
+        const lastMonthlyReset = existing?.lastMonthlyReset ? new Date(existing.lastMonthlyReset) : now;
+        if (now - lastHourlyReset >= oneHour) hourlyUsed = 0;
+        if (now - lastMonthlyReset >= oneMonth) monthlyUsed = 0;
+        const monthlyLimit = monthlyHardLimit(existing);
+        const extra = Math.max(0, existing?.extraQuota || 0);
+        const baseExhausted = monthlyUsed >= monthlyLimit;
+        return {
+          allowed: hourlyUsed < LIMITS.hourly && (!baseExhausted || extra > 0),
+          usesExtra: extra > 0,
+          hourlyUsed,
+          monthlyUsed,
+          hourlyLeft: Math.max(0, LIMITS.hourly - hourlyUsed),
+          monthlyLeft: Math.max(0, monthlyLimit - monthlyUsed) + extra,
+          nextHourlyReset: new Date(lastHourlyReset.getTime() + oneHour),
+          nextMonthlyReset: new Date(lastMonthlyReset.getTime() + oneMonth)
+        };
+      }
       
       // Use findOneAndUpdate with upsert to get or create user
       // Create query with null prototype to prevent prototype pollution
@@ -1454,7 +1505,7 @@ app.post('/api/generate', async (req, res) => {
       
       // Determine current limits
       const maxHourly = LIMITS.hourly;
-      const maxMonthly = LIMITS.monthly;
+      const maxMonthly = monthlyHardLimit(user);
 
       // If this is a brand new user (first request), use atomic operation
       if (!user.lastRequest) {
@@ -1498,7 +1549,7 @@ app.post('/api/generate', async (req, res) => {
         lastMonthlyReset = now;
       }
       
-      if (hourlyUsed >= maxHourly || monthlyUsed >= maxMonthly) {
+      if (hourlyUsed >= maxHourly || (monthlyUsed >= maxMonthly && !useExtra)) {
         return {
           allowed: false,
           hourlyUsed,
@@ -1511,13 +1562,14 @@ app.post('/api/generate', async (req, res) => {
       }
       
       hourlyUsed += 1;
-      monthlyUsed += 1;
+      // Extra balance is spent first, so the base allowance stays intact and extras carry over between months.
+      if (!useExtra) monthlyUsed += 1;
       
       await usersCollection.updateOne(
         { installationId },
         {
           $set: { hourlyUsed, monthlyUsed, lastHourlyReset, lastMonthlyReset, lastRequest: now },
-          $inc: { lifetimeGenerations: 1 },
+          $inc: useExtra ? { extraQuota: -1 } : { lifetimeGenerations: 1 },
           $push: { presentations: { $each: [presentationData], $slice: -50 } }
         }
       );
@@ -1637,6 +1689,9 @@ app.post('/api/generate', async (req, res) => {
   // Track user usage only if we have a valid installation ID
   let installationCheck;
 
+  // Set when this request is covered by the user's admin-granted extra balance.
+  let usesExtra = false;
+
   // ── Paywall gate (US-only freemium) ────────────────────────────────────
   // US users get a lifetime free intro allowance, then a small monthly allowance;
   // beyond that requires a paid subscription. Non-US users are never gated.
@@ -1647,7 +1702,7 @@ app.post('/api/generate', async (req, res) => {
       const country = await getCountryFromRequest(req);
       const existing = await usersCollection.findOne(
         { installationId },
-        { projection: { lifetimeGenerations: 1, monthlyUsed: 1, lastMonthlyReset: 1, subscriptionStatus: 1 } }
+        { projection: { lifetimeGenerations: 1, monthlyUsed: 1, lastMonthlyReset: 1, subscriptionStatus: 1, extraQuota: 1 } }
       );
 
       // Respect the rolling 30-day monthly reset when evaluating the free cap.
@@ -1663,7 +1718,10 @@ app.post('/api/generate', async (req, res) => {
         lifetimeGenerations: existing?.lifetimeGenerations || 0,
         monthlyUsed: effectiveMonthlyUsed,
         subscriptionStatus: existing?.subscriptionStatus || 'none',
+        extraQuota: existing?.extraQuota || 0,
       });
+
+      usesExtra = Boolean(tier.usesExtra);
 
       if (tier.paywalled) {
         console.log(`[Paywall] Blocked ${installationId} (country=${country}, tier=${tier.tier})`);
@@ -1686,6 +1744,7 @@ app.post('/api/generate', async (req, res) => {
 
   if (shouldTrack) {
     installationCheck = await trackAndIncrementUser(installationId, presentationData);
+    if (installationCheck.usesExtra) usesExtra = true;
 
     if (!installationCheck.allowed) {
       return res.status(429).json({
@@ -3415,6 +3474,11 @@ app.post('/api/generate', async (req, res) => {
     console.log(`[Template] ✅ PPTX generated in ${elapsed}ms, size=${pptxBuffer.length} bytes`);
 
     if (res.headersSent) return;
+
+    // Count the generation only now, so failed attempts never use up the user's limit.
+    if (shouldTrack) {
+      installationCheck = await trackAndIncrementUser(installationId, presentationData, true, usesExtra);
+    }
 
     // ── File is ready ─────────────────────────────────────────────────────
     // From here on the presentation has been generated successfully. Any

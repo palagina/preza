@@ -443,6 +443,7 @@ app.get('/api/user-events', async (req, res) => {
             country: { $ifNull: [{ $arrayElemAt: ['$userRecord.country', 0] }, null] },
             subscriptionStatus: { $ifNull: [{ $arrayElemAt: ['$userRecord.subscriptionStatus', 0] }, 'none'] },
             email: { $ifNull: [{ $arrayElemAt: ['$userRecord.email', 0] }, null] },
+            extraQuota: { $ifNull: [{ $arrayElemAt: ['$userRecord.extraQuota', 0] }, 0] },
           },
         },
       ])
@@ -456,6 +457,7 @@ app.get('/api/user-events', async (req, res) => {
 });
 
 // API: Grant or revoke premium for a user (admin tool — protected by viewer Basic Auth).
+// Does not touch Dodo: cancel the subscription there manually.
 app.post('/api/users/:installationId/subscription', async (req, res) => {
   try {
     const { installationId } = req.params;
@@ -493,6 +495,43 @@ app.post('/api/users/:installationId/subscription', async (req, res) => {
     res.json({ success: true, subscriptionStatus: active ? 'active' : 'none' });
   } catch (error) {
     console.error('Error updating subscription:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// API: Add (or remove, with a negative amount) extra presentations for a user (admin tool).
+// The balance carries over between months and is spent only after the user's base allowance.
+app.post('/api/users/:installationId/quota', async (req, res) => {
+  try {
+    const { installationId } = req.params;
+    if (!/^local:[0-9a-f-]{36}$/i.test(installationId)) {
+      return res.status(400).json({ success: false, error: 'Invalid installation ID' });
+    }
+    const amount = Number(req.body?.amount);
+    if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 1000) {
+      return res.status(400).json({ success: false, error: 'Amount must be a non-zero whole number up to 1000' });
+    }
+
+    // Pipeline update keeps the balance from going below zero.
+    const result = await usersCollection.updateOne(
+      { installationId },
+      [{ $set: { extraQuota: { $max: [0, { $add: [{ $ifNull: ['$extraQuota', 0] }, amount] }] } } }]
+    );
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ success: false, error: 'User not found' });
+    }
+    const user = await usersCollection.findOne({ installationId }, { projection: { extraQuota: 1 } });
+
+    await eventsCollection.insertOne({
+      installationId,
+      event: 'quota_granted_admin',
+      metadata: { amount, balance: user?.extraQuota || 0 },
+      createdAt: new Date(),
+    });
+
+    res.json({ success: true, extraQuota: user?.extraQuota || 0 });
+  } catch (error) {
+    console.error('Error updating quota:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
