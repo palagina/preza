@@ -11,7 +11,8 @@ vi.mock('../../lib/imageParser', () => ({
   parseImage: vi.fn(),
 }));
 // Mock AIClient so no real network calls happen
-vi.mock('../../lib/aiClient', () => ({
+vi.mock('../../lib/aiClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/aiClient')>()),
   AIClient: vi.fn().mockImplementation(() => ({
     generateWithTemplate: vi.fn(),
   })),
