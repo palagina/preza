@@ -120,6 +120,7 @@
   },
   "privacyNotice": "Ihre Inhalte werden von KI (OpenAI GPT oder Google Gemini) verarbeitet, um Präsentationen zu erstellen.",
   "privacyPolicy": "Datenschutzrichtlinie",
+  "contactUs": "Kontakt",
   "errorBoundary": {
     "title": "Etwas ist schiefgelaufen",
     "description": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",

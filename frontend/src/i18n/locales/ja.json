@@ -121,6 +121,7 @@
   },
   "privacyNotice": "プレゼンテーションの生成には AI（OpenAI GPT または Google Gemini）が使用されます。",
   "privacyPolicy": "プライバシーポリシー",
+  "contactUs": "お問い合わせ",
   "errorBoundary": {
     "title": "問題が発生しました",
     "description": "予期しないエラーが発生しました。もう一度お試しください。",

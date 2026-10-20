@@ -147,6 +147,7 @@
   },
   "privacyNotice": "Your content is processed by AI (OpenAI GPT or Google Gemini) to generate presentations.",
   "privacyPolicy": "Privacy Policy",
+  "contactUs": "Contact us",
   "errorBoundary": {
     "title": "Something went wrong",
     "description": "An unexpected error occurred. Please try again.",

@@ -120,6 +120,7 @@
   },
   "privacyNotice": "Su contenido es procesado por IA (OpenAI GPT o Google Gemini) para generar presentaciones.",
   "privacyPolicy": "Política de privacidad",
+  "contactUs": "Contáctenos",
   "errorBoundary": {
     "title": "Algo salió mal",
     "description": "Ocurrió un error inesperado. Por favor, inténtelo de nuevo.",

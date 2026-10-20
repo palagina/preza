@@ -748,6 +748,15 @@ function App() {
         >
           {t('privacyPolicy')}
         </a>
+        <p className="mt-1">
+          {t('contactUs')}:{' '}
+          <a
+            href="mailto:limbotools@gmail.com"
+            className="underline hover:text-gray-700 transition-colors"
+          >
+            limbotools@gmail.com
+          </a>
+        </p>
       </div>
       
       {/* Feedback Popup */}
