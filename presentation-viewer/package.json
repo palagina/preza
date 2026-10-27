@@ -8,6 +8,9 @@
     "start": "node server.js",
     "dev": "node --watch server.js"
   },
+  "engines": {
+    "node": ">=22.23.4 <23"
+  },
   "keywords": ["presentations", "viewer", "mongodb"],
   "author": "",
   "license": "MIT",

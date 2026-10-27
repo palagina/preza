@@ -8,6 +8,7 @@ interface PaywallModalProps {
   onClose: () => void;
   introFreeLeft?: number;
   monthlyFreeLeft?: number;
+  pricing?: { monthly: number; yearly: number; currency: string };
   initialEmail?: string;
   onSignedIn?: (result: { email: string; restored: boolean }) => void;
 }
@@ -16,11 +17,18 @@ interface PaywallModalProps {
  * Paywall upgrade modal shown to US users who have exhausted their free
  * allotment. Requires a Google sign-in, then opens the Dodo checkout.
  */
-export default function PaywallModal({ onClose, initialEmail = '', onSignedIn }: PaywallModalProps) {
+export default function PaywallModal({
+  onClose,
+  initialEmail = '',
+  pricing = { monthly: 3.99, yearly: 24.99, currency: 'USD' },
+  onSignedIn,
+}: PaywallModalProps) {
   const { t } = useTranslation();
   const [email, setEmail] = useState(initialEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formatPrice = (amount: number) =>
+    new Intl.NumberFormat(undefined, { style: 'currency', currency: pricing.currency }).format(amount);
 
   const handleSignIn = async () => {
     setError(null);
@@ -91,14 +99,14 @@ export default function PaywallModal({ onClose, initialEmail = '', onSignedIn }:
               disabled={loading}
               className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-semibold rounded-lg px-4 py-3 transition-colors"
             >
-              {loading ? t('paywall.redirecting') : t('paywall.upgradeYearly')}
+              {loading ? t('paywall.redirecting') : `${t('paywall.upgradeYearly')} — ${formatPrice(pricing.yearly)}/year`}
             </button>
             <button
               onClick={() => handleUpgrade('monthly')}
               disabled={loading}
               className="w-full mt-2 border border-emerald-700 text-emerald-800 hover:bg-emerald-50 disabled:text-gray-400 disabled:border-gray-300 disabled:cursor-not-allowed font-semibold rounded-lg px-4 py-3 transition-colors"
             >
-              {t('paywall.upgradeMonthly')}
+              {t('paywall.upgradeMonthly')} — {formatPrice(pricing.monthly)}/month
             </button>
             <button
               onClick={handleSignIn}

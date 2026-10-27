@@ -8,6 +8,11 @@ export interface LimitsResponse {
   used: { hourly: number; monthly: number };
   nextReset: { hourly: number | null; monthly: number | null };
   rated: boolean;
+  pricing: {
+    monthly: number;
+    yearly: number;
+    currency: string;
+  };
   paywall: {
     paywalled: boolean;
     tier: string;
@@ -107,6 +112,11 @@ export async function fetchLimitsFromBackend(): Promise<LimitsResponse> {
         monthly: data.nextMonthlyReset ?? null
       },
       rated: data.rated ?? false,
+      pricing: {
+        monthly: data.pricing?.monthly ?? 3.99,
+        yearly: data.pricing?.yearly ?? 24.99,
+        currency: data.pricing?.currency ?? 'USD',
+      },
       paywall: {
         paywalled: data.paywalled ?? false,
         tier: data.tier ?? 'ungated',

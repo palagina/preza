@@ -41,6 +41,7 @@ function App() {
   const [paywallLimits, setPaywallLimits] = useState<{
     gated: boolean;
     tier: string;
+    pricing: { monthly: number; yearly: number; currency: string };
     introFreeLeft: number;
     monthlyFreeLeft: number;
     introFreeTotal: number;
@@ -113,6 +114,7 @@ function App() {
         setPaywallLimits({
           gated: limits.paywall.tier !== 'ungated',
           tier: limits.paywall.tier,
+          pricing: limits.pricing,
           introFreeLeft: limits.paywall.introFreeLeft,
           monthlyFreeLeft: limits.paywall.monthlyFreeLeft,
           introFreeTotal: limits.paywall.introFreeTotal,
@@ -530,6 +532,7 @@ function App() {
             onClose={() => setShowPaywall(false)}
             introFreeLeft={paywallInfo?.introFreeLeft}
             monthlyFreeLeft={paywallInfo?.monthlyFreeLeft}
+            pricing={paywallLimits?.pricing}
             initialEmail={paywallEmail}
             onSignedIn={handleSignedIn}
           />
@@ -808,4 +811,3 @@ function App() {
 }
 
 export default App;
-

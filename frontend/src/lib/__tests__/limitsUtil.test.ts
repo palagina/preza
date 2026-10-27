@@ -86,6 +86,7 @@ describe('limitsUtil', () => {
         used: { hourly: 2, monthly: 5 },
         nextReset: { hourly: nextHourlyReset, monthly: nextMonthlyReset },
         rated: true,
+        pricing: { monthly: 3.99, yearly: 24.99, currency: 'USD' },
         paywall: {
           paywalled: false,
           tier: 'ungated',
@@ -108,6 +109,19 @@ describe('limitsUtil', () => {
           }),
         })
       );
+    });
+
+    it('uses the pricing returned by the backend', async () => {
+      (global.fetch as any).mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          pricing: { monthly: 6.25, yearly: 49.99, currency: 'USD' },
+        }),
+      });
+
+      const result = await fetchLimitsFromBackend();
+
+      expect(result.pricing).toEqual({ monthly: 6.25, yearly: 49.99, currency: 'USD' });
     });
 
     it('should throw error on fetch failure', async () => {
