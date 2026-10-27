@@ -69,6 +69,7 @@
     "signingIn": "Signing in…",
     "signedInAs": "Signed in as",
     "alreadySubscribed": "Already subscribed? Sign in with Google",
+    "subscriptionNotFound": "No active subscription was found for this Google account. Sign in with the account used at checkout.",
     "signInError": "Google sign-in failed. Please try again."
   },
   "language": {

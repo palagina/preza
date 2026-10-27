@@ -38,6 +38,7 @@ function App() {
   const [paywallInfo, setPaywallInfo] = useState<{ introFreeLeft: number; monthlyFreeLeft: number } | null>(null);
   const [paywallEmail, setPaywallEmail] = useState<string>('');
   const [signingIn, setSigningIn] = useState<boolean>(false);
+  const [returningSignInMessage, setReturningSignInMessage] = useState<string | null>(null);
   const [paywallLimits, setPaywallLimits] = useState<{
     gated: boolean;
     tier: string;
@@ -85,20 +86,26 @@ function App() {
   }, []);
 
   // Returning subscribers (e.g. on a new device) can sign in right away, without using up free presentations.
-  const handleSignedIn = ({ restored }: { email: string; restored: boolean }) => {
-    if (restored) setShowPaywall(false);
-    refreshLimits();
+  const handleSignedIn = async ({ restored }: { email: string; restored: boolean }) => {
+    const limits = await refreshLimits();
+    const subscribed = limits?.paywall.subscriptionStatus === 'active';
+    if (restored || subscribed) setShowPaywall(false);
+    return restored || subscribed;
   };
 
   const handleReturningSignIn = async () => {
     setSigningIn(true);
+    setReturningSignInMessage(null);
     try {
       const result = await signInWithGoogle();
       await setUserEmail(result.email);
       trackEvent('google_signin_completed');
-      handleSignedIn(result);
-    } catch {
-      /* cancelled or failed - the user can retry */
+      const subscribed = await handleSignedIn(result);
+      if (!subscribed) setReturningSignInMessage(t('paywall.subscriptionNotFound'));
+    } catch (error) {
+      setReturningSignInMessage(
+        error instanceof Error ? error.message : t('paywall.signInError')
+      );
     } finally {
       setSigningIn(false);
     }
@@ -124,8 +131,12 @@ function App() {
           subscriptionStatus: limits.paywall.subscriptionStatus,
           currentPeriodEnd: limits.paywall.currentPeriodEnd,
         });
+        return limits;
       })
-      .catch(() => { /* non-critical, ignore */ });
+      .catch(() => {
+        /* Non-critical during background refreshes; callers can handle unavailable status. */
+        return null;
+      });
 
   useEffect(() => {
     refreshLimits();
@@ -734,13 +745,18 @@ function App() {
                 )}
 
                 {paywallLimits?.gated && paywallLimits.subscriptionStatus !== 'active' && (
-                  <button
-                    onClick={handleReturningSignIn}
-                    disabled={signingIn}
-                    className="text-xs underline underline-offset-2 hover:opacity-80 disabled:opacity-50 transition-opacity"
-                  >
-                    {signingIn ? t('paywall.signingIn') : t('paywall.alreadySubscribed')}
-                  </button>
+                  <>
+                    <button
+                      onClick={handleReturningSignIn}
+                      disabled={signingIn}
+                      className="text-xs underline underline-offset-2 hover:opacity-80 disabled:opacity-50 transition-opacity"
+                    >
+                      {signingIn ? t('paywall.signingIn') : t('paywall.alreadySubscribed')}
+                    </button>
+                    {returningSignInMessage && (
+                      <p className="text-xs text-amber-800 mt-2">{returningSignInMessage}</p>
+                    )}
+                  </>
                 )}
 
 

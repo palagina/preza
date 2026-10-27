@@ -10,7 +10,7 @@ interface PaywallModalProps {
   monthlyFreeLeft?: number;
   pricing?: { monthly: number; yearly: number; currency: string };
   initialEmail?: string;
-  onSignedIn?: (result: { email: string; restored: boolean }) => void;
+  onSignedIn?: (result: { email: string; restored: boolean }) => boolean | void | Promise<boolean | void>;
 }
 
 /**
@@ -27,6 +27,7 @@ export default function PaywallModal({
   const [email, setEmail] = useState(initialEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signInNotice, setSignInNotice] = useState<string | null>(null);
   const formatPrice = (amount: number) =>
     new Intl.NumberFormat(undefined, { style: 'currency', currency: pricing.currency }).format(amount);
 
@@ -38,7 +39,10 @@ export default function PaywallModal({
       setEmail(result.email);
       await setUserEmail(result.email);
       trackEvent('google_signin_completed');
-      onSignedIn?.(result);
+      const subscribed = await onSignedIn?.(result);
+      if (!result.restored && !subscribed) {
+        setSignInNotice(t('paywall.subscriptionNotFound'));
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : t('paywall.signInError'));
     } finally {
@@ -88,6 +92,7 @@ export default function PaywallModal({
         </ul>
 
         {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
+        {signInNotice && <p className="text-sm text-amber-800 mb-3">{signInNotice}</p>}
 
         {email ? (
           <>
