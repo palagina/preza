@@ -24,6 +24,7 @@ import {
   DEFAULT_OPENAI_MODEL,
   LIMITS,
   PAYWALL_PAID_MONTHLY,
+  PAYWALL_PRICES,
   TEST_COUNTRY,
   DODO_API_KEY,
   DODO_WEBHOOK_SECRET,
@@ -677,6 +678,7 @@ app.get('/api/limits', async (req, res) => {
       tracked: false,
       ...computePaywallTier({ country, lifetimeGenerations: 0, monthlyUsed: 0, subscriptionStatus: 'none' }),
       country,
+      pricing: PAYWALL_PRICES,
     });
   }
   
@@ -731,6 +733,7 @@ app.get('/api/limits', async (req, res) => {
         country,
         lifetimeGenerations: user.lifetimeGenerations || 0,
         subscriptionStatus: user.subscriptionStatus || 'none',
+        pricing: PAYWALL_PRICES,
       });
     }
     
@@ -785,6 +788,7 @@ app.get('/api/limits', async (req, res) => {
       country,
       lifetimeGenerations: user.lifetimeGenerations || 0,
       subscriptionStatus: user.subscriptionStatus || 'none',
+      pricing: PAYWALL_PRICES,
       // Only echo the email back to the client when the user is a paying subscriber.
       ...(user.subscriptionStatus === 'active' && user.email ? { email: user.email } : {}),
       ...(user.subscriptionStatus === 'active' && user.currentPeriodEnd ? { currentPeriodEnd: user.currentPeriodEnd } : {}),
@@ -800,6 +804,7 @@ app.get('/api/limits', async (req, res) => {
       lastHourlyReset: now,
       lastMonthlyReset: now,
       tracked: false,
+      pricing: PAYWALL_PRICES,
       error: 'Could not fetch user data'
     });
   }

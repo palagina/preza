@@ -36,6 +36,21 @@ export const PAYWALL_INTRO_FREE = 3;
 export const PAYWALL_MONTHLY_FREE = 1;
 // Presentations per month included in a paid subscription.
 export const PAYWALL_PAID_MONTHLY = 35;
+const parsePaywallPrice = (name, fallback) => {
+  const value = process.env[name];
+  if (value === undefined || value === '') return fallback;
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(value) || Number(value) <= 0) {
+    throw new Error(`${name} must be a positive amount with up to two decimal places`);
+  }
+  return Number(value);
+};
+export const PAYWALL_MONTHLY_PRICE = parsePaywallPrice('PAYWALL_MONTHLY_PRICE', 3.99);
+export const PAYWALL_YEARLY_PRICE = parsePaywallPrice('PAYWALL_YEARLY_PRICE', 24.99);
+export const PAYWALL_PRICES = {
+  monthly: PAYWALL_MONTHLY_PRICE,
+  yearly: PAYWALL_YEARLY_PRICE,
+  currency: 'USD',
+};
 // Countries where the paywall is enforced. Everyone else stays ungated.
 export const PAYWALL_COUNTRIES = ['US'];
 // When set (comma-separated installation IDs), ONLY these installations are paywalled, in any country.
