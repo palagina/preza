@@ -9,7 +9,7 @@
     "dev": "node --watch server.js"
   },
   "engines": {
-    "node": ">=22.23.4 <23"
+    "node": ">=24.22.1 <25"
   },
   "keywords": ["presentations", "viewer", "mongodb"],
   "author": "",

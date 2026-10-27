@@ -6,7 +6,7 @@ Preza is a Chrome side-panel extension that turns text, Word documents, and imag
 
 ## Develop
 
-Requirements: Node.js 22, Python 3, and an API key for OpenAI or Gemini.
+Requirements: Node.js 24, Python 3, and an API key for OpenAI or Gemini.
 
 ```sh
 # Backend
@@ -30,6 +30,7 @@ npx vite --mode dev --host
 Open the Vite URL shown in the terminal for browser-based development. To build and load the extension in Chrome, run `npm run build` in `frontend`, then load `frontend/dist` from `chrome://extensions`.
 
 Tests: run `npm test` in `backend` and `npm test -- --run` in `frontend`.
+For real PowerPoint rendering checks, run `.venv/bin/python3 -m unittest discover -s ppt-templates -p 'test_*.py'` in `backend`.
 
 ## Deploy and configure
 

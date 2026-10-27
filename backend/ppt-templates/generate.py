@@ -258,6 +258,22 @@ def set_placeholder_bullets(placeholder, items: list):
         spcAft = etree.SubElement(pPr, qn('a:spcAft'))
         spcPts = etree.SubElement(spcAft, qn('a:spcPts'))
         spcPts.set('val', '600')  # 600 hundredths of a point = 6pt
+        # Override templates that suppress bullets or inherit numbering.
+        for tag in ('a:buNone', 'a:buAutoNum', 'a:buBlip', 'a:buChar',
+                    'a:buFont', 'a:buFontTx'):
+            for old in pPr.findall(qn(tag)):
+                pPr.remove(old)
+        pPr.set('marL', str(Inches(0.25)))
+        pPr.set('indent', str(-Inches(0.2)))
+        bullet_font = etree.Element(qn('a:buFont'), typeface='Arial')
+        bullet_char = etree.Element(qn('a:buChar'), char='\u2022')
+        insert_idx = next(
+            (idx for idx, child in enumerate(pPr)
+             if child.tag in {qn('a:tabLst'), qn('a:defRPr'), qn('a:extLst')}),
+            len(pPr),
+        )
+        pPr.insert(insert_idx, bullet_font)
+        pPr.insert(insert_idx + 1, bullet_char)
 
 
 # ─── Layout renderers ─────────────────────────────────────────────────────────
@@ -848,11 +864,17 @@ def generate(payload: dict) -> io.BytesIO:
         if image_search:
             print(f"    image: '{image_search}'" + (" (data loaded)" if has_image else " (no data)"), file=sys.stderr)
 
+        slide_count = len(prs.slides)
         try:
             slide = render_slide(prs, slide_data, layout_map)
             add_notes(slide, slide_data.get("speakerNotes", ""))
         except Exception as e:
             print(f"  ERROR on slide {i+1} (layout={layout_type}): {e}", file=sys.stderr)
+            # Discard partial slides before rendering the replacement.
+            while len(prs.slides) > slide_count:
+                slide_id = prs.slides._sldIdLst[-1]
+                prs.part.drop_rel(slide_id.get(qn("r:id")))
+                prs.slides._sldIdLst.remove(slide_id)
             # Graceful fallback: render as bullet slide
             try:
                 fallback_data = {**slide_data, "layout": FALLBACK_LAYOUT}
