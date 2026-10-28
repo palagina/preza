@@ -53,6 +53,7 @@ Set Dodo’s product prices separately to match the displayed prices. Once a com
 
 - User content is sent to the configured AI provider to generate slides. See the [privacy policy](https://limbotools.tilda.ws/preza_privacy).
 - `presentation-viewer/` is a separate, unauthenticated admin utility. Run it locally only; do not expose it publicly without adding authentication.
+- In the viewer's User Actions tab, select **Saw paywall** to filter the latest 300 users by recorded `paywall_shown` events (retained for 28 days).
 - Do not commit `.env` files, API keys, payment credentials, or database credentials.
 
 ## License

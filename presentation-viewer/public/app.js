@@ -584,6 +584,7 @@ const refreshUsersBtn = document.getElementById('refreshUsersBtn');
 const userSearchInput = document.getElementById('userSearchInput');
 const planFilter = document.getElementById('planFilter');
 const statusFilter = document.getElementById('statusFilter');
+const paywallFilter = document.getElementById('paywallFilter');
 const resetUserFiltersBtn = document.getElementById('resetUserFilters');
 const usersResultCount = document.getElementById('usersResultCount');
 const userSortSelect = document.getElementById('userSortSelect');
@@ -644,12 +645,17 @@ if (statusFilter) {
   statusFilter.addEventListener('change', () => applyUserFilters());
 }
 
+if (paywallFilter) {
+  paywallFilter.addEventListener('change', () => applyUserFilters());
+}
+
 if (resetUserFiltersBtn) {
   resetUserFiltersBtn.addEventListener('click', () => {
     if (userSearchInput) userSearchInput.value = '';
     if (planFilter) planFilter.value = '';
     if (countryFilter) countryFilter.value = '';
     if (statusFilter) statusFilter.value = '';
+    if (paywallFilter) paywallFilter.value = '';
     if (userSortSelect) userSortSelect.value = 'lastSeen';
     applyUserFilters();
   });
@@ -671,6 +677,7 @@ function applyUserFilters() {
   const query = (userSearchInput?.value || '').toLowerCase();
   const onlyStatus = statusFilter?.value || '';
   const plan = planFilter?.value || '';
+  const paywall = paywallFilter?.value || '';
   const sortBy = userSortSelect?.value || 'lastSeen';
   const country = (countryFilter?.value || '').toUpperCase();
 
@@ -681,6 +688,7 @@ function applyUserFilters() {
     if (plan === 'premium' && u.subscriptionStatus !== 'active') return false;
     if (plan === 'free' && u.subscriptionStatus === 'active') return false;
     if (country && (u.country || '').toUpperCase() !== country) return false;
+    if (paywall === 'seen' && !(u.events || []).some(event => event.event === 'paywall_shown')) return false;
     return true;
   });
 
@@ -886,4 +894,3 @@ function renderUsers(users, total = users.length, totalPages = 1) {
     });
   });
 }
-
