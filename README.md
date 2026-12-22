@@ -2,6 +2,8 @@
 
 Preza is a Chrome side-panel extension that turns text, Word documents, and images into editable PowerPoint presentations. The extension sends content to a Node.js backend, which uses OpenAI or Gemini to prepare slides and a Python renderer to create the `.pptx`.
 
+Webpage in zip file getpreza-site.zip deployed in Cloudfare, domen bought on https://porkbun.com/ - get.preza.com.
+
 [Install Preza from the Chrome Web Store](https://chromewebstore.google.com/detail/ai-presentation-maker/jknpnodnikhjihaejobkgmnfnghejeik)
 
 ## Develop
