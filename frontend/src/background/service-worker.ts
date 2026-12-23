@@ -1,4 +1,5 @@
-const UNINSTALL_FORM_URL = 'https://forms.gle/aCfo48TFPcuQ2KXA7';
+const EXTOPS_WELCOME_URL = 'https://extpage.app/w/eanbrg3zm';
+const EXTOPS_UNINSTALL_URL = 'https://extpage.app/u/eanbrg3zm';
 // Hardcoded here (not imported) so the standalone service-worker tsc compile
 // in the build does not depend on Vite's import.meta.env types.
 const BACKEND_URL = 'https://preza.onrender.com';
@@ -22,25 +23,6 @@ function getInstallationId(): Promise<string> {
   });
 }
 
-// Point the uninstall URL at our backend, including the installation id, so the
-// server can record the uninstall moment and then redirect the user to the
-// feedback form. Falls back to the raw feedback form if anything fails.
-async function configureUninstallFeedbackUrl(): Promise<void> {
-  try {
-    let target = UNINSTALL_FORM_URL;
-    try {
-      const installationId = await getInstallationId();
-      target = `${BACKEND_URL}/api/uninstall?id=${encodeURIComponent(installationId)}`;
-    } catch {
-      // Use the plain feedback form if we cannot resolve the installation id.
-    }
-    await chrome.runtime.setUninstallURL(target);
-  } catch (error) {
-    // Keep this non-fatal so other extension behavior is unaffected.
-    console.warn('Failed to set uninstall URL', error);
-  }
-}
-
 // Best-effort report of a lifecycle event from the background worker.
 async function reportEvent(event: string): Promise<void> {
   try {
@@ -59,16 +41,14 @@ async function reportEvent(event: string): Promise<void> {
   }
 }
 
-// Configure uninstall feedback URL whenever the worker starts.
-void configureUninstallFeedbackUrl();
+// Register uninstall URL whenever the worker starts.
+void chrome.runtime.setUninstallURL(EXTOPS_UNINSTALL_URL);
 
 // Open welcome page on installation
 chrome.runtime.onInstalled.addListener((details) => {
-  void configureUninstallFeedbackUrl();
-
   if (details.reason === 'install') {
     void reportEvent('installed');
-    chrome.tabs.create({ url: 'https://limbotools.tilda.ws/preza' });
+    chrome.tabs.create({ url: EXTOPS_WELCOME_URL });
   }
 });
 
