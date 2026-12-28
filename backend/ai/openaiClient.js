@@ -1,5 +1,5 @@
 // Helper for generating presentations with OpenAI
-export async function generateWithOpenAI({ openai, systemPrompt, userPrompt, model = 'gpt-4o-mini', maxRetries = 3, opts = {} }) {
+export async function generateWithOpenAI({ openai, systemPrompt, userPrompt, model = 'gpt-6-luna', maxRetries = 3, opts = {} }) {
   if (!openai) throw new Error('OpenAI client instance required');
 
   const exponentialDelay = (retryCount) => {
@@ -19,6 +19,8 @@ export async function generateWithOpenAI({ openai, systemPrompt, userPrompt, mod
         instructions: systemPrompt,
         input: userPrompt,
         text: { format: { type: 'json_object' } },
+        // gpt-6-luna: temperature/top_p only accepted at reasoning effort 'none'
+        reasoning: { effort: 'none' },
         temperature: opts.temperature ?? 0.9,
         top_p: opts.top_p ?? 0.95,
         max_output_tokens: opts.max_tokens ?? 4096,
