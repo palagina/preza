@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import OpenAI from 'openai';
 import { getSystemPrompt, getUserPrompt } from './prompts.js';
 import { ALLOWED_EVENTS, sanitizeEventMetadata } from './analytics.js';
+import { buildAggregateStats, verifyStatsToken } from './stats.js';
 import { computePaywallTier } from './paywall.js';
 import { mergeAccountIntoInstallation } from './accountMerge.js';
 import { generateWithOpenAI } from './ai/openaiClient.js';
@@ -937,24 +938,25 @@ app.post('/api/grant-review-bonus', async (req, res) => {
   }
 });
 
-// Statistics endpoint (admin only)
+// Read-only aggregate statistics for monitoring.
+// Auth: x-stats-token header vs STATS_TOKEN env (timing-safe); legacy
+// x-admin-key vs ADMIN_KEY still accepted. Counts only, no PII.
 app.get('/api/stats', async (req, res) => {
-  const adminKey = req.headers['x-admin-key'];
-  if (!adminKey || adminKey !== process.env.ADMIN_KEY) {
-    return res.status(403).json({ error: 'Unauthorized - Admin access required' });
+  const statsOk = verifyStatsToken(req.headers['x-stats-token'], process.env.STATS_TOKEN);
+  const adminOk = verifyStatsToken(req.headers['x-admin-key'], process.env.ADMIN_KEY);
+  if (!statsOk && !adminOk) {
+    return res.status(401).json({ error: 'Unauthorized' });
   }
-
-  const stats = await getStats();
-  res.json({
-    ...stats,
-    timestamp: new Date().toISOString(),
-    successRateToday: stats.today.total > 0 
-      ? ((stats.today.success / stats.today.total) * 100).toFixed(1) + '%'
-      : 'N/A',
-    successRateYesterday: stats.yesterday.total > 0
-      ? ((stats.yesterday.success / stats.yesterday.total) * 100).toFixed(1) + '%'
-      : 'N/A'
-  });
+  try {
+    const [aggregates, legacy] = await Promise.all([
+      buildAggregateStats({ usersCollection, eventsCollection, statsCollection }),
+      getStats(),
+    ]);
+    res.json({ success: true, ...aggregates, last7days: legacy.last7days });
+  } catch (error) {
+    console.error('[Stats] Error building aggregate stats:', error.message);
+    res.status(500).json({ error: 'Failed to build stats' });
+  }
 });
 
 app.get('/', (req, res) => {
