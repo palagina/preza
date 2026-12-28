@@ -28,9 +28,9 @@ function baseTier(
 ) {
   const { introFree, monthlyFree, paidMonthly, countries, enabled, forceBlocked, testInstallationIds = [] } = config;
   const totals = { introFreeTotal: introFree, monthlyFreeTotal: monthlyFree };
-  const inScope = testInstallationIds.length > 0
-    ? testInstallationIds.includes(installationId)
-    : countries.includes((country || '').toUpperCase());
+  // Test installations are gated in any country, in addition to (never instead of) paywall countries.
+  const inScope = countries.includes((country || '').toUpperCase())
+    || testInstallationIds.includes(installationId);
   const gated = enabled && inScope;
 
   if (!gated) {

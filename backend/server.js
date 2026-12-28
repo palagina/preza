@@ -1310,7 +1310,7 @@ app.post('/api/dodo/create-checkout', async (req, res) => {
   }
 
   try {
-    const returnUrl = process.env.DODO_RETURN_URL || 'https://preza.onrender.com/upgrade-success';
+    const returnUrl = process.env.DODO_RETURN_URL || 'https://preza.onrender.com/payment-success';
 
     const resp = await fetch(`${DODO_API_BASE}/subscriptions`, {
       method: 'POST',

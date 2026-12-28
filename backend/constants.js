@@ -30,10 +30,9 @@ export const LIMITS = {
 };
 
 // ─── Paywall (US-only freemium) ───────────────────────────────────────────────
-// Free intro allowance (lifetime) before the monthly cap kicks in.
+// Free presentations (lifetime) before the paywall. Hard stop: no monthly free allowance.
 export const PAYWALL_INTRO_FREE = 3;
-// Free presentations per month after the intro allowance is exhausted.
-export const PAYWALL_MONTHLY_FREE = 1;
+export const PAYWALL_MONTHLY_FREE = 0;
 // Presentations per month included in a paid subscription.
 export const PAYWALL_PAID_MONTHLY = 35;
 const parsePaywallPrice = (name, fallback) => {
@@ -53,7 +52,8 @@ export const PAYWALL_PRICES = {
 };
 // Countries where the paywall is enforced. Everyone else stays ungated.
 export const PAYWALL_COUNTRIES = ['US'];
-// When set (comma-separated installation IDs), ONLY these installations are paywalled, in any country.
+// Comma-separated installation IDs additionally paywalled in any country (e.g. test users).
+// Additive only: US users are always gated regardless of this list.
 export const PAYWALL_TEST_INSTALLATION_IDS = (process.env.PAYWALL_TEST_INSTALLATION_IDS || '')
   .split(',')
   .map((s) => s.trim())

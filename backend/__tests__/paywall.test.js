@@ -4,7 +4,7 @@ import * as constants from '../constants.js';
 
 const config = {
   introFree: 3,
-  monthlyFree: 1,
+  monthlyFree: 0,
   paidMonthly: 35,
   countries: ['US'],
   enabled: true,
@@ -48,11 +48,13 @@ describe('computePaywallTier', () => {
     expect(computePaywallTier({ ...exhausted, extraQuota: 4 }, { ...config, forceBlocked: true }).paywalled).toBe(true);
   });
 
-  it('gates only listed installations, in any country, when a test list is set', () => {
+  it('gates listed test installations in any country, in addition to US users', () => {
     const testConfig = { ...config, testInstallationIds: ['me'] };
     expect(computePaywallTier({ country: 'DE', installationId: 'me', lifetimeGenerations: 5, monthlyUsed: 5 }, testConfig)).toMatchObject({ gated: true, paywalled: true });
-    expect(computePaywallTier({ country: 'US', installationId: 'other', lifetimeGenerations: 99 }, testConfig).gated).toBe(false);
-    expect(computePaywallTier({ country: 'US', lifetimeGenerations: 99 }, testConfig).gated).toBe(false);
+    // The test list must never ungate real US users.
+    expect(computePaywallTier({ country: 'US', installationId: 'other', lifetimeGenerations: 99 }, testConfig)).toMatchObject({ gated: true, paywalled: true });
+    expect(computePaywallTier({ country: 'US', lifetimeGenerations: 99 }, testConfig).gated).toBe(true);
+    expect(computePaywallTier({ country: 'DE', installationId: 'other', lifetimeGenerations: 99 }, testConfig).gated).toBe(false);
   });
 
   it('gives US users 3 lifetime free presentations and reports the totals', () => {
@@ -60,17 +62,17 @@ describe('computePaywallTier', () => {
       tier: 'intro_free',
       introFreeLeft: 3,
       introFreeTotal: 3,
-      monthlyFreeTotal: 1,
+      monthlyFreeTotal: 0,
       paywalled: false,
     });
     expect(tier({ country: 'us', lifetimeGenerations: 2 })).toMatchObject({ tier: 'intro_free', introFreeLeft: 1 });
   });
 
-  it('allows 1 free presentation per month after the intro, then blocks', () => {
+  it('hard-stops after the 3 free presentations, with no monthly free allowance', () => {
     expect(tier({ country: 'US', lifetimeGenerations: 3, monthlyUsed: 0 })).toMatchObject({
-      tier: 'monthly_free',
-      monthlyFreeLeft: 1,
-      paywalled: false,
+      tier: 'blocked',
+      monthlyFreeLeft: 0,
+      paywalled: true,
     });
     expect(tier({ country: 'US', lifetimeGenerations: 3, monthlyUsed: 1 })).toMatchObject({
       tier: 'blocked',
@@ -108,9 +110,9 @@ describe('computePaywallTier', () => {
 });
 
 describe('paywall constants', () => {
-  it('uses 3 intro free, 1 monthly free and defines the paid cap the server imports', () => {
+  it('uses 3 free then paywall (no monthly free) and defines the paid cap the server imports', () => {
     expect(constants.PAYWALL_INTRO_FREE).toBe(3);
-    expect(constants.PAYWALL_MONTHLY_FREE).toBe(1);
+    expect(constants.PAYWALL_MONTHLY_FREE).toBe(0);
     expect(constants.PAYWALL_PAID_MONTHLY).toBeGreaterThan(0);
   });
 });
