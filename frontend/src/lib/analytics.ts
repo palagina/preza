@@ -25,6 +25,8 @@ export type AppEvent =
   | 'feedback_negative'
   | 'report_submitted'
   | 'review_clicked'
+  | 'review_prompt_clicked'
+  | 'review_prompt_dismissed'
   | 'limit_reached'
   | 'paywall_shown'
   | 'paywall_upgrade_clicked'

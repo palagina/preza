@@ -34,7 +34,6 @@
     "dismiss": "Dismiss",
     "errorHint": "You can modify your input and try again"
   },
-  
   "errors": {
     "noContent": "No content could be extracted from the provided inputs",
     "serviceWorker": "An unknown error occurred in the service worker.",
@@ -154,5 +153,10 @@
     "title": "Something went wrong",
     "description": "An unexpected error occurred. Please try again.",
     "retry": "Try Again"
+  },
+  "reviewPrompt": {
+    "text": "Enjoying Preza?",
+    "rate": "Rate it",
+    "dismiss": "Dismiss"
   }
 }

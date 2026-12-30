@@ -12,6 +12,8 @@ import { signInWithGoogle } from '../lib/googleAuth';
 import Rating from './components/Rating';
 import AccordionInstructions from './components/AccordionInstructions';
 import PaywallModal from './components/PaywallModal';
+import ReviewPrompt from './components/ReviewPrompt';
+import { recordSuccessAndShouldPrompt } from '../lib/reviewPrompt';
 import type { ProcessingStatus as ProcessingStatusType } from '../types';
 import { trackEvent } from '../lib/analytics';
 
@@ -30,6 +32,7 @@ function App() {
   const [rated, _setRated] = useState<boolean>(false);
 
   const [showFeedbackPopup, setShowFeedbackPopup] = useState<boolean>(false);
+  const [showReviewPrompt, setShowReviewPrompt] = useState<boolean>(false);
   const [lastPresentationId, setLastPresentationId] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('navy');
 
@@ -486,6 +489,7 @@ function App() {
         refreshLimits();
 
         trackEvent('generate_success', { template: selectedTemplate });
+        recordSuccessAndShouldPrompt().then((show) => { if (show) setShowReviewPrompt(true); }).catch(() => {});
 
         if (!import.meta.env.DEV) {
           setTimeout(() => setShowFeedbackPopup(true), 1500);
@@ -533,6 +537,8 @@ function App() {
             <LanguageSelector />
           </div>
         </div>
+
+        {showReviewPrompt && <ReviewPrompt onClose={() => setShowReviewPrompt(false)} />}
 
         {/* Status Display */}
         <ProcessingStatus status={status} onDismiss={handleDismissStatus} />
